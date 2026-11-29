@@ -15,6 +15,9 @@ import {
   CurriculumDisableRequestTransitionPayload,
   Subject,
   Cohort,
+  CohortRolloverRequest,
+  CohortRolloverPreview,
+  CohortRolloverResponse,
   CohortSubject,
   CohortSubjectLearnerListResponse,
   BulkSubjectEnrollResponse,
@@ -526,15 +529,21 @@ export const cohortAPI = {
   },
   rollover: async (
     cohortId: number,
-    data: {
-      new_level: string;
-      new_stream?: string;
-      copy_subjects?: boolean;
-    }
-  ): Promise<Cohort> => {
-    const response = await apiClient.post<Cohort>(
+    data: CohortRolloverRequest,
+  ): Promise<CohortRolloverResponse> => {
+    const response = await apiClient.post<CohortRolloverResponse>(
       `/cohorts/${cohortId}/rollover/`,
       data
+    );
+    return response.data;
+  },
+  previewRollover: async (
+    cohortId: number,
+    data: CohortRolloverRequest,
+  ): Promise<CohortRolloverPreview> => {
+    const response = await apiClient.post<CohortRolloverPreview>(
+      `/cohorts/${cohortId}/rollover/`,
+      { ...data, preview: true },
     );
     return response.data;
   },

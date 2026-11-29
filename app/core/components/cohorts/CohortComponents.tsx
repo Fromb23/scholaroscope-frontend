@@ -10,6 +10,7 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Check, X, BookOpen, ChevronDown, ChevronRight } from 'lucide-react';
 import { Badge } from '@/app/components/ui/Badge';
 import { Button } from '@/app/components/ui/Button';
@@ -31,11 +32,23 @@ import {
 } from '@/app/core/lib/curriculumLevels';
 import { resolveErrorMessage } from '@/app/core/types/errors';
 import type { ApiError } from '@/app/core/types/errors';
-import type { Cohort, CohortDetail, AcademicYear, Curriculum } from '@/app/core/types/academic';
+import type {
+    Cohort,
+    CohortDetail,
+    AcademicYear,
+    Curriculum,
+    CohortRolloverPreview,
+    CohortRolloverResponse,
+} from '@/app/core/types/academic';
 import { getCurriculumBridgeName } from '@/app/core/lib/curriculumBridge';
 import { getAvailableCohortSubjectOfferings } from '@/app/core/lib/cohortSubjectCompatibility';
 import { renderCohortSubjectPanelExtension } from '@/app/core/registry/cohortSubjectPanels';
 import { hasPermission } from '@/app/utils/permissions';
+import { dashboardKeys } from '@/app/core/lib/queryKeys';
+import {
+    renderCohortRolloverConfiguration,
+    type CohortRolloverConfigurationValue,
+} from '@/app/core/registry/cohortRolloverConfiguration';
 
 // ── SubjectPanel ──────────────────────────────────────────────────────────
 
@@ -390,6 +403,7 @@ interface RolloverModalProps {
 }
 
 export function RolloverModal({ cohort, onClose, onSuccess }: RolloverModalProps) {
+    const queryClient = useQueryClient();
     const lifecycle = useCurriculumLifecycleGuard({
         curriculumId: cohort.curriculum,
         curriculumType: cohort.curriculum_type,
@@ -401,20 +415,65 @@ export function RolloverModal({ cohort, onClose, onSuccess }: RolloverModalProps
     const [copySubjects, setCopySubjects] = useState(true);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [result, setResult] = useState<CohortRolloverResponse | null>(null);
+    const [preview, setPreview] = useState<CohortRolloverPreview | null>(null);
+    const [confirmedSubjects, setConfirmedSubjects] = useState(false);
+    const [curriculumConfiguration, setCurriculumConfiguration] = useState<CohortRolloverConfigurationValue>({
+        pathwayId: '',
+        trackId: '',
+        combinationId: '',
+    });
     const structuredLevelMode = isStructuredCurriculumLevel(cohort.curriculum_type);
     const structuredLevelOptions = getCurriculumLevelOptions(cohort.curriculum_type);
+    const rolloverConfiguration = renderCohortRolloverConfiguration({
+        curriculumType: cohort.curriculum_type,
+        destinationLevel: newLevel,
+        value: curriculumConfiguration,
+        disabled: saving || Boolean(result),
+        onChange: (value) => {
+            setCurriculumConfiguration(value);
+            setPreview(null);
+            setConfirmedSubjects(false);
+        },
+    });
 
     const handleRollover = async () => {
         if (!newLevel.trim()) { setError('New level is required.'); return; }
+        if (rolloverConfiguration && !curriculumConfiguration.pathwayId) {
+            setError('Choose the destination pathway before reviewing this rollover.');
+            return;
+        }
         setSaving(true); setError(null);
         try {
-            await cohortAPI.rollover(cohort.id, {
+            const request = {
                 new_level: newLevel.trim(),
                 new_stream: newStream.trim() || undefined,
                 copy_subjects: copySubjects,
+                pathway_id: curriculumConfiguration.pathwayId
+                    ? Number(curriculumConfiguration.pathwayId)
+                    : undefined,
+                track_id: curriculumConfiguration.trackId
+                    ? Number(curriculumConfiguration.trackId)
+                    : undefined,
+                combination_id: curriculumConfiguration.combinationId
+                    ? Number(curriculumConfiguration.combinationId)
+                    : undefined,
+            };
+            const reviewed = preview ?? await cohortAPI.previewRollover(cohort.id, request);
+            if (!preview && reviewed.incompatible_subjects.length > 0) {
+                setPreview(reviewed);
+                setConfirmedSubjects(false);
+                return;
+            }
+            const response = await cohortAPI.rollover(cohort.id, {
+                ...request,
+                confirm_subjects: reviewed.incompatible_subjects.length > 0
+                    ? confirmedSubjects
+                    : false,
             });
+            setResult(response);
+            await queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
             onSuccess();
-            onClose();
         } catch (err) {
             setError(resolveErrorMessage(err as ApiError, 'Rollover failed. Please try again.'));
         } finally { setSaving(false); }
@@ -433,11 +492,58 @@ export function RolloverModal({ cohort, onClose, onSuccess }: RolloverModalProps
                 ) : null}
 
                 <div className="p-3 bg-blue-50 border border-blue-100 rounded-xl text-sm text-blue-700">
-                    Creates a new cohort in the current academic year based on this one.
-                    Students are <strong>not moved automatically</strong> — you enroll them into the new cohort separately.
+                    Creates a new cohort in the current academic year. When subjects are carried,
+                    eligible teachers inherit matching destination assignments by default.
+                    Students are <strong>not moved automatically</strong>. Creating an academic year alone
+                    carries neither teachers nor learners; inheritance only runs through this rollover action.
                 </div>
 
                 {error && <ErrorBanner message={error} onDismiss={() => setError(null)} />}
+
+                {preview?.incompatible_subjects.length ? (
+                    <div className="space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                        <p className="font-semibold">Confirm subjects that cannot continue</p>
+                        <ul className="list-disc space-y-1 pl-5 text-xs">
+                            {preview.incompatible_subjects.map((item) => (
+                                <li key={item.cohort_subject_id}>
+                                    {item.subject_name}: {item.message}
+                                </li>
+                            ))}
+                        </ul>
+                        <label className="flex items-start gap-2">
+                            <input
+                                type="checkbox"
+                                checked={confirmedSubjects}
+                                onChange={(event) => setConfirmedSubjects(event.target.checked)}
+                                className="mt-0.5 h-4 w-4 rounded border-amber-300 text-amber-700"
+                            />
+                            <span>I understand these subjects and their assignments will be skipped.</span>
+                        </label>
+                    </div>
+                ) : null}
+
+                {result ? (
+                    <div className="space-y-2 rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-800">
+                        <p className="font-semibold">
+                            {result.rollover.replayed ? 'Existing rollover found' : 'Cohort rollover complete'}
+                        </p>
+                        <p>
+                            {result.rollover.inherited_assignments.length} teacher assignment{result.rollover.inherited_assignments.length === 1 ? '' : 's'} inherited.
+                            {result.rollover.skipped_targets.length > 0
+                                ? ` ${result.rollover.skipped_targets.length} target${result.rollover.skipped_targets.length === 1 ? '' : 's'} skipped.`
+                                : ''}
+                        </p>
+                        {result.rollover.skipped_targets.length > 0 ? (
+                            <ul className="list-disc space-y-1 pl-5 text-xs">
+                                {result.rollover.skipped_targets.map((item, index) => (
+                                    <li key={`${item.source_cohort_subject_id}:${item.teacher_id ?? 'target'}:${index}`}>
+                                        {item.subject_name ?? 'Teaching target'}: {item.message}
+                                    </li>
+                                ))}
+                            </ul>
+                        ) : null}
+                    </div>
+                ) : null}
 
                 <p className="text-xs text-gray-500">
                     Source: <span className="font-medium text-gray-700">{cohort.name}</span>
@@ -447,7 +553,11 @@ export function RolloverModal({ cohort, onClose, onSuccess }: RolloverModalProps
                     <Select
                         label="New Level"
                         value={newLevel}
-                        onChange={e => setNewLevel(e.target.value)}
+                        onChange={e => {
+                            setNewLevel(e.target.value);
+                            setPreview(null);
+                            setConfirmedSubjects(false);
+                        }}
                         required
                         options={[
                             { value: '', label: 'Select level' },
@@ -458,7 +568,11 @@ export function RolloverModal({ cohort, onClose, onSuccess }: RolloverModalProps
                     <Input
                         label="New Level"
                         value={newLevel}
-                        onChange={e => setNewLevel(e.target.value)}
+                        onChange={e => {
+                            setNewLevel(e.target.value);
+                            setPreview(null);
+                            setConfirmedSubjects(false);
+                        }}
                         placeholder="e.g. Form 4, Grade 8"
                         required
                     />
@@ -467,28 +581,52 @@ export function RolloverModal({ cohort, onClose, onSuccess }: RolloverModalProps
                 <Input
                     label="Stream (optional)"
                     value={newStream}
-                    onChange={e => setNewStream(e.target.value)}
+                    onChange={e => {
+                        setNewStream(e.target.value);
+                        setPreview(null);
+                        setConfirmedSubjects(false);
+                    }}
                     placeholder="e.g. Blue, East, A"
                 />
+
+                {rolloverConfiguration}
 
                 <label className="flex items-center gap-3 cursor-pointer">
                     <input
                         type="checkbox"
                         checked={copySubjects}
-                        onChange={e => setCopySubjects(e.target.checked)}
+                        onChange={e => {
+                            setCopySubjects(e.target.checked);
+                            setPreview(null);
+                            setConfirmedSubjects(false);
+                        }}
                         className="h-4 w-4 rounded border-gray-300 text-blue-600"
                     />
                     <div>
-                        <p className="text-sm font-medium text-gray-900">Copy subject links</p>
-                        <p className="text-xs text-gray-500">The same subjects will be linked to the new cohort</p>
+                        <p className="text-sm font-medium text-gray-900">Carry subjects and eligible teachers</p>
+                        <p className="text-xs text-gray-500">Compatible subjects and their active, eligible teacher assignments will be inherited once</p>
                     </div>
                 </label>
 
                 <div className="flex justify-end gap-3 pt-2 border-t border-gray-100">
-                    <Button variant="secondary" onClick={onClose}>Cancel</Button>
-                    <Button onClick={handleRollover} disabled={saving || !newLevel.trim() || !lifecycle.allowed}>
-                        {saving ? 'Rolling over...' : 'Create New Cohort'}
-                    </Button>
+                    <Button variant="secondary" onClick={onClose}>{result ? 'Close' : 'Cancel'}</Button>
+                    {!result ? (
+                        <Button
+                            onClick={handleRollover}
+                            disabled={
+                                saving
+                                || !newLevel.trim()
+                                || !lifecycle.allowed
+                                || Boolean(preview?.incompatible_subjects.length && !confirmedSubjects)
+                            }
+                        >
+                            {saving
+                                ? 'Rolling over...'
+                                : preview?.incompatible_subjects.length
+                                    ? 'Confirm and Create Cohort'
+                                    : 'Review and Create Cohort'}
+                        </Button>
+                    ) : null}
                 </div>
             </div>
         </Modal>

@@ -858,6 +858,74 @@ export interface CohortSubjectFormData {
   is_compulsory: boolean;
 }
 
+export interface CohortRolloverAssignmentResult {
+  source_cohort_subject_id: number;
+  destination_cohort_subject_id: number;
+  teacher_id: number;
+  teacher_name: string;
+  subject_name: string;
+  assignment_source: string;
+}
+
+export interface CohortRolloverSkippedTarget {
+  source_cohort_subject_id: number;
+  destination_cohort_subject_id?: number;
+  teacher_id?: number;
+  teacher_name?: string;
+  subject_name?: string;
+  reason: string;
+  message: string;
+}
+
+export interface CohortRolloverRequest {
+  new_level: string;
+  new_stream?: string;
+  copy_subjects?: boolean;
+  pathway_id?: number;
+  track_id?: number;
+  combination_id?: number;
+  confirm_subjects?: boolean;
+}
+
+export interface CohortRolloverPreview {
+  replayed?: boolean;
+  destination_cohort_id?: number;
+  destination_pathway?: { id: number; code: string; name: string };
+  compatible_cohort_subject_ids: number[];
+  compatible_subjects: Array<{
+    cohort_subject_id?: number;
+    id?: number;
+    subject_name?: string;
+    subject__name?: string;
+  }>;
+  incompatible_subjects: Array<{
+    cohort_subject_id: number;
+    subject_name: string;
+    reason: string;
+    message: string;
+  }>;
+  assignment_inheritance: 'eligible_active_teachers';
+  assignment_preview: {
+    candidate_assignments: Array<{
+      source_cohort_subject_id: number;
+      subject_name: string;
+      teacher_id: number;
+      teacher_name: string;
+    }>;
+    skipped_targets: CohortRolloverSkippedTarget[];
+  };
+}
+
+export interface CohortRolloverResponse {
+  cohort: Cohort;
+  rollover: {
+    replayed: boolean;
+    destination_cohort_id: number;
+    inherited_assignments: CohortRolloverAssignmentResult[];
+    skipped_targets: CohortRolloverSkippedTarget[];
+  };
+}
+
 export interface TermQueryParams {
   academic_year?: number
   organization?: number

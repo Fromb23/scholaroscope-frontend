@@ -117,6 +117,7 @@ function buildContext(mode: 'MIDTERM_BREAK' | 'MIDTERM_EXAM'): TeachingTodayCont
     const pausedSession = buildSession();
     return {
         todayKey: '2026-02-12',
+        academicContextState: 'SINGLE_APPLICABLE_CONTEXT',
         academicContexts: [
             {
                 key: '1:1:3',
@@ -129,6 +130,20 @@ function buildContext(mode: 'MIDTERM_BREAK' | 'MIDTERM_EXAM'): TeachingTodayCont
                 termStartDate: '2026-01-05',
                 termEndDate: '2026-04-03',
                 currentWeek: 6,
+                termStatus: 'OPEN',
+                isFrozen: false,
+                isCalendarSetupComplete: false,
+                todayMode: {
+                    mode,
+                    event: null,
+                    message: '',
+                    teaching_paused: true,
+                    allows_cleanup: true,
+                    allows_new_teaching: false,
+                    resumes_on: '2026-02-15',
+                },
+                teacherAssignmentCount: 1,
+                hasTeacherAssignments: true,
             },
         ],
         currentTerm: {
@@ -251,6 +266,8 @@ function buildContext(mode: 'MIDTERM_BREAK' | 'MIDTERM_EXAM'): TeachingTodayCont
                 percentage: 50,
             },
         ],
+        historicalAssignmentsAvailable: false,
+        historicalAssignmentCount: 0,
     };
 }
 
