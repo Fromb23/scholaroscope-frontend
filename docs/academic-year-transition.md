@@ -16,6 +16,43 @@ non-retryable items require a new preview and confirmation. After an uncertain
 execution response, the client retrieves persisted results for the reviewed
 digest before offering another execution.
 
+The modal is a three-step bulk-defaults-and-exceptions workflow:
+
+1. **Progression** groups compatible source cohorts by curriculum level and
+   backend progression result. An administrator applies promotion to an exact
+   group or cohort, reviews structural carry independently, and configures
+   intake. Bulk actions preserve individual exceptions, explicit destination
+   mappings and manually entered curriculum configuration.
+2. **Exceptions** searches the backend-resolved learner population on demand in
+   bounded pages. Only exceptions are editable; removing one restores the
+   applicable cohort or group default. Staffing is summarized rather than
+   rendered as one mandatory teacher control per assignment.
+3. **Confirm** retrieves a fresh preview, displays backend-resolved cohort,
+   learner, intake and staffing counts, requires an explicit confirmation, and
+   executes only the reviewed digest. Blocking conflicts disable execution.
+
+Decision precedence is individual exception, cohort default, then selected
+group default. The initial preview contains counts rather than every learner
+identity, so opening the modal stays bounded. Editing, bulk application,
+learner review and preview do not mutate academic records.
+
+## Sustainability and request profile
+
+The verified gap was transfer and rendering of one editable control per learner;
+the existing coordinator and atomic item services already owned the academic
+rules. The change therefore extends their request projection instead of adding a
+second transition engine or client-side rule resolver.
+
+Opening the workflow issues one compact preview request after persisted results
+are checked. It returns one row per cohort/intake plus aggregate counts, not the
+learner identities held in the internal reviewed plan. Learner review is
+explicit and returns at most 25 rows per request in the current client (the
+backend caps a page at 100). Preview refresh and execution remain one request
+each. Failure leaves the editing request intact; execution still uses persisted
+digest recovery, item retry and stale-plan re-review. The extension can be
+reversed by returning to explicit learner decisions because execution continues
+to consume the same fully resolved per-item plan and provenance.
+
 Existing proven rollovers, other compatible destination cohorts, repeat
 destinations, and existing intake cohorts require explicit selection or
 confirmation. The UI reports existing intake learner counts and never treats an

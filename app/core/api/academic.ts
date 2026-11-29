@@ -1,9 +1,5 @@
 import { apiClient } from './client';
-import {
-  downloadBlob,
-  getDownloadFileName,
-  normalizeBlobError,
-} from '@/app/core/api/downloads';
+import { downloadBlob, getDownloadFileName, normalizeBlobError } from '@/app/core/api/downloads';
 import { unwrapPaginated } from '@/app/core/api/unwrap';
 import {
   AcademicYear,
@@ -33,6 +29,7 @@ import {
   AcademicTodayMode,
   AcademicSetupDeletionImpact,
   AcademicYearTransitionPreview,
+  AcademicYearTransitionLearnerReview,
   AcademicYearTransitionRequest,
   AcademicYearTransitionResult,
   AcademicYearTransitionResultList,
@@ -51,7 +48,6 @@ interface CurriculumQuery {
 }
 
 const KERNEL_COHORT_SUBJECTS_BASE = '/cohort-subjects';
-
 
 export const academicTodayModeAPI = {
   getTodayMode: async (): Promise<AcademicTodayMode> => {
@@ -74,7 +70,9 @@ export const academicLifecycleAPI = {
     cohort?: number;
     cohort_subject?: number;
   }): Promise<AcademicLifecycleContext> => {
-    const response = await apiClient.get<AcademicLifecycleContext>('/academic/current-context/', { params });
+    const response = await apiClient.get<AcademicLifecycleContext>('/academic/current-context/', {
+      params,
+    });
     return response.data;
   },
 };
@@ -82,7 +80,7 @@ export const academicLifecycleAPI = {
 export const learnerSubjectOptionsAPI = {
   getAll: async (learnerId: number): Promise<LearnerSubjectOptionsResponse> => {
     const response = await apiClient.get<LearnerSubjectOptionsResponse>(
-      `/academic/learners/${learnerId}/subject-options/`
+      `/academic/learners/${learnerId}/subject-options/`,
     );
     return response.data;
   },
@@ -91,63 +89,60 @@ export const learnerSubjectOptionsAPI = {
 export async function listCohortSubjects(cohortId: number): Promise<CohortSubject[]> {
   const response = await apiClient.get<CohortSubject[] | PaginatedResponse<CohortSubject>>(
     `${KERNEL_COHORT_SUBJECTS_BASE}/`,
-    { params: { cohort: cohortId } }
+    { params: { cohort: cohortId } },
   );
 
   return unwrapPaginated(response.data);
 }
 
 export async function getCohortSubjectLearners(
-  cohortSubjectId: number
+  cohortSubjectId: number,
 ): Promise<CohortSubjectLearnerListResponse> {
   const response = await apiClient.get<CohortSubjectLearnerListResponse>(
-    `${KERNEL_COHORT_SUBJECTS_BASE}/${cohortSubjectId}/learners/`
+    `${KERNEL_COHORT_SUBJECTS_BASE}/${cohortSubjectId}/learners/`,
   );
   return response.data;
 }
 
 export async function bulkEnrollCohortSubjectLearners(
   cohortSubjectId: number,
-  studentIds: number[]
+  studentIds: number[],
 ): Promise<BulkSubjectEnrollResponse> {
   const response = await apiClient.post<BulkSubjectEnrollResponse>(
     `${KERNEL_COHORT_SUBJECTS_BASE}/${cohortSubjectId}/learners/bulk-enroll/`,
-    { student_ids: studentIds }
+    { student_ids: studentIds },
   );
   return response.data;
 }
 
 export async function bulkUnenrollCohortSubjectLearners(
   cohortSubjectId: number,
-  studentIds: number[]
+  studentIds: number[],
 ): Promise<BulkSubjectUnenrollResponse> {
   const response = await apiClient.post<BulkSubjectUnenrollResponse>(
     `${KERNEL_COHORT_SUBJECTS_BASE}/${cohortSubjectId}/learners/bulk-unenroll/`,
-    { student_ids: studentIds }
+    { student_ids: studentIds },
   );
   return response.data;
 }
 
-export async function exportCohortSubjectClassListPdf(
-  cohortSubjectId: number,
-): Promise<void> {
+export async function exportCohortSubjectClassListPdf(cohortSubjectId: number): Promise<void> {
   try {
     const response = await apiClient.get<Blob>(
       `${KERNEL_COHORT_SUBJECTS_BASE}/${cohortSubjectId}/export_class_list_pdf/`,
       {
         responseType: 'blob',
-      }
+      },
     );
     const fileName = getDownloadFileName(
       response.headers['content-disposition'],
-      `class-list-cohort-subject-${cohortSubjectId}.pdf`
+      `class-list-cohort-subject-${cohortSubjectId}.pdf`,
     );
     downloadBlob(response.data, fileName);
   } catch (error) {
     await normalizeBlobError(error);
   }
 }
-
 
 // Academic Years
 export const academicYearAPI = {
@@ -181,7 +176,9 @@ export const academicYearAPI = {
   },
 
   getDeletionImpact: async (id: number) => {
-    const response = await apiClient.get<AcademicSetupDeletionImpact>(`/academic-years/${id}/deletion-impact/`);
+    const response = await apiClient.get<AcademicSetupDeletionImpact>(
+      `/academic-years/${id}/deletion-impact/`,
+    );
     return response.data;
   },
 
@@ -189,6 +186,25 @@ export const academicYearAPI = {
     const response = await apiClient.post<AcademicYearTransitionPreview>(
       `/academic-years/${id}/transition/preview/`,
       data,
+    );
+    return response.data;
+  },
+
+  reviewTransitionLearners: async (
+    id: number,
+    data: AcademicYearTransitionRequest,
+    params: {
+      learner_search?: string;
+      source_cohort_id?: number;
+      decision?: string;
+      page?: number;
+      page_size?: number;
+    },
+  ) => {
+    const response = await apiClient.post<AcademicYearTransitionLearnerReview>(
+      `/academic-years/${id}/transition/learners/`,
+      data,
+      { params },
     );
     return response.data;
   },
@@ -227,7 +243,7 @@ export const academicYearAPI = {
   setCurrent: async (id: number) => {
     const response = await apiClient.post<AcademicYear>(`/academic-years/${id}/set_current/`);
     return response.data;
-  }
+  },
 };
 
 // Terms
@@ -242,7 +258,12 @@ export const termAPI = {
     return response.data;
   },
 
-  getCurrent: async (params?: { organization?: number; curriculum?: number; cohort?: number; cohort_subject?: number }) => {
+  getCurrent: async (params?: {
+    organization?: number;
+    curriculum?: number;
+    cohort?: number;
+    cohort_subject?: number;
+  }) => {
     const response = await apiClient.get<Term>('/terms/current/', { params });
     return response.data;
   },
@@ -272,7 +293,9 @@ export const termAPI = {
   },
 
   getDeletionImpact: async (id: number) => {
-    const response = await apiClient.get<AcademicSetupDeletionImpact>(`/terms/${id}/deletion-impact/`);
+    const response = await apiClient.get<AcademicSetupDeletionImpact>(
+      `/terms/${id}/deletion-impact/`,
+    );
     return response.data;
   },
 };
@@ -316,14 +339,16 @@ export const curriculumAPI = {
   },
 
   getDisableImpact: async (id: number) => {
-    const response = await apiClient.get<CurriculumDisableImpactResponse>(`/curricula/${id}/disable-impact/`);
+    const response = await apiClient.get<CurriculumDisableImpactResponse>(
+      `/curricula/${id}/disable-impact/`,
+    );
     return response.data;
   },
 
   requestDisable: async (id: number, payload: RequestCurriculumDisablePayload) => {
     const response = await apiClient.post<RequestCurriculumDisableResponse>(
       `/curricula/${id}/request-disable/`,
-      payload
+      payload,
     );
     return response.data;
   },
@@ -345,7 +370,7 @@ export const curriculumAPI = {
 
   delete: async (id: number) => {
     await apiClient.delete(`/curricula/${id}/`);
-  }
+  },
 };
 
 export const curriculumDisableRequestAPI = {
@@ -356,30 +381,39 @@ export const curriculumDisableRequestAPI = {
     status?: string;
     ordering?: string;
   }) => {
-    const response = await apiClient.get<CurriculumDisableRequest[]>('/curriculum-disable-requests/', { params });
+    const response = await apiClient.get<CurriculumDisableRequest[]>(
+      '/curriculum-disable-requests/',
+      { params },
+    );
     return unwrapPaginated(response.data);
   },
 
   getById: async (id: number) => {
-    const response = await apiClient.get<CurriculumDisableRequest>(`/curriculum-disable-requests/${id}/`);
+    const response = await apiClient.get<CurriculumDisableRequest>(
+      `/curriculum-disable-requests/${id}/`,
+    );
     return response.data;
   },
 
   confirm: async (id: number, payload?: CurriculumDisableRequestTransitionPayload) => {
     const response = await apiClient.post<CurriculumDisableRequest>(
       `/curriculum-disable-requests/${id}/confirm/`,
-      payload ?? {}
+      payload ?? {},
     );
     return response.data;
   },
 
   cancel: async (id: number) => {
-    const response = await apiClient.post<CurriculumDisableRequest>(`/curriculum-disable-requests/${id}/cancel/`);
+    const response = await apiClient.post<CurriculumDisableRequest>(
+      `/curriculum-disable-requests/${id}/cancel/`,
+    );
     return response.data;
   },
 
   retry: async (id: number) => {
-    const response = await apiClient.post<CurriculumDisableRequest>(`/curriculum-disable-requests/${id}/retry/`);
+    const response = await apiClient.post<CurriculumDisableRequest>(
+      `/curriculum-disable-requests/${id}/retry/`,
+    );
     return response.data;
   },
 };
@@ -398,7 +432,7 @@ export const subjectAPI = {
 
   getByCurriculum: async (curriculumId: number) => {
     const response = await apiClient.get<Subject[]>('/subjects/by_curriculum/', {
-      params: { curriculum_id: curriculumId }
+      params: { curriculum_id: curriculumId },
     });
     return response.data;
   },
@@ -415,7 +449,7 @@ export const subjectAPI = {
 
   delete: async (id: number) => {
     await apiClient.delete(`/subjects/${id}/`);
-  }
+  },
 };
 
 export const subjectOfferingAPI = {
@@ -427,7 +461,10 @@ export const subjectOfferingAPI = {
   },
 
   offer: async (payload: SubjectOfferingMutationPayload): Promise<SubjectCatalogItem> => {
-    const response = await apiClient.post<SubjectCatalogItem>('/academic/subject-offerings/', payload);
+    const response = await apiClient.post<SubjectCatalogItem>(
+      '/academic/subject-offerings/',
+      payload,
+    );
     return response.data;
   },
 
@@ -435,12 +472,13 @@ export const subjectOfferingAPI = {
     offeringId: string,
     curriculumId?: number,
   ): Promise<{ detail?: string; code?: string; drop_request_id?: number }> => {
-    const response = await apiClient.delete<{ detail?: string; code?: string; drop_request_id?: number }>(
-      `/academic/subject-offerings/${encodeURIComponent(offeringId)}/`,
-      {
-        params: curriculumId ? { curriculum: curriculumId } : undefined,
-      },
-    );
+    const response = await apiClient.delete<{
+      detail?: string;
+      code?: string;
+      drop_request_id?: number;
+    }>(`/academic/subject-offerings/${encodeURIComponent(offeringId)}/`, {
+      params: curriculumId ? { curriculum: curriculumId } : undefined,
+    });
     return response.data ?? {};
   },
 
@@ -512,7 +550,7 @@ export const cohortAPI = {
     cohortId: number,
     subjectId: number | null,
     isCompulsory: boolean = true,
-    options?: { subjectProfileId?: number | null }
+    options?: { subjectProfileId?: number | null },
   ) => {
     const payload: Record<string, number | boolean> = {
       is_compulsory: isCompulsory,
@@ -520,28 +558,29 @@ export const cohortAPI = {
     if (subjectId && Number.isInteger(subjectId) && subjectId > 0) {
       payload.subject_id = subjectId;
     }
-    if (options?.subjectProfileId && Number.isInteger(options.subjectProfileId) && options.subjectProfileId > 0) {
+    if (
+      options?.subjectProfileId &&
+      Number.isInteger(options.subjectProfileId) &&
+      options.subjectProfileId > 0
+    ) {
       payload.subject_profile_id = options.subjectProfileId;
     }
     const response = await apiClient.post<CohortSubject>(
       `/cohorts/${cohortId}/assign_subject/`,
-      payload
+      payload,
     );
     return response.data;
   },
 
   removeSubject: async (cohortId: number, subjectId: number) => {
     await apiClient.delete(`/cohorts/${cohortId}/remove_subject/`, {
-      params: { subject_id: subjectId }
+      params: { subject_id: subjectId },
     });
   },
   // Get students not enrolled in cohort
   getAvailableStudents: async (cohortId: number, search?: string) => {
     const params = search ? { search } : {};
-    const { data } = await apiClient.get(
-      `/cohorts/${cohortId}/available_students/`,
-      { params }
-    );
+    const { data } = await apiClient.get(`/cohorts/${cohortId}/available_students/`, { params });
     return data;
   },
   // Get students enrolled in cohort
@@ -554,19 +593,19 @@ export const cohortAPI = {
     cohortId: number,
     studentIds: number[],
     enrollmentType: string = 'ELECTIVE',
-    notes?: string
+    notes?: string,
   ) => {
     const { data } = await apiClient.post(`/cohorts/${cohortId}/bulk_enroll_students/`, {
       student_ids: studentIds,
       enrollment_type: enrollmentType,
-      notes: notes || 'Bulk enrollment'
+      notes: notes || 'Bulk enrollment',
     });
     return data;
   },
   bulkUnenrollStudents: async (cohortId: number, studentIds: number[], notes?: string) => {
     const { data } = await apiClient.post(`/cohorts/${cohortId}/bulk_unenroll_students/`, {
       student_ids: studentIds,
-      notes: notes || 'Bulk unenrollment'
+      notes: notes || 'Bulk unenrollment',
     });
     return data;
   },
@@ -576,7 +615,7 @@ export const cohortAPI = {
   ): Promise<CohortRolloverResponse> => {
     const response = await apiClient.post<CohortRolloverResponse>(
       `/cohorts/${cohortId}/rollover/`,
-      data
+      data,
     );
     return response.data;
   },
@@ -584,15 +623,17 @@ export const cohortAPI = {
     cohortId: number,
     data: CohortRolloverRequest,
   ): Promise<CohortRolloverPreview> => {
-    const response = await apiClient.post<CohortRolloverPreview>(
-      `/cohorts/${cohortId}/rollover/`,
-      { ...data, preview: true },
-    );
+    const response = await apiClient.post<CohortRolloverPreview>(`/cohorts/${cohortId}/rollover/`, {
+      ...data,
+      preview: true,
+    });
     return response.data;
   },
 
   getSubjectOptions: async (cohortId: number) => {
-    const response = await apiClient.get<CohortSubjectOption[]>(`/cohorts/${cohortId}/subject-options/`);
+    const response = await apiClient.get<CohortSubjectOption[]>(
+      `/cohorts/${cohortId}/subject-options/`,
+    );
     return response.data;
   },
 };
@@ -605,7 +646,7 @@ export const cohortSubjectAPI = {
   }) => {
     const response = await apiClient.get<CohortSubject[] | PaginatedResponse<CohortSubject>>(
       `${KERNEL_COHORT_SUBJECTS_BASE}/`,
-      { params }
+      { params },
     );
     return response.data;
   },
@@ -621,7 +662,10 @@ export const cohortSubjectAPI = {
   },
 
   update: async (id: number, data: Partial<CohortSubject>) => {
-    const response = await apiClient.patch<CohortSubject>(`${KERNEL_COHORT_SUBJECTS_BASE}/${id}/`, data);
+    const response = await apiClient.patch<CohortSubject>(
+      `${KERNEL_COHORT_SUBJECTS_BASE}/${id}/`,
+      data,
+    );
     return response.data;
   },
   getByCohort: async (cohortId: number): Promise<CohortSubject[]> => {
@@ -631,16 +675,18 @@ export const cohortSubjectAPI = {
   delete: async (id: number) => {
     await apiClient.delete(`${KERNEL_COHORT_SUBJECTS_BASE}/${id}/`);
   },
-  getUnattended: async (): Promise<{
-    id: number;
-    cohort_name: string;
-    subject_name: string;
-    has_active_instructor: boolean;
-  }[]> => {
+  getUnattended: async (): Promise<
+    {
+      id: number;
+      cohort_name: string;
+      subject_name: string;
+      has_active_instructor: boolean;
+    }[]
+  > => {
     const response = await apiClient.get(`${KERNEL_COHORT_SUBJECTS_BASE}/`);
     const data = unwrapPaginated<unknown>(response.data);
     return (data as { has_active_instructor: boolean }[]).filter(
-      cs => !cs.has_active_instructor
+      (cs) => !cs.has_active_instructor,
     ) as {
       id: number;
       cohort_name: string;

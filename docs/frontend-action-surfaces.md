@@ -55,10 +55,12 @@ On desktop, the same component renders as a centered modal by default, or as a p
 - `AssignmentCreateModal`: assignment form errors, policy guidance, practice-only warnings, disabled reasons, and save state remain in the modal sheet; the mobile footer keeps Cancel/Create visible.
 - `/assessments/new`: critical create errors, policy guidance errors, all-components-created messages, and submit-disabled reasons render in the active form area and near the submit action.
 - `/academic/years`: `AcademicYearTransitionModal` owns source selection,
-  curriculum/teacher compatibility review, explicit learner decisions, empty
-  intake configuration, confirmation, per-item outcomes, and retryable resume
-  state. It keeps year activation and source-year closure as separate actions
-  and explains which historical teaching records are never copied.
+  grouped progression defaults, curriculum/teacher compatibility review,
+  on-demand learner exceptions, intake configuration, fresh summary,
+  confirmation, per-item outcomes, and retryable resume state. It does not
+  render the full learner roster on opening. It keeps year activation and
+  source-year closure as separate actions and explains which historical
+  teaching records are never copied.
 
 ## Guard
 

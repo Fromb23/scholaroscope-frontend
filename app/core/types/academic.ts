@@ -25,11 +25,7 @@ export type AcademicSetupStepKey =
   | 'COHORTS'
   | 'SCHEMES_OF_WORK';
 
-export type AcademicSetupStepStatus =
-  | 'complete'
-  | 'current'
-  | 'locked'
-  | 'pending';
+export type AcademicSetupStepStatus = 'complete' | 'current' | 'locked' | 'pending';
 
 export interface AcademicSetupAction {
   label: string;
@@ -63,7 +59,11 @@ export interface AcademicSetupStatus {
   initial_onboarding_completed_at?: string | null;
   requires_configuration_repair?: boolean;
   configuration_repair_reasons?: string[];
-  current_term_availability: 'ACTIVE' | 'CONFIGURED_NOT_ACTIVE' | 'NO_ACTIVE_TERM' | 'NOT_CONFIGURED';
+  current_term_availability:
+    | 'ACTIVE'
+    | 'CONFIGURED_NOT_ACTIVE'
+    | 'NO_ACTIVE_TERM'
+    | 'NOT_CONFIGURED';
   requires_next_term_setup: boolean;
   has_subjects: boolean;
   has_cohorts_for_current_academic_year: boolean;
@@ -181,12 +181,7 @@ export interface AcademicYearTransitionEligibility {
   effective_date: string | null;
 }
 
-export type YearTransitionLearnerDecision =
-  | 'PROMOTE'
-  | 'REPEAT'
-  | 'EXCLUDE'
-  | 'COMPLETE'
-  | 'EXIT';
+export type YearTransitionLearnerDecision = 'PROMOTE' | 'REPEAT' | 'EXCLUDE' | 'COMPLETE' | 'EXIT';
 
 export interface YearTransitionCurriculumConfiguration {
   pathway_id?: number;
@@ -205,6 +200,7 @@ export interface YearTransitionCohortRequest {
   reconcile_existing_rollover?: boolean;
   carry_structure?: boolean;
   confirm_teacher_inheritance?: boolean;
+  learner_default_decision?: YearTransitionLearnerDecision;
   learner_decisions: Array<{
     student_id: number;
     decision: YearTransitionLearnerDecision;
@@ -222,6 +218,10 @@ export interface YearTransitionIntakeRequest {
 
 export interface AcademicYearTransitionRequest {
   source_academic_year_id: number;
+  group_defaults?: Array<{
+    source_cohort_ids: number[];
+    decision: YearTransitionLearnerDecision;
+  }>;
   cohort_plans?: YearTransitionCohortRequest[];
   intake_cohorts?: YearTransitionIntakeRequest[];
   plan_digest?: string;
@@ -302,6 +302,17 @@ export interface AcademicYearTransitionPlanItem {
     learner_decisions_independent: true;
   };
   learners: AcademicYearTransitionLearnerPlan[];
+  learner_summary: {
+    total: number;
+    resolved: number;
+    unresolved: number;
+    decisions: Record<YearTransitionLearnerDecision, number>;
+  };
+  learner_default: {
+    decision: YearTransitionLearnerDecision | null;
+    source: 'GROUP' | 'COHORT' | null;
+    exception_count: number;
+  };
   existing_rollover?: { destination_cohort_id: number; recognized: boolean } | null;
   blocking_conflicts: AcademicYearTransitionConflict[];
   confirm_subjects?: boolean;
@@ -318,6 +329,20 @@ export interface AcademicYearTransitionPreview {
     term_count: number;
   };
   items: AcademicYearTransitionPlanItem[];
+  summary: {
+    cohorts: {
+      carried: number;
+      not_carried: number;
+      intake: number;
+      existing_intake: number;
+      created: number;
+      reconciled: number;
+      skipped: number;
+    };
+    learners: Record<YearTransitionLearnerDecision, number> & { total: number; unresolved: number };
+    teachers: { proposed: number; preserved: number; skipped: number };
+    blocking_conflicts: number;
+  };
   mode: AcademicYearTransitionMode;
   effective_date: string;
   boundaries: {
@@ -330,6 +355,22 @@ export interface AcademicYearTransitionPreview {
   };
   plan_digest: string;
   ready: boolean;
+}
+
+export interface AcademicYearTransitionLearnerReview {
+  count: number;
+  page: number;
+  page_size: number;
+  next_page: number | null;
+  previous_page: number | null;
+  plan_digest: string;
+  results: Array<
+    AcademicYearTransitionLearnerPlan & {
+      source_cohort: NonNullable<AcademicYearTransitionPlanItem['source_cohort']>;
+      default_decision: YearTransitionLearnerDecision | null;
+      is_exception: boolean;
+    }
+  >;
 }
 
 export interface AcademicYearTransitionResultItem {
@@ -437,7 +478,6 @@ export type TermCalendarEventType =
   | 'SCHOOL_EVENT'
   | 'OTHER';
 
-
 export type AcademicTodayModeValue =
   | 'TEACHING'
   | 'MIDTERM_BREAK'
@@ -508,7 +548,7 @@ export const CURRICULUM_TYPE_OPTIONS: { value: string; label: string }[] = [
   { value: 'CAMBRIDGE', label: 'Cambridge' },
 ];
 
-export type CurriculumType = typeof CURRICULUM_TYPE_OPTIONS[number]['value'];
+export type CurriculumType = (typeof CURRICULUM_TYPE_OPTIONS)[number]['value'];
 
 export type CurriculumOfferingStatus =
   | 'ACTIVE'
@@ -1135,11 +1175,11 @@ export interface CohortRolloverResponse {
 }
 
 export interface TermQueryParams {
-  academic_year?: number
-  organization?: number
-  curriculum?: number
-  cohort?: number
-  cohort_subject?: number
+  academic_year?: number;
+  organization?: number;
+  curriculum?: number;
+  cohort?: number;
+  cohort_subject?: number;
 }
 
 export interface AcademicTermContextSummary {
