@@ -23,6 +23,8 @@ import {
   CohortDetail,
   CohortSubject,
   LearnerSubjectOption,
+  AcademicYearTransitionRequest,
+  AcademicYearTransitionResult,
 } from '@/app/core/types/academic';
 import { useOrganizationContext } from '@/app/context/OrganizationContext';
 import { useInstructorCohortAccess } from '@/app/core/hooks/useInstructorCohortAccess';
@@ -196,6 +198,63 @@ export const useAcademicYears = () => {
     updateAcademicYear,
     deleteAcademicYear,
     setCurrentYear,
+  };
+};
+
+export const useAcademicYearTransition = (destinationYearId: number) => {
+  const { organizationId } = useOrganizationContext();
+  const qc = useQueryClient();
+
+  const refreshAffectedData = useCallback(async () => {
+    await Promise.all([
+      qc.invalidateQueries({ queryKey: academicKeys.academicYears.list(organizationId) }),
+      qc.invalidateQueries({ queryKey: academicKeys.cohorts.all }),
+      qc.invalidateQueries({ queryKey: academicKeys.cohortSubjects.all }),
+      qc.invalidateQueries({ queryKey: academicKeys.students.all }),
+      qc.invalidateQueries({ queryKey: dashboardKeys.all }),
+    ]);
+  }, [organizationId, qc]);
+
+  const previewMutation = useMutation({
+    mutationFn: (request: AcademicYearTransitionRequest) =>
+      academicYearAPI.previewTransition(destinationYearId, request),
+  });
+  const executeMutation = useMutation({
+    mutationFn: (request: AcademicYearTransitionRequest) =>
+      academicYearAPI.executeTransition(destinationYearId, request),
+    onSuccess: refreshAffectedData,
+  });
+  const resumeMutation = useMutation({
+    mutationFn: (transitionId: number) =>
+      academicYearAPI.resumeTransition(destinationYearId, transitionId),
+    onSuccess: refreshAffectedData,
+  });
+
+  return {
+    previewTransition: async (request: AcademicYearTransitionRequest) => {
+      try {
+        return await previewMutation.mutateAsync(request);
+      } catch (error) {
+        throw wrapApiMutationError(error, 'Failed to review academic-year transition');
+      }
+    },
+    executeTransition: async (request: AcademicYearTransitionRequest): Promise<AcademicYearTransitionResult> => {
+      try {
+        return await executeMutation.mutateAsync(request);
+      } catch (error) {
+        throw wrapApiMutationError(error, 'Failed to prepare academic-year transition');
+      }
+    },
+    resumeTransition: async (transitionId: number): Promise<AcademicYearTransitionResult> => {
+      try {
+        return await resumeMutation.mutateAsync(transitionId);
+      } catch (error) {
+        throw wrapApiMutationError(error, 'Failed to resume academic-year transition');
+      }
+    },
+    reviewing: previewMutation.isPending,
+    executing: executeMutation.isPending,
+    resuming: resumeMutation.isPending,
   };
 };
 

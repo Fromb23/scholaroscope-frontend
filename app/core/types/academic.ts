@@ -160,6 +160,149 @@ export interface AcademicYear {
   can_set_current: boolean;
 }
 
+export type YearTransitionLearnerDecision =
+  | 'PROMOTE'
+  | 'REPEAT'
+  | 'EXCLUDE'
+  | 'COMPLETE'
+  | 'EXIT';
+
+export interface YearTransitionCurriculumConfiguration {
+  pathway_id?: number;
+  track_id?: number;
+  combination_id?: number;
+}
+
+export interface YearTransitionCohortRequest {
+  source_cohort_id: number;
+  destination_level?: string;
+  destination_stream?: string;
+  curriculum_configuration?: YearTransitionCurriculumConfiguration;
+  confirm_subjects?: boolean;
+  learner_decisions: Array<{
+    student_id: number;
+    decision: YearTransitionLearnerDecision;
+  }>;
+}
+
+export interface YearTransitionIntakeRequest {
+  level: string;
+  stream?: string;
+  curriculum_configuration?: YearTransitionCurriculumConfiguration;
+  subject_ids?: number[];
+}
+
+export interface AcademicYearTransitionRequest {
+  source_academic_year_id: number;
+  cohort_plans?: YearTransitionCohortRequest[];
+  intake_cohorts?: YearTransitionIntakeRequest[];
+  plan_digest?: string;
+}
+
+export interface AcademicYearTransitionLearnerPlan {
+  student_id: number;
+  admission_number: string;
+  name: string;
+  source_enrollment_id: number;
+  decision: YearTransitionLearnerDecision | null;
+  eligible: boolean;
+  reason: string | null;
+}
+
+export interface AcademicYearTransitionConflict {
+  code: string;
+  message: string;
+  destination_cohort_id?: number;
+  retryable?: boolean;
+}
+
+export interface AcademicYearTransitionPlanItem {
+  item_key: string;
+  kind: 'COHORT' | 'INTAKE' | 'TERMINAL';
+  position: number;
+  source_cohort: {
+    id: number;
+    name: string;
+    level: string;
+    stream: string;
+  } | null;
+  destination: {
+    level: string;
+    stream: string;
+    curriculum_configuration: YearTransitionCurriculumConfiguration;
+    subject_ids?: number[];
+  } | null;
+  progression?: {
+    status: 'SUPPORTED' | 'TERMINAL' | 'UNRESOLVED';
+    destination_level?: string;
+    destination_level_label?: string;
+    reason?: string;
+  };
+  curriculum_preview?: {
+    compatible_subjects?: Array<{ subject_name?: string; subject__name?: string }>;
+    incompatible_subjects?: Array<{ subject_name?: string; reason: string; message?: string }>;
+    destination_pathway?: { id: number; code: string; name: string } | null;
+  } | null;
+  assignment_preview?: {
+    candidate_assignments: Array<{
+      source_cohort_subject_id: number;
+      subject_name: string;
+      teacher_id: number;
+      teacher_name: string;
+    }>;
+    skipped_targets: CohortRolloverSkippedTarget[];
+  } | null;
+  learners: AcademicYearTransitionLearnerPlan[];
+  existing_rollover?: { destination_cohort_id: number; recognized: boolean } | null;
+  blocking_conflicts: AcademicYearTransitionConflict[];
+  confirm_subjects?: boolean;
+}
+
+export interface AcademicYearTransitionPreview {
+  source_academic_year: { id: number; name: string };
+  destination_academic_year: {
+    id: number;
+    name: string;
+    is_current: boolean;
+    term_count: number;
+  };
+  items: AcademicYearTransitionPlanItem[];
+  boundaries: {
+    activates_destination_year: false;
+    closes_source_year: false;
+    changes_terms_or_calendar: false;
+    copies_teaching_records: false;
+    copied_records: string[];
+    historical_records_not_copied: string[];
+  };
+  plan_digest: string;
+  ready: boolean;
+}
+
+export interface AcademicYearTransitionResultItem {
+  id: number;
+  item_key: string;
+  kind: 'COHORT' | 'INTAKE' | 'TERMINAL';
+  status: 'PENDING' | 'IN_PROGRESS' | 'COMPLETED' | 'BLOCKED';
+  source_cohort_id: number | null;
+  destination_cohort_id: number | null;
+  plan: AcademicYearTransitionPlanItem;
+  result: Record<string, unknown>;
+  error: AcademicYearTransitionConflict & { conflicts?: AcademicYearTransitionConflict[] };
+}
+
+export interface AcademicYearTransitionResult {
+  id: number;
+  status: 'PENDING' | 'IN_PROGRESS' | 'COMPLETED' | 'BLOCKED';
+  plan_digest: string;
+  source_academic_year_id: number;
+  destination_academic_year_id: number;
+  created_at: string;
+  updated_at: string;
+  items: AcademicYearTransitionResultItem[];
+  summary: Record<'COMPLETED' | 'BLOCKED' | 'PENDING' | 'IN_PROGRESS', number>;
+}
+
 export interface AcademicSetupDeletionItem {
   code: string;
   label: string;

@@ -32,6 +32,9 @@ import {
   AcademicLifecycleContext,
   AcademicTodayMode,
   AcademicSetupDeletionImpact,
+  AcademicYearTransitionPreview,
+  AcademicYearTransitionRequest,
+  AcademicYearTransitionResult,
   SubjectCatalogItem,
   CurriculumImportRequestPayload,
   CurriculumImportRequestResponse,
@@ -178,6 +181,38 @@ export const academicYearAPI = {
 
   getDeletionImpact: async (id: number) => {
     const response = await apiClient.get<AcademicSetupDeletionImpact>(`/academic-years/${id}/deletion-impact/`);
+    return response.data;
+  },
+
+  previewTransition: async (id: number, data: AcademicYearTransitionRequest) => {
+    const response = await apiClient.post<AcademicYearTransitionPreview>(
+      `/academic-years/${id}/transition/preview/`,
+      data,
+    );
+    return response.data;
+  },
+
+  executeTransition: async (id: number, data: AcademicYearTransitionRequest) => {
+    const response = await apiClient.post<AcademicYearTransitionResult>(
+      `/academic-years/${id}/transition/execute/`,
+      data,
+    );
+    return response.data;
+  },
+
+  resumeTransition: async (id: number, transitionId: number) => {
+    const response = await apiClient.post<AcademicYearTransitionResult>(
+      `/academic-years/${id}/transition/resume/`,
+      { transition_id: transitionId },
+    );
+    return response.data;
+  },
+
+  getTransitionResult: async (id: number, transitionId: number) => {
+    const response = await apiClient.get<AcademicYearTransitionResult>(
+      `/academic-years/${id}/transition/results/`,
+      { params: { transition_id: transitionId } },
+    );
     return response.data;
   },
 
