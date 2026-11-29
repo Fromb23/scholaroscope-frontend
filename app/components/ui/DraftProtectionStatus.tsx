@@ -28,9 +28,12 @@ export function DraftProtectionStatus({
 }: DraftProtectionStatusProps) {
   if (!hasChanges && state !== 'unavailable' && state !== 'limit-reached') return null;
 
-  const conflict = hasConflicts || state === 'conflict';
+  const storageConflict = state === 'conflict';
+  const conflict = hasConflicts || storageConflict;
   const unavailable = state === 'unavailable' || state === 'limit-reached';
-  const label = conflict
+  const label = storageConflict
+    ? 'A newer device draft exists in another tab. Reload this page to review it; this tab cannot overwrite it.'
+    : hasConflicts
     ? 'Draft needs attention before it can overwrite changed school records.'
     : unavailable
       ? (message ?? 'Local draft protection is unavailable. You can still save directly to school records.')
@@ -46,7 +49,7 @@ export function DraftProtectionStatus({
     }`} role="status">
       <span>{label}</span>
       <span className="flex gap-3">
-        {conflict && onKeepLocal ? (
+        {hasConflicts && !storageConflict && onKeepLocal ? (
           <button
             type="button"
             className="font-medium underline underline-offset-2"
