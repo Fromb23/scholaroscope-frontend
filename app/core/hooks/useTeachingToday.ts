@@ -7,12 +7,15 @@ import {
 } from '@/app/core/lib/teachingActionQueue';
 import type {
     AcademicSetupStatus,
+    AcademicTermContextSummary,
     TeachingAssignment,
     Term,
-    TermCalendarEvent,
+    AcademicTodayModeEvent,
     TermCalendarEventType,
     AcademicTodayMode,
+    AcademicTodayModeActionEligibility,
 } from '@/app/core/types/academic';
+import type { InstructorTeachingTodayDashboardResponse } from '@/app/core/api/dashboards';
 import type { PendingAssessmentReviewWork } from '@/app/core/types/assessment';
 import type {
     Session,
@@ -24,6 +27,8 @@ import type { AssignmentTeachingTodayItem } from '@/app/core/types/assignments';
 export type LearningDayState =
     | 'SETUP_BLOCKED'
     | 'NO_ACTIVE_TERM'
+    | 'NO_ASSIGNMENT_FOR_ACTIVE_TERM'
+    | 'MULTIPLE_CONTEXTS'
     | 'NORMAL_TEACHING_DAY'
     | 'EXAM_DAY'
     | 'MIDTERM_BREAK'
@@ -79,10 +84,11 @@ export interface TeachingTodayIncompleteItem {
 export interface TeachingTodayContext {
     todayKey: string;
     academicContexts: TeachingAcademicContext[];
-    currentTerm: Term | null;
+    academicContextState: InstructorTeachingTodayDashboardResponse['academic_context_state'];
+    currentTerm: AcademicTermContextSummary | Term | null;
     currentWeek: number | null;
     setupStatus: AcademicSetupStatus | null;
-    calendarEventsToday: TermCalendarEvent[];
+    calendarEventsToday: AcademicTodayModeEvent[];
     calendarAffectsLearning: boolean;
     todayMode: AcademicTodayMode | null;
     actionEligibility: TeachingTodayEligibility;
@@ -100,6 +106,8 @@ export interface TeachingTodayContext {
         learnerAttentionCount?: number;
     };
     teachingLoad: TeachingAssignment[];
+    historicalAssignmentsAvailable: boolean;
+    historicalAssignmentCount: number;
 }
 
 export interface TeachingTodayEligibility {
@@ -123,6 +131,12 @@ export interface TeachingAcademicContext {
     termStartDate: string | null;
     termEndDate: string | null;
     currentWeek: number | null;
+    termStatus: string;
+    isFrozen: boolean;
+    isCalendarSetupComplete: boolean;
+    todayMode: AcademicTodayMode;
+    teacherAssignmentCount: number;
+    hasTeacherAssignments: boolean;
 }
 
 export interface UseTeachingTodayResult {
@@ -149,7 +163,7 @@ function isDateWithinRange(dateKey: string, startDate: string, endDate: string):
     return dateKey >= startDate && dateKey <= endDate;
 }
 
-function computeCurrentWeek(term: Term | null, todayKey: string): number | null {
+function computeCurrentWeek(term: AcademicTermContextSummary | Term | null, todayKey: string): number | null {
     if (!term) return null;
 
     const today = dateKeyToTime(todayKey);
@@ -159,10 +173,6 @@ function computeCurrentWeek(term: Term | null, todayKey: string): number | null 
 
     const rawWeek = Math.floor((today - termStart) / (7 * 24 * 60 * 60 * 1000)) + 1;
     if (rawWeek < 1) return null;
-
-    if (term.week_count > 0) {
-        return Math.min(rawWeek, term.week_count);
-    }
 
     return rawWeek;
 }
@@ -182,44 +192,31 @@ function computeCurrentWeekFromDates(
 }
 
 function buildTeachingAcademicContexts(
-    assignments: TeachingAssignment[],
+    contexts: InstructorTeachingTodayDashboardResponse['academic_contexts'],
     todayKey: string
 ): TeachingAcademicContext[] {
-    const contexts = new Map<string, TeachingAcademicContext>();
-    assignments.forEach((assignment) => {
-        const academicYearId = assignment.academic_year_id;
-        const academicYearName = assignment.academic_year_name || assignment.academic_year;
-        if (!academicYearId || !academicYearName) {
-            return;
-        }
-        const term = assignment.current_term ?? null;
-        const curriculumId = assignment.curriculum_id ?? null;
-        const key = [
-            curriculumId ?? 'none',
-            academicYearId,
-            term?.id ?? 'none',
-        ].join(':');
-        if (contexts.has(key)) {
-            return;
-        }
-        contexts.set(key, {
-            key,
-            curriculumId,
-            curriculumName: assignment.curriculum_name ?? null,
-            academicYearId,
-            academicYearName,
-            termId: term?.id ?? null,
-            termName: term?.name ?? null,
-            termStartDate: term?.start_date ?? null,
-            termEndDate: term?.end_date ?? null,
+    return contexts.map((context) => ({
+            key: context.key,
+            curriculumId: context.curriculum_id,
+            curriculumName: context.curriculum_name,
+            academicYearId: context.academic_year_id,
+            academicYearName: context.academic_year_name,
+            termId: context.term.id,
+            termName: context.term.name,
+            termStartDate: context.term.start_date,
+            termEndDate: context.term.end_date,
             currentWeek: computeCurrentWeekFromDates(
-                term?.start_date ?? null,
-                term?.end_date ?? null,
+                context.term.start_date,
+                context.term.end_date,
                 todayKey
             ),
-        });
-    });
-    return Array.from(contexts.values()).sort((left, right) => (
+            termStatus: context.term.status,
+            isFrozen: context.term.is_frozen,
+            isCalendarSetupComplete: context.term.is_calendar_setup_complete,
+            todayMode: context.today_mode,
+            teacherAssignmentCount: context.teacher_assignment_count,
+            hasTeacherAssignments: context.has_teacher_assignments,
+        })).sort((left, right) => (
         (left.curriculumName ?? '').localeCompare(right.curriculumName ?? '')
         || left.academicYearName.localeCompare(right.academicYearName)
         || (left.termName ?? '').localeCompare(right.termName ?? '')
@@ -227,7 +224,9 @@ function buildTeachingAcademicContexts(
     ));
 }
 
-function termFromSingleContext(contexts: TeachingAcademicContext[]): Term | null {
+function termFromSingleContext(
+    contexts: TeachingAcademicContext[]
+): AcademicTermContextSummary | null {
     if (contexts.length !== 1) {
         return null;
     }
@@ -240,45 +239,16 @@ function termFromSingleContext(contexts: TeachingAcademicContext[]): Term | null
         name: context.termName,
         start_date: context.termStartDate,
         end_date: context.termEndDate,
-        academic_year: context.academicYearId,
-        academic_year_name: context.academicYearName,
-        sequence: 0,
-        status: 'OPEN',
-        is_frozen: false,
-        calendar_setup_completed_at: null,
-        calendar_setup_completed_by: null,
-        calendar_setup_completed_by_name: '',
-        is_calendar_setup_complete: true,
-        configuration_state: 'SETUP_LOCKED',
-        configuration_actions: {
-            can_edit_term: false,
-            can_delete_term: false,
-            can_add_calendar_event: false,
-            can_edit_calendar_event: false,
-            can_delete_calendar_event: false,
-            can_complete_setup: false,
-            can_reopen_setup: false,
-        },
-        configuration_locked_reason: null,
-        deletion: {
-            eligible: false,
-            code: 'synthetic_context',
-            reason: 'Deletion eligibility is available from the academic setup service.',
-            removes: [],
-            blockers: [],
-        },
-        week_count: 0,
-        created_at: '',
     };
 }
 
-function isClosingEvent(event: TermCalendarEvent): boolean {
-    const text = `${event.title} ${event.notes}`.toLowerCase();
+function isClosingEvent(event: AcademicTodayModeEvent): boolean {
+    const text = event.title.toLowerCase();
     return /\b(closing|close of term|end of term|term closes|school closes)\b/.test(text);
 }
 
 function eventTypeMatches(
-    events: TermCalendarEvent[],
+    events: AcademicTodayModeEvent[],
     types: TermCalendarEventType[]
 ): boolean {
     return events.some((event) => types.includes(event.event_type));
@@ -286,17 +256,26 @@ function eventTypeMatches(
 
 function deriveLearningDayState(
     setupStatus: AcademicSetupStatus | null,
-    currentTerm: Term | null,
-    calendarEventsToday: TermCalendarEvent[],
+    currentTerm: AcademicTermContextSummary | null,
+    calendarEventsToday: AcademicTodayModeEvent[],
     todayMode: AcademicTodayMode | null,
+    academicContextState: InstructorTeachingTodayDashboardResponse['academic_context_state'],
     lifecycleMode?: string | null
 ): LearningDayState {
     if ((setupStatus && !setupStatus.complete) || lifecycleMode === 'NO_ACADEMIC_SETUP') {
         return 'SETUP_BLOCKED';
     }
 
+    if (academicContextState === 'MULTIPLE_APPLICABLE_CONTEXTS') {
+        return 'MULTIPLE_CONTEXTS';
+    }
+
     if (!currentTerm) {
         return 'NO_ACTIVE_TERM';
+    }
+
+    if (academicContextState === 'APPLICABLE_TERM_WITHOUT_ASSIGNMENT') {
+        return 'NO_ASSIGNMENT_FOR_ACTIVE_TERM';
     }
 
     if (todayMode?.mode === 'MIDTERM_BREAK') {
@@ -851,8 +830,10 @@ function isNormalTeachingExpected(learningDayState: LearningDayState): boolean {
     return learningDayState === 'NORMAL_TEACHING_DAY' || learningDayState === 'SCHOOL_EVENT' || learningDayState === 'CLOSING_PERIOD';
 }
 
-function deriveTeachingTodayEligibility(todayMode: AcademicTodayMode | null): TeachingTodayEligibility {
-    const actions = todayMode?.action_eligibility;
+function deriveTeachingTodayEligibility(
+    actions: AcademicTodayModeActionEligibility | undefined,
+    todayMode: AcademicTodayMode | null
+): TeachingTodayEligibility {
     return {
         createNewWorkAllowed: actions?.create_new_work.allowed ?? todayMode?.allows_new_teaching ?? true,
         createNewWorkReason: actions?.create_new_work.reason ?? (todayMode?.allows_new_teaching === false ? todayMode.message : null),
@@ -874,6 +855,7 @@ export function useTeachingToday(): UseTeachingTodayResult {
     const dashboard = dashboardQuery.data;
     const teachingLoadData = dashboard?.teaching_load;
     const todayModeData = dashboard?.today_mode;
+    const academicContextState = dashboard?.academic_context_state ?? 'NO_APPLICABLE_TERM';
     const todaySessions = useMemo(() => dashboard?.sessions ?? [], [dashboard?.sessions]);
     const reminders = useMemo(
         () => dashboard?.session_reminders ?? [],
@@ -885,10 +867,10 @@ export function useTeachingToday(): UseTeachingTodayResult {
         [teachingLoadData?.assignments]
     );
     const academicContexts = useMemo(
-        () => buildTeachingAcademicContexts(teachingLoad, todayKey),
-        [teachingLoad, todayKey]
+        () => buildTeachingAcademicContexts(dashboard?.academic_contexts ?? [], todayKey),
+        [dashboard?.academic_contexts, todayKey]
     );
-    const currentTerm = useMemo<Term | null>(
+    const currentTerm = useMemo<AcademicTermContextSummary | null>(
         () => termFromSingleContext(academicContexts),
         [academicContexts]
     );
@@ -900,43 +882,31 @@ export function useTeachingToday(): UseTeachingTodayResult {
 
     const todayMode = todayModeData ?? null;
     const actionEligibility = useMemo(
-        () => deriveTeachingTodayEligibility(todayMode),
-        [todayMode]
+        () => deriveTeachingTodayEligibility(dashboard?.action_eligibility, todayMode),
+        [dashboard?.action_eligibility, todayMode]
     );
-    const calendarEventsToday = useMemo<TermCalendarEvent[]>(() => {
-        const event = todayMode?.event;
-        if (!event || !isDateWithinRange(todayKey, event.start_date, event.end_date)) {
-            return [];
-        }
-
-        return [{
-            ...event,
-            organization: 0,
-            academic_year: 0,
-            academic_year_name: '',
-            term: currentTerm?.id ?? 0,
-            term_name: currentTerm?.name ?? '',
-            start_week_number: null,
-            end_week_number: null,
-            notes: todayMode.message ?? '',
-            created_by: null,
-            created_by_name: '',
-            created_at: '',
-            updated_at: '',
-        }];
-    }, [
-        currentTerm?.id,
-        currentTerm?.name,
-        todayKey,
-        todayMode,
-    ]);
+    const calendarEventsToday = useMemo<AcademicTodayModeEvent[]>(() => (
+        academicContexts.flatMap((context) => {
+            const event = context.todayMode.event;
+            return event && isDateWithinRange(todayKey, event.start_date, event.end_date)
+                ? [event]
+                : [];
+        })
+    ), [academicContexts, todayKey]);
     const currentWeek = useMemo(
         () => computeCurrentWeek(currentTerm, todayKey),
         [currentTerm, todayKey]
     );
     const learningDayState = useMemo(
-        () => deriveLearningDayState(null, currentTerm, calendarEventsToday, todayMode, null),
-        [calendarEventsToday, currentTerm, todayMode]
+        () => deriveLearningDayState(
+            null,
+            currentTerm,
+            calendarEventsToday,
+            todayMode,
+            academicContextState,
+            null,
+        ),
+        [academicContextState, calendarEventsToday, currentTerm, todayMode]
     );
     const normalTeachingExpected = useMemo(
         () => isNormalTeachingExpected(learningDayState) && actionEligibility.createNewWorkAllowed,
@@ -1011,6 +981,7 @@ export function useTeachingToday(): UseTeachingTodayResult {
         context: {
             todayKey,
             academicContexts,
+            academicContextState,
             currentTerm,
             currentWeek,
             setupStatus: null,
@@ -1031,6 +1002,8 @@ export function useTeachingToday(): UseTeachingTodayResult {
                 assignmentWork,
             },
             teachingLoad,
+            historicalAssignmentsAvailable: dashboard?.historical_assignments_available ?? false,
+            historicalAssignmentCount: dashboard?.historical_assignment_count ?? 0,
         },
         loading,
         error,

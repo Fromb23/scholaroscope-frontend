@@ -47,9 +47,12 @@ export function TeachingTodayHeader({
                     <div className="flex flex-wrap gap-2">
                         {contexts.length === 0 ? (
                             <>
-                                <Badge variant="default">No academic year</Badge>
-                                <Badge variant="default">No active term</Badge>
-                                <Badge variant="blue">Week unavailable</Badge>
+                                <Badge variant="default">No school term today</Badge>
+                                {context.historicalAssignmentsAvailable ? (
+                                    <Badge variant="blue">
+                                        {context.historicalAssignmentCount} historical assignment{context.historicalAssignmentCount === 1 ? '' : 's'} available
+                                    </Badge>
+                                ) : null}
                             </>
                         ) : contexts.length === 1 ? (
                             <>
@@ -62,6 +65,9 @@ export function TeachingTodayHeader({
                                 <Badge variant="blue">
                                     {contexts[0].currentWeek ? `Week ${contexts[0].currentWeek}` : 'Week unavailable'}
                                 </Badge>
+                                {!contexts[0].hasTeacherAssignments ? (
+                                    <Badge variant="warning">No teacher assignment</Badge>
+                                ) : null}
                             </>
                         ) : contexts.map((academicContext) => (
                             <Badge key={academicContext.key} variant="default">
@@ -71,6 +77,9 @@ export function TeachingTodayHeader({
                                 {academicContext.currentWeek ? ` - Week ${academicContext.currentWeek}` : ''}
                             </Badge>
                         ))}
+                        {contexts.length > 0 && context.historicalAssignmentsAvailable ? (
+                            <Badge variant="blue">Historical assignments available</Badge>
+                        ) : null}
                         <Badge variant={learningDayBadgeVariants[context.learningDayState]}>
                             {learningDayLabels[context.learningDayState]}
                         </Badge>

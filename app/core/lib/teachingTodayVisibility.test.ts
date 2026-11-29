@@ -7,6 +7,7 @@ function context(overrides: Partial<TeachingTodayContext>): TeachingTodayContext
   return {
     todayKey: '2026-08-03',
     academicContexts: [],
+    academicContextState: 'NO_APPLICABLE_TERM',
     currentTerm: null,
     currentWeek: null,
     setupStatus: null,
@@ -43,6 +44,8 @@ function context(overrides: Partial<TeachingTodayContext>): TeachingTodayContext
       assignmentWork: [],
     },
     teachingLoad: [],
+    historicalAssignmentsAvailable: false,
+    historicalAssignmentCount: 0,
     ...overrides,
   };
 }

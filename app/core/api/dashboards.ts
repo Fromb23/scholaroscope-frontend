@@ -1,6 +1,9 @@
 import type { MyTeachingLoadResponse } from '@/app/core/api/teachingLoad';
 import { apiClient } from '@/app/core/api/client';
-import type { AcademicTodayMode } from '@/app/core/types/academic';
+import type {
+  AcademicTodayMode,
+  AcademicTodayModeActionEligibility,
+} from '@/app/core/types/academic';
 import type { Assessment, AssessmentReviewSummary } from '@/app/core/types/assessment';
 import type { AssignmentTeachingTodayItem } from '@/app/core/types/assignments';
 import type { Session, SessionLifecycleReminder } from '@/app/core/types/session';
@@ -9,11 +12,42 @@ export interface InstructorTeachingTodayDashboardResponse {
   generated_at: string;
   date: string;
   teaching_load: MyTeachingLoadResponse;
-  today_mode: AcademicTodayMode;
+  academic_context_state:
+    | 'NO_APPLICABLE_TERM'
+    | 'APPLICABLE_TERM_WITHOUT_ASSIGNMENT'
+    | 'SINGLE_APPLICABLE_CONTEXT'
+    | 'MULTIPLE_APPLICABLE_CONTEXTS';
+  academic_contexts: InstructorTeachingTodayAcademicContext[];
+  today_mode: AcademicTodayMode | null;
+  action_eligibility: AcademicTodayModeActionEligibility;
+  historical_assignments_available: boolean;
+  historical_assignment_count: number;
   sessions: Session[];
   session_reminders: SessionLifecycleReminder[];
   assessment_review: AssessmentReviewSummary;
   assignment_work: AssignmentTeachingTodayItem[];
+}
+
+export interface InstructorTeachingTodayAcademicContext {
+  key: string;
+  curriculum_id: number | null;
+  curriculum_name: string | null;
+  academic_year_id: number;
+  academic_year_name: string;
+  term: {
+    id: number;
+    name: string;
+    start_date: string;
+    end_date: string;
+    sequence: number;
+    status: string;
+    is_frozen: boolean;
+    is_calendar_setup_complete: boolean;
+    calendar_setup_completed_at: string | null;
+  };
+  today_mode: AcademicTodayMode;
+  teacher_assignment_count: number;
+  has_teacher_assignments: boolean;
 }
 
 export interface AdminDashboardResponse {

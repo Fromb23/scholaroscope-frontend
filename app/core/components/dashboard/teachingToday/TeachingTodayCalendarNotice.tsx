@@ -15,6 +15,22 @@ interface TeachingTodayCalendarNoticeProps {
 }
 
 function getNoticeCopy(context: TeachingTodayContext): { title: string; body: string } | null {
+    if (context.learningDayState === 'MULTIPLE_CONTEXTS') {
+        return {
+            title: 'More than one teaching context applies today',
+            body: 'Each curriculum and academic year is shown separately above. Choose the relevant context when opening or creating teaching work.',
+        };
+    }
+
+    if (context.learningDayState === 'NO_ASSIGNMENT_FOR_ACTIVE_TERM') {
+        return {
+            title: 'The school term is active, but no classes are assigned to you',
+            body: context.historicalAssignmentsAvailable
+                ? 'Historical assignments remain available for review, but they do not define today’s academic year or term.'
+                : 'Ask a workspace administrator to assign the appropriate class subjects if you should be teaching in this term.',
+        };
+    }
+
     if (!context.actionEligibility.createNewWorkAllowed) {
         return {
             title: 'New teaching work is paused',

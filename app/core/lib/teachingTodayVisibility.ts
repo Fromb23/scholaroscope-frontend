@@ -2,6 +2,8 @@ import type { TeachingTodayContext, TeachingTodayAction } from '@/app/core/hooks
 
 const lifecycleNoticeStates = new Set<TeachingTodayContext['learningDayState']>([
   'NO_ACTIVE_TERM',
+  'NO_ASSIGNMENT_FOR_ACTIVE_TERM',
+  'MULTIPLE_CONTEXTS',
   'EXAM_DAY',
   'HOLIDAY',
   'PUBLIC_HOLIDAY',

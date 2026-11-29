@@ -24,6 +24,8 @@ type BadgeVariant =
 export const learningDayLabels: Record<LearningDayState, string> = {
     SETUP_BLOCKED: 'Setup not ready',
     NO_ACTIVE_TERM: 'No active term',
+    NO_ASSIGNMENT_FOR_ACTIVE_TERM: 'No assigned classes',
+    MULTIPLE_CONTEXTS: 'Multiple teaching contexts',
     NORMAL_TEACHING_DAY: 'Teaching day',
     EXAM_DAY: 'Exam day',
     MIDTERM_BREAK: 'Midterm break',
@@ -36,6 +38,8 @@ export const learningDayLabels: Record<LearningDayState, string> = {
 export const learningDayBadgeVariants: Record<LearningDayState, BadgeVariant> = {
     SETUP_BLOCKED: 'warning',
     NO_ACTIVE_TERM: 'warning',
+    NO_ASSIGNMENT_FOR_ACTIVE_TERM: 'info',
+    MULTIPLE_CONTEXTS: 'purple',
     NORMAL_TEACHING_DAY: 'green',
     EXAM_DAY: 'purple',
     MIDTERM_BREAK: 'blue',

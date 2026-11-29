@@ -389,6 +389,16 @@ Open assignment workflow items must be visible on the teacher dashboard. They ma
 
 The dashboard is responsible for remembering unfinished teaching work. A teacher should not need to manually revisit assignment pages to know what remains open.
 
+Teaching Today consumes the dashboard aggregate's calendar contexts as server
+truth. An applicable school term, a teacher assignment in that context,
+multiple curriculum/year contexts, and historical assignments are separate UI
+states. Historical assignments remain reviewable but do not determine today's
+year or term. The client does not synthesize term lifecycle or setup values.
+
+Teacher-assignment continuity happens only when an administrator explicitly
+rolls a cohort forward with compatible subjects. Creating an academic year
+alone carries neither teacher assignments nor learners.
+
 ## Assignment Memory Law
 
 Assignments remain dashboard-active while DRAFT, PUBLISHED, or CLOSED. They disappear only when stored, archived, deleted, or cancelled.
