@@ -203,6 +203,8 @@ export interface YearTransitionCohortRequest {
   destination_cohort_id?: number;
   repeat_destination_cohort_id?: number;
   reconcile_existing_rollover?: boolean;
+  carry_structure?: boolean;
+  confirm_teacher_inheritance?: boolean;
   learner_decisions: Array<{
     student_id: number;
     decision: YearTransitionLearnerDecision;
@@ -274,16 +276,37 @@ export interface AcademicYearTransitionPlanItem {
   assignment_preview?: {
     candidate_assignments: Array<{
       source_cohort_subject_id: number;
+      destination_cohort_subject_id?: number;
       subject_name: string;
       teacher_id: number;
       teacher_name: string;
+      requires_explicit_review?: boolean;
+      approved?: boolean;
+      vacancy_state?: 'UNASSIGNED' | 'AMBIGUOUS_LEGACY_HISTORY';
+    }>;
+    destination_assignments?: Array<{
+      destination_cohort_subject_id: number;
+      subject_name: string;
+      assignments: Array<{ teacher_id: number; teacher_name: string }>;
+      history_source: string;
+      history_sufficient: boolean;
     }>;
     skipped_targets: CohortRolloverSkippedTarget[];
+    review_required?: boolean;
   } | null;
+  structure_carry?: {
+    decision: 'CARRY' | 'DO_NOT_CARRY';
+    creates_destination_structure: boolean;
+    carries_compatible_subjects: boolean;
+    reconciles_eligible_teachers: boolean;
+    learner_decisions_independent: true;
+  };
   learners: AcademicYearTransitionLearnerPlan[];
   existing_rollover?: { destination_cohort_id: number; recognized: boolean } | null;
   blocking_conflicts: AcademicYearTransitionConflict[];
   confirm_subjects?: boolean;
+  confirm_teacher_inheritance?: boolean;
+  reconcile_existing_rollover?: boolean;
 }
 
 export interface AcademicYearTransitionPreview {

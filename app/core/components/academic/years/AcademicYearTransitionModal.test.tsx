@@ -105,6 +105,13 @@ function preview(ready: boolean): AcademicYearTransitionPreview {
       source_cohort: { id: 10, name: 'Grade 10 North 2026', level: 'grade10', stream: 'North' },
       destination: { level: 'grade11', stream: 'North', curriculum_configuration: {} },
       progression: { status: 'SUPPORTED', destination_level: 'grade11' },
+      structure_carry: {
+        decision: 'CARRY',
+        creates_destination_structure: true,
+        carries_compatible_subjects: true,
+        reconciles_eligible_teachers: true,
+        learner_decisions_independent: true,
+      },
       curriculum_preview: { compatible_subjects: [{ subject_name: 'Mathematics' }], incompatible_subjects: [] },
       assignment_preview: {
         candidate_assignments: [{
@@ -235,6 +242,96 @@ describe('AcademicYearTransitionModal', () => {
     expect(renderer.root.findAll((node) => (
       node.type === 'h3' && node.children.flat(Infinity).join('') === 'Preparation result · completed'
     ))).toHaveLength(1);
+
+    await act(async () => renderer.unmount());
+  });
+
+  it('shows empty-cohort structural carry and requires reviewed existing-destination teacher inheritance', async () => {
+    const blocked = preview(false);
+    blocked.items[0] = {
+      ...blocked.items[0],
+      destination: {
+        ...blocked.items[0].destination!,
+        destination_cohort_id: 77,
+      },
+      learners: [],
+      assignment_preview: {
+        candidate_assignments: [{
+          source_cohort_subject_id: 20,
+          destination_cohort_subject_id: 21,
+          subject_name: 'Mathematics',
+          teacher_id: 30,
+          teacher_name: 'Teacher One',
+          requires_explicit_review: true,
+          approved: false,
+          vacancy_state: 'AMBIGUOUS_LEGACY_HISTORY',
+        }],
+        destination_assignments: [{
+          destination_cohort_subject_id: 21,
+          subject_name: 'Mathematics',
+          assignments: [],
+          history_source: 'cambridge',
+          history_sufficient: false,
+        }],
+        skipped_targets: [],
+        review_required: true,
+      },
+      blocking_conflicts: [{
+        code: 'destination_teacher_inheritance_review_required',
+        message: 'Review and explicitly approve inheritance.',
+      }],
+    };
+    blocked.ready = false;
+    const ready = structuredClone(blocked);
+    ready.ready = true;
+    ready.plan_digest = 'empty-reviewed-digest';
+    ready.items[0].blocking_conflicts = [];
+    ready.items[0].assignment_preview!.review_required = false;
+    ready.items[0].assignment_preview!.candidate_assignments[0].approved = true;
+    mocks.previewTransition.mockReset();
+    mocks.previewTransition.mockResolvedValueOnce(blocked).mockResolvedValueOnce(ready);
+
+    let renderer!: ReactTestRenderer;
+    await act(async () => {
+      renderer = create(createElement(AcademicYearTransitionModal, {
+        destinationYear,
+        academicYears: [destinationYear, sourceYear],
+        curriculumType: 'CAMBRIDGE',
+        onClose: vi.fn(),
+      }));
+    });
+    await act(async () => button(renderer.root, 'Review transition')!.props.onClick());
+
+    const carry = renderer.root.findByProps({ 'aria-label': 'Carry structure for Grade 10 North 2026' });
+    expect(carry.props.checked).toBe(true);
+    expect(renderer.root.findAll((node) => (
+      node.type === 'p'
+      && node.children.flat(Infinity).join('').includes('legacy history cannot prove')
+    ))).toHaveLength(1);
+
+    await act(async () => {
+      renderer.root.findByProps({
+        'aria-label': 'Confirm teacher inheritance for Grade 10 North 2026',
+      }).props.onChange({ target: { checked: true } });
+    });
+    await act(async () => {
+      renderer.root.findByProps({
+        'aria-label': 'Reconcile existing destination for Grade 10 North 2026',
+      }).props.onChange({ target: { checked: true } });
+    });
+    await act(async () => button(renderer.root, 'Review updated plan')!.props.onClick());
+
+    expect(mocks.previewTransition).toHaveBeenLastCalledWith(expect.objectContaining({
+      cohort_plans: [expect.objectContaining({
+        source_cohort_id: 10,
+        destination_cohort_id: 77,
+        carry_structure: true,
+        confirm_teacher_inheritance: true,
+        reconcile_existing_rollover: true,
+        learner_decisions: [],
+      })],
+    }));
+    expect(button(renderer.root, 'Confirm reviewed plan')!.props.disabled).toBe(false);
 
     await act(async () => renderer.unmount());
   });
