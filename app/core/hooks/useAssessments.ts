@@ -365,7 +365,9 @@ export const useAssessmentScores = (params?: {
     const result = await assessmentScoreAPI.bulkEntry(data);
     const updatedById = new Map(result.scores.map(score => [score.id, score]));
     setScores(previous => previous.map(score => updatedById.get(score.id) ?? score));
-    await queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
+    void queryClient.invalidateQueries({ queryKey: dashboardKeys.all }).catch(() => {
+      console.warn('Scores were saved, but dependent dashboard data could not be refreshed.');
+    });
     return result.scores;
   };
 

@@ -15,6 +15,8 @@ import { ErrorState } from '@/app/components/ui/ErrorState';
 import { DataTable, Column } from '@/app/components/ui/Table';
 import type { AttendanceRecord } from '@/app/core/types/session';
 import type { AttendanceDraft } from '@/app/core/hooks/useAttendanceDraft';
+import { DraftProtectionStatus } from '@/app/components/ui/DraftProtectionStatus';
+import type { DraftStorageState } from '@/app/core/drafts/classroomDraft';
 
 const STATUSES = ['PRESENT', 'ABSENT', 'LATE', 'EXCUSED', 'SICK'] as const;
 
@@ -43,6 +45,14 @@ interface AttendanceTableProps {
     onDismissError: () => void;
     onPaginationChange?: (page: number, pageSize: number) => void;
     learnerHrefBuilder?: (record: AttendanceRecord) => string;
+    draftProtection?: {
+        state: DraftStorageState;
+        message: string | null;
+        hasChanges: boolean;
+        hasConflicts: boolean;
+        discard: () => void;
+        keepLocal: () => void;
+    };
 }
 
 type AttendanceWithIndex = { [key: string]: unknown } & AttendanceRecord;
@@ -51,7 +61,7 @@ export function AttendanceTable({
     records, draft, loading, saving, saveError, isComplete = true, unmarkedLearners = [],
     finalSheet = false, readOnly, pagination,
     onUpdateStatus, onUpdateNotes, onMarkAll, onSave,
-    onDismissError, onPaginationChange, learnerHrefBuilder,
+    onDismissError, onPaginationChange, learnerHrefBuilder, draftProtection,
 }: AttendanceTableProps) {
     const [localSearch, setLocalSearch] = useState('');
     const filteredRecords = useMemo(() => {
@@ -167,6 +177,17 @@ export function AttendanceTable({
             {saveError && (
                 <ErrorState message={saveError} onRetry={onDismissError} fullScreen={false} />
             )}
+
+            {draftProtection ? (
+                <DraftProtectionStatus
+                    state={draftProtection.state}
+                    message={draftProtection.message}
+                    hasChanges={draftProtection.hasChanges}
+                    hasConflicts={draftProtection.hasConflicts}
+                    onDiscard={draftProtection.discard}
+                    onKeepLocal={draftProtection.keepLocal}
+                />
+            ) : null}
 
             {!readOnly && !isComplete ? (
                 <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">

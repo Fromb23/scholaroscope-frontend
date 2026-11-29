@@ -346,7 +346,7 @@ export function SessionDetailPage() {
     const router = useRouter();
     const searchParams = useSearchParams();
     const sessionId = Number(params.id);
-    const { activeOrg, activeOperatingContext, user, capabilities } = useAuth();
+    const { activeOrg, activeOperatingContext, user, capabilities, workspaceGeneration } = useAuth();
     const hasValidSessionId = Number.isInteger(sessionId) && sessionId > 0;
     const { data: todayMode } = useAcademicTodayMode({ enabled: Boolean(user) });
     const teachingSurface = activeOperatingContext === 'MY_TEACHING' && Boolean(capabilities.can_teach);
@@ -1269,10 +1269,15 @@ export function SessionDetailPage() {
         updateNotes,
         markAll,
         save,
+        draftProtection,
     } = useAttendanceDraft({
         records: attendanceRecords,
         onSave: markAttendance,
         readOnly: !canEditAttendance,
+        userId: user?.id ?? null,
+        organizationId: activeOrg?.id ?? null,
+        sessionId,
+        workspaceGeneration,
     });
 
     const workflowSteps = useMemo(() => ([
@@ -2917,6 +2922,7 @@ export function SessionDetailPage() {
                         saveError={saveError}
                         isComplete={attendanceDraftComplete}
                         unmarkedLearners={unmarkedLearners}
+                        draftProtection={draftProtection}
                         pagination={pagination}
                         onUpdateStatus={updateStatus}
                         onUpdateNotes={updateNotes}

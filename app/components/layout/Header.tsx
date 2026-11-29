@@ -307,7 +307,14 @@ export default function Header() {
                     ) : (
                       <LogOut className="h-4 w-4" />
                     )}
-                    {logoutPending ? 'Logging out...' : 'Logout'}
+                    <span className="text-left">
+                      <span className="block">{logoutPending ? 'Logging out...' : 'Logout'}</span>
+                      {!logoutPending ? (
+                        <span className="block text-xs font-normal opacity-80">
+                          Removes protected classroom drafts on this device
+                        </span>
+                      ) : null}
+                    </span>
                   </button>
                 </div>
               </div>

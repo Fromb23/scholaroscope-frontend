@@ -26,9 +26,47 @@ import {
 import { resolveErrorMessage, type ApiError } from '@/app/core/types/errors';
 import { useQueryClient } from '@tanstack/react-query';
 import { dashboardKeys } from '@/app/core/lib/queryKeys';
+import {
+    reconcileDraft,
+    setDraftField,
+    useClassroomDraft,
+    type ClassroomDraftPayload,
+} from '@/app/core/drafts/classroomDraft';
 
 function normalizeSearchValue(value: string | number | null | undefined): string {
     return String(value ?? '').trim().toLowerCase();
+}
+
+const SCORE_DRAFT_FIELDS = new Set<keyof AssessmentScoreDraft>([
+    'score', 'rubric_level', 'status', 'comments', 'status_note',
+]);
+
+function scoreBaseValue(score: AssessmentScore, field: keyof AssessmentScoreDraft) {
+    if (field === 'comments') return score.comments ?? '';
+    if (field === 'status_note') return score.status_note ?? '';
+    return score[field];
+}
+
+function payloadToScoreDraft(payload: ClassroomDraftPayload): Record<number, AssessmentScoreDraft> {
+    return Object.fromEntries(Object.entries(payload.rows).map(([studentId, fields]) => [
+        Number(studentId),
+        Object.fromEntries(Object.entries(fields).map(([field, change]) => [field, change.local])),
+    ]));
+}
+
+function validateScoreDraftPayload(payload: ClassroomDraftPayload): boolean {
+    return Object.values(payload.rows).every((fields) => Object.entries(fields).every(([field, change]) => {
+        if (!SCORE_DRAFT_FIELDS.has(field as keyof AssessmentScoreDraft)) return false;
+        if (field === 'score' || field === 'rubric_level') {
+            return [change.base, change.local].every((value) => value === null || typeof value === 'number');
+        }
+        if (field === 'status') {
+            return [change.base, change.local].every((value) => (
+                value === null || Object.values(AssessmentScoreStatus).includes(value as AssessmentScoreStatus)
+            ));
+        }
+        return [change.base, change.local].every((value) => typeof value === 'string');
+    }));
 }
 
 export function useAssessmentDetailPage() {
@@ -36,7 +74,7 @@ export function useAssessmentDetailPage() {
     const params = useParams();
     const router = useRouter();
     const searchParams = useSearchParams();
-    const { activeOperatingContext, capabilities } = useAuth();
+    const { activeOperatingContext, capabilities, user, activeOrg, workspaceGeneration } = useAuth();
     const instructorAccess = useInstructorCohortAccess();
     const assessmentId = Number(params.id);
     const focusTarget = searchParams.get('focus');
@@ -70,7 +108,24 @@ export function useAssessmentDetailPage() {
         enabled: isStaffAcademicViewer,
     });
 
-    const [draft, setDraft] = useState<Record<number, AssessmentScoreDraft>>({});
+    const draftProtection = useClassroomDraft({
+        scope: user?.id && activeOrg?.id && assessmentId
+            ? {
+                userId: user.id,
+                organizationId: activeOrg.id,
+                domain: 'assessment-scores',
+                recordId: assessmentId,
+            }
+            : null,
+        enabled: Boolean(user?.id && activeOrg?.id && assessmentId && isStaffAcademicViewer),
+        workspaceGeneration,
+        validate: validateScoreDraftPayload,
+    });
+    const draft = useMemo(
+        () => payloadToScoreDraft(draftProtection.payload),
+        [draftProtection.payload]
+    );
+    const updateProtectedDraft = draftProtection.updatePayload;
     const [saving, setSaving] = useState(false);
     const [saveError, setSaveError] = useState<string | null>(null);
     const [saveSuccess, setSaveSuccess] = useState<string | null>(null);
@@ -117,6 +172,10 @@ export function useAssessmentDetailPage() {
     const canScore = staffAssessment?.can_score ?? (Boolean(staffAssessment) && canManageAssessment && !isFinalized);
     const canExportPdf = canManageAssessment;
     const sortedScores = useMemo(() => sortAssessmentScores(scores), [scores]);
+    const scoresByStudent = useMemo(
+        () => new Map(sortedScores.map((score) => [score.student, score])),
+        [sortedScores]
+    );
     const participationByStudentId = useMemo(
         () => new Map(participationRecords.map((record) => [record.student, record])),
         [participationRecords]
@@ -180,6 +239,26 @@ export function useAssessmentDetailPage() {
         : null;
 
     useEffect(() => {
+        const rubricIds = new Set((assessment?.rubric_levels ?? []).map((level) => level.id));
+        updateProtectedDraft((current) => reconcileDraft(current, {
+            rowExists: (studentId) => scoresByStudent.has(studentId),
+            fieldIsValid: (_studentId, field, change) => {
+                if (!SCORE_DRAFT_FIELDS.has(field as keyof AssessmentScoreDraft)) return false;
+                if (field === 'score') return assessment?.evaluation_type === 'NUMERIC';
+                if (field === 'rubric_level') {
+                    return assessment?.evaluation_type === 'RUBRIC'
+                        && (change.local === null || rubricIds.has(change.local as number));
+                }
+                return true;
+            },
+            serverValue: (studentId, field) => {
+                const score = scoresByStudent.get(studentId);
+                return score ? scoreBaseValue(score, field as keyof AssessmentScoreDraft) : undefined;
+            },
+        }));
+    }, [assessment?.evaluation_type, assessment?.rubric_levels, scoresByStudent, updateProtectedDraft]);
+
+    useEffect(() => {
         if (!assessment) {
             setParticipationSummary(null);
             setParticipationRecords([]);
@@ -226,11 +305,11 @@ export function useAssessmentDetailPage() {
         value: number | string | null
     ) => {
         setSaveSuccess(null);
-        setDraft((previous) => {
-            const nextDraft = {
-                ...(previous[studentId] ?? {}),
-                [field]: value,
-            };
+        const score = scoresByStudent.get(studentId);
+        if (!score || !canScore) return;
+        updateProtectedDraft((current) => {
+            let next = setDraftField(current, studentId, field, scoreBaseValue(score, field), value);
+            const nextDraft = payloadToScoreDraft(next)[studentId] ?? {};
 
             if (field === 'status') {
                 const nextStatus = value as AssessmentScoreStatus | null;
@@ -238,8 +317,8 @@ export function useAssessmentDetailPage() {
                     nextStatus != null
                     && nextStatus !== AssessmentScoreStatus.PENDING_REVIEW
                 ) {
-                    nextDraft.score = null;
-                    nextDraft.rubric_level = null;
+                    next = setDraftField(next, studentId, 'score', score.score, null);
+                    next = setDraftField(next, studentId, 'rubric_level', score.rubric_level, null);
                 }
             }
 
@@ -248,13 +327,9 @@ export function useAssessmentDetailPage() {
                 && value != null
                 && hasAssessmentScoreDraftField(nextDraft, 'status')
             ) {
-                delete nextDraft.status;
+                next = setDraftField(next, studentId, 'status', score.status, score.status);
             }
-
-            return {
-                ...previous,
-                [studentId]: nextDraft,
-            };
+            return next;
         });
     };
 
@@ -364,10 +439,16 @@ export function useAssessmentDetailPage() {
             setSaveError('You do not have permission to save scores for this assessment.');
             return;
         }
+        if (draftProtection.hasConflicts) {
+            setSaveError('Resolve changed, removed, or ineligible learner rows before saving scores.');
+            return;
+        }
 
         setSaving(true);
         setSaveError(null);
         setSaveSuccess(null);
+        const submitted = draftProtection.snapshot();
+        const submittedDraft = payloadToScoreDraft(submitted.payload);
         try {
             const nonGradedStatuses = new Set<AssessmentScoreStatus>([
                 AssessmentScoreStatus.ABSENT,
@@ -377,7 +458,7 @@ export function useAssessmentDetailPage() {
                 AssessmentScoreStatus.LATE_ENROLLED,
             ]);
             const editedRows = sortedScores.flatMap((score: AssessmentScore) => {
-                const scoreDraft = draft[score.student];
+                const scoreDraft = submittedDraft[score.student];
                 if (!scoreDraft) {
                     return [];
                 }
@@ -476,8 +557,8 @@ export function useAssessmentDetailPage() {
                 assessment: assessmentId,
                 scores: editedRows,
             });
-            setDraft({});
-            setSaveSuccess('Scores updated successfully.');
+            draftProtection.acknowledge(submitted);
+            setSaveSuccess('Saved to school records.');
         } catch (error) {
             setSaveError(resolveErrorMessage(error as ApiError, 'Failed to save scores'));
         } finally {
@@ -594,6 +675,14 @@ export function useAssessmentDetailPage() {
         participationError,
         makeupSavingStudentId,
         draft,
+        draftProtection: {
+            state: draftProtection.storageState,
+            message: draftProtection.storageMessage,
+            hasChanges: draftProtection.hasChanges,
+            hasConflicts: draftProtection.hasConflicts,
+            discard: draftProtection.discard,
+            keepLocal: draftProtection.keepLocal,
+        },
         saving,
         saveError,
         saveSuccess,

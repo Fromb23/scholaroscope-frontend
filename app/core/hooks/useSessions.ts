@@ -319,7 +319,9 @@ export const useSessionDetail = (
       reason: 'attendance_updated',
       sessionId,
     });
-    await queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
+    void queryClient.invalidateQueries({ queryKey: dashboardKeys.all }).catch(() => {
+      console.warn('Attendance was saved, but dependent dashboard data could not be refreshed.');
+    });
     return response;
   };
 
