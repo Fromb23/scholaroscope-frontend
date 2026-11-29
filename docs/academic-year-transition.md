@@ -21,3 +21,18 @@ destinations, and existing intake cohorts require explicit selection or
 confirmation. The UI reports existing intake learner counts and never treats an
 occupied cohort as empty. Terms and calendar configuration are read-only
 context in this workflow.
+
+Each non-terminal source cohort has an explicit structural carry decision.
+Carrying structure is independent of learner decisions and applies to empty
+cohorts; it continues the reviewed cohort, compatible subjects, and eligible
+teaching assignments. Choosing not to carry creates none of that progressing
+structure and does not turn the source into a new-intake request. Terminal
+levels cannot be given an invented higher destination.
+
+For an existing destination, the backend projects current staffing, proposed
+inheritance, skipped targets, and history confidence. The administrator must
+explicitly confirm inheritance into reviewed vacant targets. Existing or
+replacement teachers and assignments removed after earlier inheritance are
+preserved. Where legacy plugin history cannot distinguish a never-staffed target
+from an intentionally vacant target, the UI labels the ambiguity and requires
+the same explicit review; it never silently restores access.

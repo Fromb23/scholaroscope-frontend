@@ -122,7 +122,12 @@ export function AcademicYearTransitionModal({
       destination_level: item.destination?.level ?? '',
       destination_stream: item.destination?.stream ?? item.source_cohort?.stream ?? '',
       curriculum_configuration: item.destination?.curriculum_configuration ?? {},
-      confirm_subjects: false,
+      destination_cohort_id: item.destination?.destination_cohort_id ?? undefined,
+      repeat_destination_cohort_id: item.destination?.repeat_destination_cohort_id ?? undefined,
+      reconcile_existing_rollover: item.reconcile_existing_rollover ?? false,
+      confirm_subjects: item.confirm_subjects ?? false,
+      carry_structure: item.structure_carry?.decision !== 'DO_NOT_CARRY',
+      confirm_teacher_inheritance: item.confirm_teacher_inheritance ?? false,
       learner_decisions: item.learners
         .filter((learner) => learner.decision)
         .map((learner) => ({
@@ -304,6 +309,27 @@ export function AcademicYearTransitionModal({
                   {configuration ? <div className="mt-3">{configuration}</div> : null}
 
                   {item.kind !== 'TERMINAL' ? (
+                    <label className="mt-3 flex items-start gap-2 rounded border border-blue-200 bg-blue-50 p-3 text-sm text-blue-950">
+                      <input
+                        type="checkbox"
+                        aria-label={`Carry structure for ${item.source_cohort?.name}`}
+                        checked={editable.carry_structure !== false}
+                        disabled={busy || Boolean(result)}
+                        onChange={(event) => updateCohort(item, (current) => ({
+                          ...current,
+                          carry_structure: event.target.checked,
+                        }))}
+                      />
+                      <span>
+                        <span className="font-medium">Carry this cohort structure.</span>{' '}
+                        {editable.carry_structure !== false
+                          ? 'The reviewed destination cohort, compatible subjects, and eligible teaching assignments will continue even when no learners are promoted.'
+                          : 'No progressing cohort, compatible subjects, or inherited teachers will be created. Learner completion, exit, exclusion, and repeat decisions remain separate.'}
+                      </span>
+                    </label>
+                  ) : null}
+
+                  {item.kind !== 'TERMINAL' ? (
                     <label className="mt-3 block text-sm font-medium text-gray-800">
                       Existing compatible destination (optional)
                       <select
@@ -327,10 +353,11 @@ export function AcademicYearTransitionModal({
                     </label>
                   ) : null}
 
-                  {item.existing_rollover ? (
+                  {item.kind !== 'TERMINAL' && (item.existing_rollover || editable.destination_cohort_id) ? (
                     <label className="mt-3 flex items-start gap-2 text-sm text-blue-900">
                       <input
                         type="checkbox"
+                        aria-label={`Reconcile existing destination for ${item.source_cohort?.name}`}
                         checked={Boolean(editable.reconcile_existing_rollover)}
                         disabled={busy || Boolean(result)}
                         onChange={(event) => updateCohort(item, (current) => ({
@@ -338,7 +365,8 @@ export function AcademicYearTransitionModal({
                           reconcile_existing_rollover: event.target.checked,
                         }))}
                       />
-                      Reconcile reviewed learners into proven rollover cohort #{item.existing_rollover.destination_cohort_id}.
+                      Reconcile reviewed promoted learners into the existing destination
+                      {item.existing_rollover ? ` cohort #${item.existing_rollover.destination_cohort_id}` : ''}.
                     </label>
                   ) : null}
 
@@ -430,6 +458,16 @@ export function AcademicYearTransitionModal({
                       {item.assignment_preview.candidate_assignments.map((assignment) => (
                         <p key={`${assignment.source_cohort_subject_id}-${assignment.teacher_id}`}>
                           {assignment.teacher_name} → {assignment.subject_name}
+                          {assignment.vacancy_state === 'AMBIGUOUS_LEGACY_HISTORY'
+                            ? ' (legacy history cannot prove whether this vacancy was intentional)'
+                            : ''}
+                        </p>
+                      ))}
+                      {item.assignment_preview.destination_assignments?.map((target) => (
+                        <p key={target.destination_cohort_subject_id}>
+                          {target.subject_name}: {target.assignments.length
+                            ? `currently staffed by ${target.assignments.map((assignment) => assignment.teacher_name).join(', ')}`
+                            : 'currently unstaffed'}
                         </p>
                       ))}
                       {item.assignment_preview.skipped_targets.map((skipped, index) => (
@@ -437,6 +475,21 @@ export function AcademicYearTransitionModal({
                           {skipped.subject_name ?? 'Teaching target'}: {skipped.message ?? skipped.reason}
                         </p>
                       ))}
+                      {item.assignment_preview.candidate_assignments.length && editable.destination_cohort_id ? (
+                        <label className="mt-2 flex items-start gap-2 text-blue-900">
+                          <input
+                            type="checkbox"
+                            aria-label={`Confirm teacher inheritance for ${item.source_cohort?.name}`}
+                            checked={Boolean(editable.confirm_teacher_inheritance)}
+                            disabled={busy || Boolean(result)}
+                            onChange={(event) => updateCohort(item, (current) => ({
+                              ...current,
+                              confirm_teacher_inheritance: event.target.checked,
+                            }))}
+                          />
+                          Inherit these eligible teachers only into the reviewed unstaffed targets. Existing, replaced, or explicitly removed destination teachers will not be changed.
+                        </label>
+                      ) : null}
                     </div>
                   ) : null}
                   {item.blocking_conflicts.length ? (
