@@ -56,6 +56,7 @@ import type {
   User,
   WorkspaceCapabilities,
 } from '@/app/core/types/auth';
+import { purgeClassroomDraftsForUser } from '@/app/core/drafts/classroomDraft';
 
 interface AuthContextType {
   user: User | null;
@@ -570,10 +571,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       clearAuthState: () => clearAuthState('logout'),
       setLoading,
+      purgeLocalDrafts: user?.id
+        ? () => purgeClassroomDraftsForUser(user.id)
+        : undefined,
     });
     logoutPromiseRef.current = promise;
     return promise;
-  }, [clearAuthState]);
+  }, [clearAuthState, user?.id]);
 
   const switchOrg = useCallback(async (organizationId: number) => {
     const existingSwitch = switchOrgInFlightRef.current;

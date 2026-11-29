@@ -63,6 +63,7 @@ export function AssessmentDetailPage() {
         participationError,
         makeupSavingStudentId,
         draft,
+        draftProtection,
         saving,
         saveError,
         saveSuccess,
@@ -578,6 +579,7 @@ export function AssessmentDetailPage() {
                     scores={scores}
                     participationByStudentId={participationByStudentId}
                     draft={draft}
+                    draftProtection={draftProtection}
                     loading={scoresLoading}
                     readOnly={isFinalized || !canScore}
                     canSave={Boolean(canScore)}

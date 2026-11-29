@@ -11,11 +11,21 @@ import type {
     AssessmentScore,
     AssessmentScoreDraft,
 } from '@/app/core/types/assessment';
+import { DraftProtectionStatus } from '@/app/components/ui/DraftProtectionStatus';
+import type { DraftStorageState } from '@/app/core/drafts/classroomDraft';
 
 interface AssessmentScoreEntryCardProps {
     assessment: AssessmentDetail;
     scores: AssessmentScore[];
     draft: Record<number, AssessmentScoreDraft>;
+    draftProtection: {
+        state: DraftStorageState;
+        message: string | null;
+        hasChanges: boolean;
+        hasConflicts: boolean;
+        discard: () => void;
+        keepLocal: () => void;
+    };
     loading: boolean;
     readOnly: boolean;
     participationByStudentId?: Map<number, AssessmentParticipationRecord>;
@@ -37,6 +47,7 @@ export function AssessmentScoreEntryCard({
     assessment,
     scores,
     draft,
+    draftProtection,
     loading,
     readOnly,
     participationByStudentId,
@@ -125,6 +136,16 @@ export function AssessmentScoreEntryCard({
                         </div>
                     </div>
                 )}
+                <div className="mb-4">
+                    <DraftProtectionStatus
+                        state={draftProtection.state}
+                        message={draftProtection.message}
+                        hasChanges={draftProtection.hasChanges}
+                        hasConflicts={draftProtection.hasConflicts}
+                        onDiscard={draftProtection.discard}
+                        onKeepLocal={draftProtection.keepLocal}
+                    />
+                </div>
                 <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
                     <div className="w-full lg:max-w-md">
                         <label

@@ -9,6 +9,8 @@ type LocalFirstLogoutOptions = {
   setLoading: (loading: boolean) => void;
   revokeSession?: () => Promise<void>;
   reportRevocationFailure?: (reason: 'aborted' | 'failed') => void;
+  purgeLocalDrafts?: () => Promise<void>;
+  reportDraftPurgeFailure?: () => void;
 };
 
 function reportRevocationFailure(reason: 'aborted' | 'failed'): void {
@@ -21,11 +23,16 @@ export function logoutLocalFirst({
   setLoading,
   revokeSession = () => authAPI.logout({ timeoutMs: LOGOUT_REVOKE_TIMEOUT_MS }),
   reportRevocationFailure: reportFailure = reportRevocationFailure,
+  purgeLocalDrafts = async () => undefined,
+  reportDraftPurgeFailure = () => {
+    console.warn('Protected classroom drafts could not be confirmed erased from this device.');
+  },
 }: LocalFirstLogoutOptions): Promise<void> {
   markExplicitLogout();
   markLogoutStarted();
   clearAuthState();
   setLoading(false);
+  void purgeLocalDrafts().catch(reportDraftPurgeFailure);
   void revokeSession().catch((error: unknown) => {
     const aborted = Boolean(
       error
