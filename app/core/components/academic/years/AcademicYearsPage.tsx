@@ -5,7 +5,7 @@ import { extractFieldErrors, resolveAcademicSetupError, resolveErrorMessage, typ
 import { useCallback, useEffect, useRef, useState } from 'react';
 import NextLink from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Calendar, Plus, Edit2, Trash2, CheckCircle } from 'lucide-react';
+import { Calendar, Plus, Edit2, Trash2, CheckCircle, ArrowRightLeft } from 'lucide-react';
 import { AcademicSetupGate } from '@/app/core/components/academic/setup/AcademicSetupGate';
 import { Card } from '@/app/components/ui/Card';
 import { Button } from '@/app/components/ui/Button';
@@ -25,6 +25,7 @@ import {
     withAcademicSetupMode,
 } from '@/app/core/lib/academicSetup';
 import { AcademicYear, AcademicYearFormData } from '@/app/core/types/academic';
+import { AcademicYearTransitionModal } from './AcademicYearTransitionModal';
 
 function getErrorMessage(error: unknown): string {
     return resolveErrorMessage(error, 'An unexpected error occurred.');
@@ -51,6 +52,7 @@ export function AcademicYearsPage() {
     const [modalError, setModalError] = useState<string | null>(null);
     const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
     const [pageError, setPageError] = useState<AppError | null>(null);
+    const [transitionYear, setTransitionYear] = useState<AcademicYear | null>(null);
     const validationSummaryRef = useRef<HTMLDivElement | null>(null);
     const [setupCurrentYearNotice, setSetupCurrentYearNotice] = useState<{
         yearId: number;
@@ -418,6 +420,16 @@ export function AcademicYearsPage() {
                                                     </Button>
                                                 </NextLink>
                                             ) : null}
+                                            {!year.is_current && year.current_eligibility === 'FUTURE' ? (
+                                                <Button
+                                                    variant="secondary"
+                                                    size="sm"
+                                                    onClick={() => setTransitionYear(year)}
+                                                >
+                                                    <ArrowRightLeft className="mr-1 h-4 w-4" />
+                                                    Prepare year transition
+                                                </Button>
+                                            ) : null}
                                             {!year.is_current && !year.can_set_current ? (
                                                 <span className="max-w-xs text-xs text-gray-500">
                                                     {year.current_ineligibility_reason}
@@ -542,6 +554,14 @@ export function AcademicYearsPage() {
                     </div>
                 </form>
             </Modal>
+            {transitionYear ? (
+                <AcademicYearTransitionModal
+                    destinationYear={transitionYear}
+                    academicYears={academicYears}
+                    curriculumType={curricula.find((curriculum) => curriculum.id === transitionYear.curriculum)?.curriculum_type ?? ''}
+                    onClose={() => setTransitionYear(null)}
+                />
+            ) : null}
         </div>
     );
 }

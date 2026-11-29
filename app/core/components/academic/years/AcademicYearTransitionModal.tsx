@@ -1,0 +1,543 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import NextLink from 'next/link';
+
+import { Button } from '@/app/components/ui/Button';
+import { AppErrorBanner } from '@/app/components/ui/errors';
+import Modal from '@/app/components/ui/Modal';
+import { resolveAcademicSetupError, type AppError } from '@/app/core/errors';
+import { useAcademicYearTransition, useSubjects } from '@/app/core/hooks/useAcademic';
+import {
+  renderCohortRolloverConfiguration,
+  type CohortRolloverConfigurationValue,
+} from '@/app/core/registry/cohortRolloverConfiguration';
+import type {
+  AcademicYear,
+  AcademicYearTransitionPlanItem,
+  AcademicYearTransitionPreview,
+  AcademicYearTransitionRequest,
+  AcademicYearTransitionResult,
+  YearTransitionCohortRequest,
+  YearTransitionLearnerDecision,
+} from '@/app/core/types/academic';
+
+const EMPTY_CONFIGURATION: CohortRolloverConfigurationValue = {
+  pathwayId: '',
+  trackId: '',
+  combinationId: '',
+};
+
+function toRegistryConfiguration(
+  value: YearTransitionCohortRequest['curriculum_configuration'],
+): CohortRolloverConfigurationValue {
+  return {
+    pathwayId: value?.pathway_id ? String(value.pathway_id) : '',
+    trackId: value?.track_id ? String(value.track_id) : '',
+    combinationId: value?.combination_id ? String(value.combination_id) : '',
+  };
+}
+
+function fromRegistryConfiguration(value: CohortRolloverConfigurationValue) {
+  return {
+    pathway_id: value.pathwayId ? Number(value.pathwayId) : undefined,
+    track_id: value.trackId ? Number(value.trackId) : undefined,
+    combination_id: value.combinationId ? Number(value.combinationId) : undefined,
+  };
+}
+
+function resultMessage(item: AcademicYearTransitionResult['items'][number]): string {
+  if (item.status === 'COMPLETED') {
+    if (item.kind === 'INTAKE') return 'Empty intake cohort and its subject structure are ready.';
+    if (item.kind === 'TERMINAL') return 'Terminal learner decisions were recorded; no invented destination cohort was created.';
+    return 'Destination cohort, eligible teachers, and selected future enrollments are ready.';
+  }
+  return item.error?.message || 'This item still needs review.';
+}
+
+interface AcademicYearTransitionModalProps {
+  destinationYear: AcademicYear;
+  academicYears: AcademicYear[];
+  curriculumType: string;
+  onClose: () => void;
+}
+
+export function AcademicYearTransitionModal({
+  destinationYear,
+  academicYears,
+  curriculumType,
+  onClose,
+}: AcademicYearTransitionModalProps) {
+  const sourceOptions = useMemo(
+    () => academicYears.filter((year) => (
+      year.id !== destinationYear.id
+      && year.curriculum === destinationYear.curriculum
+      && year.start_date < destinationYear.start_date
+    )),
+    [academicYears, destinationYear],
+  );
+  const [request, setRequest] = useState<AcademicYearTransitionRequest>({
+    source_academic_year_id: sourceOptions[0]?.id ?? 0,
+    cohort_plans: [],
+    intake_cohorts: [],
+  });
+  const [preview, setPreview] = useState<AcademicYearTransitionPreview | null>(null);
+  const [reviewedRequest, setReviewedRequest] = useState<string | null>(null);
+  const [result, setResult] = useState<AcademicYearTransitionResult | null>(null);
+  const [error, setError] = useState<AppError | null>(null);
+  const transition = useAcademicYearTransition(destinationYear.id);
+  const { subjects: curriculumSubjects, loading: subjectsLoading } = useSubjects(
+    destinationYear.curriculum ?? undefined,
+  );
+  const busy = transition.reviewing || transition.executing || transition.resuming;
+  const requestKey = JSON.stringify(request);
+  const reviewIsCurrent = Boolean(preview && reviewedRequest === requestKey);
+
+  const markRequest = (updater: (current: AcademicYearTransitionRequest) => AcademicYearTransitionRequest) => {
+    setRequest(updater);
+    setReviewedRequest(null);
+    setResult(null);
+    setError(null);
+  };
+
+  const cohortRequest = (item: AcademicYearTransitionPlanItem): YearTransitionCohortRequest => {
+    const existing = request.cohort_plans?.find(
+      (row) => row.source_cohort_id === item.source_cohort?.id,
+    );
+    return existing ?? {
+      source_cohort_id: item.source_cohort!.id,
+      destination_level: item.destination?.level ?? '',
+      destination_stream: item.destination?.stream ?? item.source_cohort?.stream ?? '',
+      curriculum_configuration: item.destination?.curriculum_configuration ?? {},
+      confirm_subjects: false,
+      learner_decisions: item.learners
+        .filter((learner) => learner.decision)
+        .map((learner) => ({
+          student_id: learner.student_id,
+          decision: learner.decision!,
+        })),
+    };
+  };
+
+  const updateCohort = (
+    item: AcademicYearTransitionPlanItem,
+    updater: (current: YearTransitionCohortRequest) => YearTransitionCohortRequest,
+  ) => {
+    markRequest((current) => {
+      const updated = updater(cohortRequest(item));
+      const others = (current.cohort_plans ?? []).filter(
+        (row) => row.source_cohort_id !== updated.source_cohort_id,
+      );
+      return { ...current, cohort_plans: [...others, updated] };
+    });
+  };
+
+  const review = async () => {
+    if (!request.source_academic_year_id) {
+      setError(resolveAcademicSetupError({ message: 'Choose a source academic year.' }, {
+        action: 'review',
+        entityLabel: 'year transition',
+      }));
+      return;
+    }
+    setError(null);
+    try {
+      const reviewed = await transition.previewTransition(request);
+      setPreview(reviewed);
+      setReviewedRequest(JSON.stringify(request));
+    } catch (caught) {
+      setError(resolveAcademicSetupError(caught, {
+        action: 'review',
+        entityLabel: 'year transition',
+      }));
+    }
+  };
+
+  const confirm = async () => {
+    if (!preview || !reviewIsCurrent || !preview.ready) return;
+    setError(null);
+    try {
+      setResult(await transition.executeTransition({
+        ...request,
+        plan_digest: preview.plan_digest,
+      }));
+    } catch (caught) {
+      setError(resolveAcademicSetupError(caught, {
+        action: 'submit',
+        entityLabel: 'year transition',
+      }));
+      setReviewedRequest(null);
+    }
+  };
+
+  const resume = async () => {
+    if (!result) return;
+    setError(null);
+    try {
+      setResult(await transition.resumeTransition(result.id));
+    } catch (caught) {
+      setError(resolveAcademicSetupError(caught, {
+        action: 'submit',
+        entityLabel: 'year transition',
+      }));
+    }
+  };
+
+  return (
+    <Modal
+      isOpen
+      onClose={onClose}
+      title={`Prepare year transition · ${destinationYear.name}`}
+      description="Review destination structure, teachers, learner decisions, and empty intake cohorts before any writes."
+      size="xl"
+      closeDisabled={busy}
+    >
+      <div className="space-y-5">
+        {error ? <AppErrorBanner error={error} onDismiss={() => setError(null)} /> : null}
+
+        <div className="rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm text-blue-950">
+          Preparation does not make {destinationYear.name} current, close the source year, or change existing terms.
+          Attendance, sessions, scores, evidence, reports, timetables, schemes, lesson plans, assessments, and projects stay in their original year.
+        </div>
+
+        <label className="block text-sm font-medium text-gray-800">
+          Source academic year
+          <select
+            aria-label="Source academic year"
+            className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2"
+            value={request.source_academic_year_id || ''}
+            disabled={busy || Boolean(result)}
+            onChange={(event) => markRequest(() => ({
+              source_academic_year_id: Number(event.target.value),
+              cohort_plans: [],
+              intake_cohorts: [],
+            }))}
+          >
+            <option value="">Select source year</option>
+            {sourceOptions.map((year) => <option key={year.id} value={year.id}>{year.name}</option>)}
+          </select>
+        </label>
+
+        {preview ? (
+          <div className="space-y-4">
+            {preview.items.filter((item) => item.kind !== 'INTAKE').map((item) => {
+              const editable = cohortRequest(item);
+              const registryValue = toRegistryConfiguration(editable.curriculum_configuration);
+              const configuration = item.kind === 'TERMINAL' ? null : renderCohortRolloverConfiguration({
+                curriculumType,
+                destinationLevel: editable.destination_level ?? '',
+                value: registryValue,
+                disabled: busy || Boolean(result),
+                onChange: (value) => updateCohort(item, (current) => ({
+                  ...current,
+                  curriculum_configuration: fromRegistryConfiguration(value),
+                })),
+              });
+              return (
+                <section key={item.item_key} className="rounded-lg border border-gray-200 p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <h3 className="font-semibold text-gray-900">{item.source_cohort?.name}</h3>
+                      <p className="text-sm text-gray-600">
+                        {item.kind === 'TERMINAL'
+                          ? 'Terminal level — explicit completion, exit, repeat, or exclusion decisions are required.'
+                          : `Destination: ${editable.destination_level || 'decision required'} ${editable.destination_stream || ''}`}
+                      </p>
+                    </div>
+                    {item.existing_rollover ? <span className="rounded bg-blue-100 px-2 py-1 text-xs text-blue-900">Existing proven rollover</span> : null}
+                  </div>
+
+                  {item.kind !== 'TERMINAL' ? (
+                    <div className="mt-3 grid gap-3 md:grid-cols-2">
+                      <label className="text-sm font-medium text-gray-800">
+                        Destination level
+                        <input
+                          aria-label={`Destination level for ${item.source_cohort?.name}`}
+                          className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2"
+                          value={editable.destination_level ?? ''}
+                          disabled={busy || Boolean(result)}
+                          onChange={(event) => updateCohort(item, (current) => ({
+                            ...current,
+                            destination_level: event.target.value,
+                          }))}
+                        />
+                      </label>
+                      <label className="text-sm font-medium text-gray-800">
+                        Destination stream
+                        <input
+                          aria-label={`Destination stream for ${item.source_cohort?.name}`}
+                          className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2"
+                          value={editable.destination_stream ?? ''}
+                          disabled={busy || Boolean(result)}
+                          onChange={(event) => updateCohort(item, (current) => ({
+                            ...current,
+                            destination_stream: event.target.value,
+                          }))}
+                        />
+                      </label>
+                    </div>
+                  ) : null}
+                  {configuration ? <div className="mt-3">{configuration}</div> : null}
+
+                  <div className="mt-4 space-y-2">
+                    <h4 className="text-sm font-semibold text-gray-900">Learner decisions</h4>
+                    {item.learners.length === 0 ? <p className="text-sm text-gray-500">No eligible learners are enrolled in the source cohort.</p> : null}
+                    {item.learners.map((learner) => {
+                      const decision = editable.learner_decisions.find(
+                        (row) => row.student_id === learner.student_id,
+                      )?.decision ?? '';
+                      const options: YearTransitionLearnerDecision[] = item.kind === 'TERMINAL'
+                        ? ['COMPLETE', 'EXIT', 'REPEAT', 'EXCLUDE']
+                        : ['PROMOTE', 'REPEAT', 'EXCLUDE'];
+                      return (
+                        <label key={learner.student_id} className="grid gap-1 text-sm md:grid-cols-[1fr_13rem] md:items-center">
+                          <span>{learner.name} · {learner.admission_number}</span>
+                          <select
+                            aria-label={`Decision for ${learner.name}`}
+                            className="rounded-md border border-gray-300 px-3 py-2"
+                            value={decision}
+                            disabled={busy || Boolean(result)}
+                            onChange={(event) => updateCohort(item, (current) => ({
+                              ...current,
+                              learner_decisions: [
+                                ...current.learner_decisions.filter((row) => row.student_id !== learner.student_id),
+                                ...(event.target.value ? [{
+                                  student_id: learner.student_id,
+                                  decision: event.target.value as YearTransitionLearnerDecision,
+                                }] : []),
+                              ],
+                            }))}
+                          >
+                            <option value="">Decision required</option>
+                            {options.map((option) => <option key={option} value={option}>{option.toLowerCase()}</option>)}
+                          </select>
+                        </label>
+                      );
+                    })}
+                  </div>
+
+                  {item.curriculum_preview?.incompatible_subjects?.length ? (
+                    <label className="mt-4 flex items-start gap-2 text-sm text-amber-900">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(editable.confirm_subjects)}
+                        disabled={busy || Boolean(result)}
+                        onChange={(event) => updateCohort(item, (current) => ({
+                          ...current,
+                          confirm_subjects: event.target.checked,
+                        }))}
+                      />
+                      Confirm subjects that cannot continue under the destination curriculum/pathway.
+                    </label>
+                  ) : null}
+                  {item.curriculum_preview?.compatible_subjects?.length ? (
+                    <div className="mt-3 text-sm text-gray-700">
+                      <span className="font-medium">Compatible destination subjects: </span>
+                      {item.curriculum_preview.compatible_subjects.map((subject) => (
+                        subject.subject_name ?? subject.subject__name ?? 'Unnamed subject'
+                      )).join(', ')}
+                    </div>
+                  ) : null}
+                  {item.assignment_preview ? (
+                    <div className="mt-3 space-y-1 text-sm text-gray-600">
+                      <p>
+                        {item.assignment_preview.candidate_assignments.length} eligible teacher assignment(s) proposed;
+                        {' '}{item.assignment_preview.skipped_targets.length} skipped with reasons.
+                      </p>
+                      {item.assignment_preview.candidate_assignments.map((assignment) => (
+                        <p key={`${assignment.source_cohort_subject_id}-${assignment.teacher_id}`}>
+                          {assignment.teacher_name} → {assignment.subject_name}
+                        </p>
+                      ))}
+                      {item.assignment_preview.skipped_targets.map((skipped, index) => (
+                        <p key={`${skipped.source_cohort_subject_id}-${skipped.reason}-${index}`} className="text-amber-800">
+                          {skipped.subject_name ?? 'Teaching target'}: {skipped.message ?? skipped.reason}
+                        </p>
+                      ))}
+                    </div>
+                  ) : null}
+                  {item.blocking_conflicts.length ? (
+                    <ul className="mt-3 space-y-1 text-sm text-red-700">
+                      {item.blocking_conflicts.map((conflict) => <li key={`${conflict.code}-${conflict.message}`}>{conflict.message}</li>)}
+                    </ul>
+                  ) : null}
+                </section>
+              );
+            })}
+
+            <section className="rounded-lg border border-dashed border-gray-300 p-4">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <h3 className="font-semibold text-gray-900">New-year intake cohorts</h3>
+                  <p className="text-sm text-gray-600">Create subject-ready cohorts with zero learners and no inherited teachers.</p>
+                </div>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={busy || Boolean(result)}
+                  onClick={() => markRequest((current) => ({
+                    ...current,
+                    intake_cohorts: [...(current.intake_cohorts ?? []), { level: '', stream: '' }],
+                  }))}
+                >
+                  Add intake cohort
+                </Button>
+              </div>
+              {(request.intake_cohorts ?? []).map((intake, index) => {
+                const intakeConfiguration = renderCohortRolloverConfiguration({
+                  curriculumType,
+                  destinationLevel: intake.level,
+                  value: {
+                    ...EMPTY_CONFIGURATION,
+                    pathwayId: intake.curriculum_configuration?.pathway_id
+                      ? String(intake.curriculum_configuration.pathway_id)
+                      : '',
+                    trackId: intake.curriculum_configuration?.track_id
+                      ? String(intake.curriculum_configuration.track_id)
+                      : '',
+                    combinationId: intake.curriculum_configuration?.combination_id
+                      ? String(intake.curriculum_configuration.combination_id)
+                      : '',
+                  },
+                  disabled: busy || Boolean(result),
+                  onChange: (value) => markRequest((current) => ({
+                    ...current,
+                    intake_cohorts: (current.intake_cohorts ?? []).map((row, rowIndex) => (
+                      rowIndex === index
+                        ? { ...row, curriculum_configuration: fromRegistryConfiguration(value) }
+                        : row
+                    )),
+                  })),
+                });
+                return (
+                <div key={index} className="mt-3 rounded border border-gray-200 p-3">
+                  <div className="grid gap-2 md:grid-cols-[1fr_1fr_auto]">
+                  <input
+                    aria-label={`Intake ${index + 1} level`}
+                    placeholder="Level"
+                    className="rounded-md border border-gray-300 px-3 py-2"
+                    value={intake.level}
+                    disabled={busy || Boolean(result)}
+                    onChange={(event) => markRequest((current) => ({
+                      ...current,
+                      intake_cohorts: (current.intake_cohorts ?? []).map((row, rowIndex) => (
+                        rowIndex === index ? { ...row, level: event.target.value } : row
+                      )),
+                    }))}
+                  />
+                  <input
+                    aria-label={`Intake ${index + 1} stream`}
+                    placeholder="Stream"
+                    className="rounded-md border border-gray-300 px-3 py-2"
+                    value={intake.stream ?? ''}
+                    disabled={busy || Boolean(result)}
+                    onChange={(event) => markRequest((current) => ({
+                      ...current,
+                      intake_cohorts: (current.intake_cohorts ?? []).map((row, rowIndex) => (
+                        rowIndex === index ? { ...row, stream: event.target.value } : row
+                      )),
+                    }))}
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    disabled={busy || Boolean(result)}
+                    onClick={() => markRequest((current) => ({
+                      ...current,
+                      intake_cohorts: (current.intake_cohorts ?? []).filter((_, rowIndex) => rowIndex !== index),
+                    }))}
+                  >
+                    Remove
+                  </Button>
+                  </div>
+                  {intakeConfiguration ? <div className="mt-3">{intakeConfiguration}</div> : null}
+                  <fieldset className="mt-3">
+                    <legend className="text-sm font-medium text-gray-800">Configured subjects</legend>
+                    {subjectsLoading ? <p className="text-sm text-gray-500">Loading subjects...</p> : null}
+                    <div className="mt-2 grid gap-2 md:grid-cols-2">
+                      {curriculumSubjects.map((subject) => (
+                        <label key={subject.id} className="flex items-center gap-2 text-sm text-gray-700">
+                          <input
+                            type="checkbox"
+                            aria-label={`Intake ${index + 1} subject ${subject.name}`}
+                            checked={(intake.subject_ids ?? []).includes(subject.id)}
+                            disabled={busy || Boolean(result)}
+                            onChange={(event) => markRequest((current) => ({
+                              ...current,
+                              intake_cohorts: (current.intake_cohorts ?? []).map((row, rowIndex) => {
+                                if (rowIndex !== index) return row;
+                                const selected = new Set(row.subject_ids ?? []);
+                                if (event.target.checked) selected.add(subject.id);
+                                else selected.delete(subject.id);
+                                return { ...row, subject_ids: [...selected].sort((a, b) => a - b) };
+                              }),
+                            }))}
+                          />
+                          {subject.name} ({subject.code})
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
+                  {preview.items.find((item) => item.kind === 'INTAKE' && item.position === preview.items.filter((row) => row.kind !== 'INTAKE').length + index)?.blocking_conflicts.length ? (
+                    <ul className="mt-3 space-y-1 text-sm text-red-700">
+                      {preview.items
+                        .find((item) => item.kind === 'INTAKE' && item.position === preview.items.filter((row) => row.kind !== 'INTAKE').length + index)
+                        ?.blocking_conflicts.map((conflict) => (
+                          <li key={`${conflict.code}-${conflict.message}`}>{conflict.message}</li>
+                        ))}
+                    </ul>
+                  ) : null}
+                </div>
+                );
+              })}
+            </section>
+          </div>
+        ) : null}
+
+        {result ? (
+          <section className="rounded-lg border border-gray-200 p-4">
+            <h3 className="font-semibold text-gray-900">Preparation result · {result.status.toLowerCase()}</h3>
+            <div className="mt-3 space-y-2">
+              {result.items.map((item) => (
+                <div key={item.id} className="rounded border border-gray-200 p-3 text-sm">
+                  <div className="font-medium">{item.plan.source_cohort?.name ?? `${item.plan.destination?.level} intake`} · {item.status.toLowerCase()}</div>
+                  <p className="text-gray-600">{resultMessage(item)}</p>
+                </div>
+              ))}
+            </div>
+            {result.items.some((item) => item.status === 'BLOCKED' && item.error?.retryable) ? (
+              <Button type="button" className="mt-3" onClick={resume} disabled={busy}>
+                {transition.resuming ? 'Resuming remaining items...' : 'Resume remaining items'}
+              </Button>
+            ) : null}
+          </section>
+        ) : null}
+
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-200 pt-4">
+          <p className="text-xs text-gray-600">
+            Activation and source-year closure remain separate lifecycle actions.{' '}
+            <NextLink className="underline" href="/academic/years">Return to year actions</NextLink>
+          </p>
+          <div className="flex gap-2">
+            <Button type="button" variant="secondary" onClick={onClose} disabled={busy}>Close</Button>
+            {!result ? (
+              <>
+                <Button type="button" variant="secondary" onClick={review} disabled={busy || !request.source_academic_year_id}>
+                  {transition.reviewing ? 'Reviewing transition...' : preview ? 'Review updated plan' : 'Review transition'}
+                </Button>
+                <Button
+                  type="button"
+                  onClick={confirm}
+                  disabled={busy || !preview?.ready || !reviewIsCurrent}
+                >
+                  {transition.executing ? 'Preparing destination year...' : 'Confirm reviewed plan'}
+                </Button>
+              </>
+            ) : null}
+          </div>
+        </div>
+      </div>
+    </Modal>
+  );
+}
