@@ -158,6 +158,27 @@ export interface AcademicYear {
   current_eligibility: 'ELIGIBLE' | 'FUTURE' | 'ENDED';
   current_ineligibility_reason: string | null;
   can_set_current: boolean;
+  transition_eligibility: AcademicYearTransitionEligibility;
+  transition_progress: {
+    count: number;
+    latest_transition_id: number | null;
+    latest_status: AcademicYearTransitionStatus | null;
+  };
+}
+
+export type AcademicYearTransitionMode =
+  | 'FUTURE_PREPARATION'
+  | 'CURRENT_TRANSITION'
+  | 'ENDED'
+  | 'UNAVAILABLE';
+
+export type AcademicYearTransitionStatus = 'PENDING' | 'IN_PROGRESS' | 'COMPLETED' | 'BLOCKED';
+
+export interface AcademicYearTransitionEligibility {
+  mode: AcademicYearTransitionMode;
+  can_execute: boolean;
+  reason: string | null;
+  effective_date: string | null;
 }
 
 export type YearTransitionLearnerDecision =
@@ -179,6 +200,9 @@ export interface YearTransitionCohortRequest {
   destination_stream?: string;
   curriculum_configuration?: YearTransitionCurriculumConfiguration;
   confirm_subjects?: boolean;
+  destination_cohort_id?: number;
+  repeat_destination_cohort_id?: number;
+  reconcile_existing_rollover?: boolean;
   learner_decisions: Array<{
     student_id: number;
     decision: YearTransitionLearnerDecision;
@@ -190,6 +214,8 @@ export interface YearTransitionIntakeRequest {
   stream?: string;
   curriculum_configuration?: YearTransitionCurriculumConfiguration;
   subject_ids?: number[];
+  destination_cohort_id?: number;
+  reconcile_existing?: boolean;
 }
 
 export interface AcademicYearTransitionRequest {
@@ -231,6 +257,8 @@ export interface AcademicYearTransitionPlanItem {
     stream: string;
     curriculum_configuration: YearTransitionCurriculumConfiguration;
     subject_ids?: number[];
+    destination_cohort_id?: number | null;
+    repeat_destination_cohort_id?: number | null;
   } | null;
   progression?: {
     status: 'SUPPORTED' | 'TERMINAL' | 'UNRESOLVED';
@@ -267,6 +295,8 @@ export interface AcademicYearTransitionPreview {
     term_count: number;
   };
   items: AcademicYearTransitionPlanItem[];
+  mode: AcademicYearTransitionMode;
+  effective_date: string;
   boundaries: {
     activates_destination_year: false;
     closes_source_year: false;
@@ -293,14 +323,26 @@ export interface AcademicYearTransitionResultItem {
 
 export interface AcademicYearTransitionResult {
   id: number;
-  status: 'PENDING' | 'IN_PROGRESS' | 'COMPLETED' | 'BLOCKED';
+  status: AcademicYearTransitionStatus;
   plan_digest: string;
+  request_payload: AcademicYearTransitionRequest;
   source_academic_year_id: number;
   destination_academic_year_id: number;
   created_at: string;
   updated_at: string;
   items: AcademicYearTransitionResultItem[];
   summary: Record<'COMPLETED' | 'BLOCKED' | 'PENDING' | 'IN_PROGRESS', number>;
+  destination_eligibility: AcademicYearTransitionEligibility;
+  permitted_actions: {
+    view_results: boolean;
+    resume: boolean;
+    fresh_review_required: boolean;
+  };
+}
+
+export interface AcademicYearTransitionResultList {
+  results: AcademicYearTransitionResult[];
+  transition_eligibility: AcademicYearTransitionEligibility;
 }
 
 export interface AcademicSetupDeletionItem {

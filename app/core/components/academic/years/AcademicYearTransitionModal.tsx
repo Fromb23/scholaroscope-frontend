@@ -1,13 +1,13 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import NextLink from 'next/link';
 
 import { Button } from '@/app/components/ui/Button';
 import { AppErrorBanner } from '@/app/components/ui/errors';
 import Modal from '@/app/components/ui/Modal';
 import { resolveAcademicSetupError, type AppError } from '@/app/core/errors';
-import { useAcademicYearTransition, useSubjects } from '@/app/core/hooks/useAcademic';
+import { useAcademicYearTransition, useCohorts, useSubjects } from '@/app/core/hooks/useAcademic';
 import {
   renderCohortRolloverConfiguration,
   type CohortRolloverConfigurationValue,
@@ -48,9 +48,9 @@ function fromRegistryConfiguration(value: CohortRolloverConfigurationValue) {
 
 function resultMessage(item: AcademicYearTransitionResult['items'][number]): string {
   if (item.status === 'COMPLETED') {
-    if (item.kind === 'INTAKE') return 'Empty intake cohort and its subject structure are ready.';
-    if (item.kind === 'TERMINAL') return 'Terminal learner decisions were recorded; no invented destination cohort was created.';
-    return 'Destination cohort, eligible teachers, and selected future enrollments are ready.';
+    if (item.kind === 'INTAKE') return 'The intake cohort structure was reconciled without changing existing learners or teaching records.';
+    if (item.kind === 'TERMINAL') return 'Terminal learner decisions were handled for the destination year mode.';
+    return 'Destination cohort, compatible subjects, eligible teachers, and reviewed learner placements are ready.';
   }
   return item.error?.message || 'This item still needs review.';
 }
@@ -89,9 +89,22 @@ export function AcademicYearTransitionModal({
   const { subjects: curriculumSubjects, loading: subjectsLoading } = useSubjects(
     destinationYear.curriculum ?? undefined,
   );
+  const { cohorts: destinationCohorts } = useCohorts({
+    academic_year: destinationYear.id,
+    curriculum: destinationYear.curriculum ?? undefined,
+  });
   const busy = transition.reviewing || transition.executing || transition.resuming;
   const requestKey = JSON.stringify(request);
   const reviewIsCurrent = Boolean(preview && reviewedRequest === requestKey);
+
+  useEffect(() => {
+    if (result || transition.loadingExistingTransitions) return;
+    const latest = transition.existingTransitions[0];
+    if (latest) {
+      setResult(latest);
+      setRequest(latest.request_payload);
+    }
+  }, [result, transition.existingTransitions, transition.loadingExistingTransitions]);
 
   const markRequest = (updater: (current: AcademicYearTransitionRequest) => AcademicYearTransitionRequest) => {
     setRequest(updater);
@@ -162,6 +175,14 @@ export function AcademicYearTransitionModal({
         plan_digest: preview.plan_digest,
       }));
     } catch (caught) {
+      const persisted = await transition.reloadExistingTransitions();
+      const recovered = persisted.data?.results.find(
+        (row) => row.plan_digest === preview.plan_digest,
+      );
+      if (recovered) {
+        setResult(recovered);
+        return;
+      }
       setError(resolveAcademicSetupError(caught, {
         action: 'submit',
         entityLabel: 'year transition',
@@ -187,7 +208,7 @@ export function AcademicYearTransitionModal({
     <Modal
       isOpen
       onClose={onClose}
-      title={`Prepare year transition · ${destinationYear.name}`}
+      title={`Year transition · ${destinationYear.name}`}
       description="Review destination structure, teachers, learner decisions, and empty intake cohorts before any writes."
       size="xl"
       closeDisabled={busy}
@@ -196,7 +217,10 @@ export function AcademicYearTransitionModal({
         {error ? <AppErrorBanner error={error} onDismiss={() => setError(null)} /> : null}
 
         <div className="rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm text-blue-950">
-          Preparation does not make {destinationYear.name} current, close the source year, or change existing terms.
+          {destinationYear.transition_eligibility.mode === 'CURRENT_TRANSITION'
+            ? `This transition takes effect on ${destinationYear.transition_eligibility.effective_date}; it does not backdate participation.`
+            : `Preparation takes effect from ${destinationYear.transition_eligibility.effective_date} when the year is explicitly activated.`}
+          {' '}It does not activate {destinationYear.name}, close the source year, or change existing terms.
           Attendance, sessions, scores, evidence, reports, timetables, schemes, lesson plans, assessments, and projects stay in their original year.
         </div>
 
@@ -279,6 +303,45 @@ export function AcademicYearTransitionModal({
                   ) : null}
                   {configuration ? <div className="mt-3">{configuration}</div> : null}
 
+                  {item.kind !== 'TERMINAL' ? (
+                    <label className="mt-3 block text-sm font-medium text-gray-800">
+                      Existing compatible destination (optional)
+                      <select
+                        aria-label={`Existing destination for ${item.source_cohort?.name}`}
+                        className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2"
+                        value={editable.destination_cohort_id ?? ''}
+                        disabled={busy || Boolean(result)}
+                        onChange={(event) => updateCohort(item, (current) => ({
+                          ...current,
+                          destination_cohort_id: event.target.value ? Number(event.target.value) : undefined,
+                        }))}
+                      >
+                        <option value="">Create from reviewed rollover</option>
+                        {destinationCohorts.filter((cohort) => (
+                          cohort.level === editable.destination_level
+                          && (cohort.stream ?? '') === (editable.destination_stream ?? '')
+                        )).map((cohort) => (
+                          <option key={cohort.id} value={cohort.id}>{cohort.name}</option>
+                        ))}
+                      </select>
+                    </label>
+                  ) : null}
+
+                  {item.existing_rollover ? (
+                    <label className="mt-3 flex items-start gap-2 text-sm text-blue-900">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(editable.reconcile_existing_rollover)}
+                        disabled={busy || Boolean(result)}
+                        onChange={(event) => updateCohort(item, (current) => ({
+                          ...current,
+                          reconcile_existing_rollover: event.target.checked,
+                        }))}
+                      />
+                      Reconcile reviewed learners into proven rollover cohort #{item.existing_rollover.destination_cohort_id}.
+                    </label>
+                  ) : null}
+
                   <div className="mt-4 space-y-2">
                     <h4 className="text-sm font-semibold text-gray-900">Learner decisions</h4>
                     {item.learners.length === 0 ? <p className="text-sm text-gray-500">No eligible learners are enrolled in the source cohort.</p> : null}
@@ -288,7 +351,7 @@ export function AcademicYearTransitionModal({
                       )?.decision ?? '';
                       const options: YearTransitionLearnerDecision[] = item.kind === 'TERMINAL'
                         ? ['COMPLETE', 'EXIT', 'REPEAT', 'EXCLUDE']
-                        : ['PROMOTE', 'REPEAT', 'EXCLUDE'];
+                        : ['PROMOTE', 'REPEAT', 'COMPLETE', 'EXIT', 'EXCLUDE'];
                       return (
                         <label key={learner.student_id} className="grid gap-1 text-sm md:grid-cols-[1fr_13rem] md:items-center">
                           <span>{learner.name} · {learner.admission_number}</span>
@@ -315,6 +378,26 @@ export function AcademicYearTransitionModal({
                       );
                     })}
                   </div>
+                  {editable.learner_decisions.some((row) => row.decision === 'REPEAT') ? (
+                    <label className="mt-3 block text-sm font-medium text-gray-800">
+                      Repeat destination cohort
+                      <select
+                        aria-label={`Repeat destination for ${item.source_cohort?.name}`}
+                        className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2"
+                        value={editable.repeat_destination_cohort_id ?? ''}
+                        disabled={busy || Boolean(result)}
+                        onChange={(event) => updateCohort(item, (current) => ({
+                          ...current,
+                          repeat_destination_cohort_id: event.target.value ? Number(event.target.value) : undefined,
+                        }))}
+                      >
+                        <option value="">Choose same-level destination</option>
+                        {destinationCohorts.filter((cohort) => cohort.level === item.source_cohort?.level).map((cohort) => (
+                          <option key={cohort.id} value={cohort.id}>{cohort.name}</option>
+                        ))}
+                      </select>
+                    </label>
+                  ) : null}
 
                   {item.curriculum_preview?.incompatible_subjects?.length ? (
                     <label className="mt-4 flex items-start gap-2 text-sm text-amber-900">
@@ -452,6 +535,32 @@ export function AcademicYearTransitionModal({
                   </Button>
                   </div>
                   {intakeConfiguration ? <div className="mt-3">{intakeConfiguration}</div> : null}
+                  <label className="mt-3 block text-sm font-medium text-gray-800">
+                    Existing intake cohort (optional)
+                    <select
+                      aria-label={`Intake ${index + 1} existing cohort`}
+                      className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2"
+                      value={intake.destination_cohort_id ?? ''}
+                      disabled={busy || Boolean(result)}
+                      onChange={(event) => markRequest((current) => ({
+                        ...current,
+                        intake_cohorts: (current.intake_cohorts ?? []).map((row, rowIndex) => (
+                          rowIndex === index ? {
+                            ...row,
+                            destination_cohort_id: event.target.value ? Number(event.target.value) : undefined,
+                            reconcile_existing: Boolean(event.target.value),
+                          } : row
+                        )),
+                      }))}
+                    >
+                      <option value="">Create a new intake</option>
+                      {destinationCohorts.filter((cohort) => (
+                        cohort.level === intake.level && (cohort.stream ?? '') === (intake.stream ?? '')
+                      )).map((cohort) => (
+                        <option key={cohort.id} value={cohort.id}>{cohort.name} · {cohort.students_count} learners</option>
+                      ))}
+                    </select>
+                  </label>
                   <fieldset className="mt-3">
                     <legend className="text-sm font-medium text-gray-800">Configured subjects</legend>
                     {subjectsLoading ? <p className="text-sm text-gray-500">Loading subjects...</p> : null}
@@ -506,9 +615,26 @@ export function AcademicYearTransitionModal({
                 </div>
               ))}
             </div>
-            {result.items.some((item) => item.status === 'BLOCKED' && item.error?.retryable) ? (
+            {result.permitted_actions.resume ? (
               <Button type="button" className="mt-3" onClick={resume} disabled={busy}>
                 {transition.resuming ? 'Resuming remaining items...' : 'Resume remaining items'}
+              </Button>
+            ) : null}
+            {result.permitted_actions.fresh_review_required
+              && destinationYear.transition_eligibility.can_execute ? (
+              <Button
+                type="button"
+                variant="secondary"
+                className="mt-3 ml-2"
+                onClick={() => {
+                  setRequest(result.request_payload);
+                  setResult(null);
+                  setPreview(null);
+                  setReviewedRequest(null);
+                }}
+                disabled={busy}
+              >
+                Create fresh reviewed plan
               </Button>
             ) : null}
           </section>

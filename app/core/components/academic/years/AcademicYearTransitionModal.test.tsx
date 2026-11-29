@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   previewTransition: vi.fn(),
   executeTransition: vi.fn(),
   resumeTransition: vi.fn(),
+  reloadExistingTransitions: vi.fn(),
 }));
 
 vi.mock('@/app/core/hooks/useAcademic', () => ({
@@ -21,7 +22,12 @@ vi.mock('@/app/core/hooks/useAcademic', () => ({
     reviewing: false,
     executing: false,
     resuming: false,
+    existingTransitions: [],
+    loadingExistingTransitions: false,
+    existingTransitionsError: null,
+    reloadExistingTransitions: mocks.reloadExistingTransitions,
   }),
+  useCohorts: () => ({ cohorts: [], loading: false }),
   useSubjects: () => ({
     subjects: [{ id: 70, name: 'Mathematics', code: 'MATH' }],
     loading: false,
@@ -55,6 +61,8 @@ const sourceYear = {
   current_eligibility: 'ELIGIBLE',
   current_ineligibility_reason: null,
   can_set_current: true,
+  transition_eligibility: { mode: 'CURRENT_TRANSITION', can_execute: true, reason: null, effective_date: '2026-11-29' },
+  transition_progress: { count: 0, latest_transition_id: null, latest_status: null },
   terms_count: 3,
   cohorts_count: 1,
   created_at: '',
@@ -71,6 +79,7 @@ const destinationYear = {
   is_current: false,
   current_eligibility: 'FUTURE',
   can_set_current: false,
+  transition_eligibility: { mode: 'FUTURE_PREPARATION', can_execute: true, reason: null, effective_date: '2027-01-01' },
 } satisfies AcademicYear;
 
 function preview(ready: boolean): AcademicYearTransitionPreview {
@@ -79,6 +88,8 @@ function preview(ready: boolean): AcademicYearTransitionPreview {
     destination_academic_year: { id: 2, name: '2027', is_current: false, term_count: 3 },
     plan_digest: ready ? 'reviewed-digest' : 'blocked-digest',
     ready,
+    mode: 'FUTURE_PREPARATION',
+    effective_date: '2027-01-01',
     boundaries: {
       activates_destination_year: false,
       closes_source_year: false,
@@ -126,11 +137,14 @@ const blockedResult: AcademicYearTransitionResult = {
   id: 90,
   status: 'BLOCKED',
   plan_digest: 'reviewed-digest',
+  request_payload: { source_academic_year_id: 1, cohort_plans: [], intake_cohorts: [] },
   source_academic_year_id: 1,
   destination_academic_year_id: 2,
   created_at: '',
   updated_at: '',
   summary: { COMPLETED: 0, BLOCKED: 1, PENDING: 0, IN_PROGRESS: 0 },
+  destination_eligibility: destinationYear.transition_eligibility,
+  permitted_actions: { view_results: true, resume: true, fresh_review_required: false },
   items: [{
     id: 91,
     item_key: 'cohort:10',
@@ -162,6 +176,7 @@ describe('AcademicYearTransitionModal', () => {
       status: 'COMPLETED',
       items: [{ ...blockedResult.items[0], status: 'COMPLETED', error: {} }],
     });
+    mocks.reloadExistingTransitions.mockResolvedValue({ data: { results: [] } });
   });
 
   it('reviews, requires learner decisions, confirms the reviewed digest, and resumes retryable items', async () => {

@@ -35,6 +35,7 @@ import {
   AcademicYearTransitionPreview,
   AcademicYearTransitionRequest,
   AcademicYearTransitionResult,
+  AcademicYearTransitionResultList,
   SubjectCatalogItem,
   CurriculumImportRequestPayload,
   CurriculumImportRequestResponse,
@@ -212,6 +213,13 @@ export const academicYearAPI = {
     const response = await apiClient.get<AcademicYearTransitionResult>(
       `/academic-years/${id}/transition/results/`,
       { params: { transition_id: transitionId } },
+    );
+    return response.data;
+  },
+
+  getTransitionResults: async (id: number) => {
+    const response = await apiClient.get<AcademicYearTransitionResultList>(
+      `/academic-years/${id}/transition/results/`,
     );
     return response.data;
   },

@@ -204,6 +204,17 @@ export const useAcademicYears = () => {
 export const useAcademicYearTransition = (destinationYearId: number) => {
   const { organizationId } = useOrganizationContext();
   const qc = useQueryClient();
+  const transitionResultsKey = [
+    'academic-year-transition-results',
+    organizationId,
+    destinationYearId,
+  ] as const;
+  const existingQuery = useQuery({
+    queryKey: transitionResultsKey,
+    queryFn: () => academicYearAPI.getTransitionResults(destinationYearId),
+    enabled: destinationYearId > 0,
+    staleTime: 0,
+  });
 
   const refreshAffectedData = useCallback(async () => {
     await Promise.all([
@@ -222,12 +233,18 @@ export const useAcademicYearTransition = (destinationYearId: number) => {
   const executeMutation = useMutation({
     mutationFn: (request: AcademicYearTransitionRequest) =>
       academicYearAPI.executeTransition(destinationYearId, request),
-    onSuccess: refreshAffectedData,
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: transitionResultsKey });
+      await refreshAffectedData();
+    },
   });
   const resumeMutation = useMutation({
     mutationFn: (transitionId: number) =>
       academicYearAPI.resumeTransition(destinationYearId, transitionId),
-    onSuccess: refreshAffectedData,
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: transitionResultsKey });
+      await refreshAffectedData();
+    },
   });
 
   return {
@@ -252,6 +269,10 @@ export const useAcademicYearTransition = (destinationYearId: number) => {
         throw wrapApiMutationError(error, 'Failed to resume academic-year transition');
       }
     },
+    existingTransitions: existingQuery.data?.results ?? [],
+    loadingExistingTransitions: existingQuery.isLoading,
+    existingTransitionsError: existingQuery.error ?? null,
+    reloadExistingTransitions: existingQuery.refetch,
     reviewing: previewMutation.isPending,
     executing: executeMutation.isPending,
     resuming: resumeMutation.isPending,
