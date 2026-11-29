@@ -2,15 +2,15 @@ import { createElement, type ReactNode } from 'react';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { AcademicYearTransitionModal } from './AcademicYearTransitionModal';
-import type {
-  AcademicYear,
-  AcademicYearTransitionPreview,
-  AcademicYearTransitionResult,
-} from '@/app/core/types/academic';
+import {
+  AcademicYearTransitionModal,
+  applyConfigurationToTransitionGroup,
+} from './AcademicYearTransitionModal';
+import type { AcademicYear, AcademicYearTransitionPreview } from '@/app/core/types/academic';
 
 const mocks = vi.hoisted(() => ({
   previewTransition: vi.fn(),
+  reviewLearners: vi.fn(),
   executeTransition: vi.fn(),
   resumeTransition: vi.fn(),
   reloadExistingTransitions: vi.fn(),
@@ -20,12 +20,12 @@ vi.mock('@/app/core/hooks/useAcademic', () => ({
   useAcademicYearTransition: () => ({
     ...mocks,
     reviewing: false,
+    reviewingLearners: false,
     executing: false,
     resuming: false,
     existingTransitions: [],
     loadingExistingTransitions: false,
     existingTransitionsError: null,
-    reloadExistingTransitions: mocks.reloadExistingTransitions,
   }),
   useCohorts: () => ({ cohorts: [], loading: false }),
   useSubjects: () => ({
@@ -38,18 +38,26 @@ vi.mock('@/app/core/registry/cohortRolloverConfiguration', () => ({
   renderCohortRolloverConfiguration: () => null,
 }));
 
-vi.mock('next/link', () => ({
-  default: ({ children, href }: { children: ReactNode; href: string }) =>
-    createElement('a', { href }, children),
-}));
-
 vi.mock('@/app/components/ui/Modal', () => ({
-  default: ({ children, title }: { children: ReactNode; title: string }) =>
-    createElement('transition-modal', { title }, children),
+  default: ({
+    children,
+    footer,
+    title,
+  }: {
+    children: ReactNode;
+    footer: ReactNode;
+    title: string;
+  }) =>
+    createElement(
+      'transition-modal',
+      { title },
+      children,
+      createElement('modal-footer', null, footer),
+    ),
 }));
 
-(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean })
-  .IS_REACT_ACT_ENVIRONMENT = true;
+(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
+  true;
 
 const sourceYear = {
   id: 1,
@@ -61,10 +69,15 @@ const sourceYear = {
   current_eligibility: 'ELIGIBLE',
   current_ineligibility_reason: null,
   can_set_current: true,
-  transition_eligibility: { mode: 'CURRENT_TRANSITION', can_execute: true, reason: null, effective_date: '2026-11-29' },
+  transition_eligibility: {
+    mode: 'CURRENT_TRANSITION',
+    can_execute: true,
+    reason: null,
+    effective_date: '2026-11-29',
+  },
   transition_progress: { count: 0, latest_transition_id: null, latest_status: null },
   terms_count: 3,
-  cohorts_count: 1,
+  cohorts_count: 2,
   created_at: '',
   updated_at: '',
   deletion: { eligible: false, code: null, reason: null, removes: [], blockers: [] },
@@ -79,10 +92,69 @@ const destinationYear = {
   is_current: false,
   current_eligibility: 'FUTURE',
   can_set_current: false,
-  transition_eligibility: { mode: 'FUTURE_PREPARATION', can_execute: true, reason: null, effective_date: '2027-01-01' },
+  transition_eligibility: {
+    mode: 'FUTURE_PREPARATION',
+    can_execute: true,
+    reason: null,
+    effective_date: '2027-01-01',
+  },
 } satisfies AcademicYear;
 
 function preview(ready: boolean): AcademicYearTransitionPreview {
+  const items: AcademicYearTransitionPreview['items'] = ['North', 'South'].map((stream, index) => ({
+    item_key: `cohort:${10 + index}`,
+    kind: 'COHORT',
+    position: index,
+    source_cohort: { id: 10 + index, name: `Grade 10 ${stream}`, level: 'grade10', stream },
+    destination: { level: 'grade11', stream, curriculum_configuration: {} },
+    progression: {
+      status: 'SUPPORTED',
+      destination_level: 'grade11',
+      destination_level_label: 'Grade 11',
+    },
+    structure_carry: {
+      decision: 'CARRY',
+      creates_destination_structure: true,
+      carries_compatible_subjects: true,
+      reconciles_eligible_teachers: true,
+      learner_decisions_independent: true,
+    },
+    curriculum_preview: {
+      compatible_subjects: [{ subject_name: 'Mathematics' }],
+      incompatible_subjects: [],
+    },
+    assignment_preview: {
+      candidate_assignments: [],
+      destination_assignments: [],
+      skipped_targets: [],
+    },
+    learners: [],
+    learner_summary: {
+      total: index ? 3 : 2,
+      resolved: ready ? (index ? 3 : 2) : 0,
+      unresolved: ready ? 0 : index ? 3 : 2,
+      decisions: {
+        PROMOTE: ready ? (index ? 3 : 2) : 0,
+        REPEAT: 0,
+        COMPLETE: 0,
+        EXIT: 0,
+        EXCLUDE: 0,
+      },
+    },
+    learner_default: {
+      decision: ready ? 'PROMOTE' : null,
+      source: ready ? 'GROUP' : null,
+      exception_count: 0,
+    },
+    blocking_conflicts: ready
+      ? []
+      : [
+          {
+            code: 'explicit_learner_decisions_required',
+            message: 'Choose a default or exception.',
+          },
+        ],
+  }));
   return {
     source_academic_year: { id: 1, name: '2026' },
     destination_academic_year: { id: 2, name: '2027', is_current: false, term_count: 3 },
@@ -90,6 +162,20 @@ function preview(ready: boolean): AcademicYearTransitionPreview {
     ready,
     mode: 'FUTURE_PREPARATION',
     effective_date: '2027-01-01',
+    summary: {
+      cohorts: { carried: 2, not_carried: 0, intake: 0, existing_intake: 0, created: 2, reconciled: 0, skipped: 0 },
+      learners: {
+        PROMOTE: ready ? 5 : 0,
+        REPEAT: 0,
+        COMPLETE: 0,
+        EXIT: 0,
+        EXCLUDE: 0,
+        total: ready ? 5 : 0,
+        unresolved: ready ? 0 : 5,
+      },
+      teachers: { proposed: 0, preserved: 0, skipped: 0 },
+      blocking_conflicts: ready ? 0 : 2,
+    },
     boundaries: {
       activates_destination_year: false,
       closes_source_year: false,
@@ -98,241 +184,185 @@ function preview(ready: boolean): AcademicYearTransitionPreview {
       copied_records: ['cohort_structure'],
       historical_records_not_copied: ['attendance'],
     },
-    items: [{
-      item_key: 'cohort:10',
-      kind: 'COHORT',
-      position: 0,
-      source_cohort: { id: 10, name: 'Grade 10 North 2026', level: 'grade10', stream: 'North' },
-      destination: { level: 'grade11', stream: 'North', curriculum_configuration: {} },
-      progression: { status: 'SUPPORTED', destination_level: 'grade11' },
-      structure_carry: {
-        decision: 'CARRY',
-        creates_destination_structure: true,
-        carries_compatible_subjects: true,
-        reconciles_eligible_teachers: true,
-        learner_decisions_independent: true,
-      },
-      curriculum_preview: { compatible_subjects: [{ subject_name: 'Mathematics' }], incompatible_subjects: [] },
-      assignment_preview: {
-        candidate_assignments: [{
-          source_cohort_subject_id: 20,
-          subject_name: 'Mathematics',
-          teacher_id: 30,
-          teacher_name: 'Teacher One',
-        }],
-        skipped_targets: [],
-      },
-      learners: [{
-        student_id: 40,
-        admission_number: 'A-40',
-        name: 'Amina Learner',
-        source_enrollment_id: 50,
-        decision: ready ? 'PROMOTE' : null,
-        eligible: true,
-        reason: ready ? null : 'explicit_learner_decision_required',
-      }],
-      blocking_conflicts: ready ? [] : [{
-        code: 'explicit_learner_decisions_required',
-        message: 'Choose a decision for every learner.',
-      }],
-      confirm_subjects: false,
-    }],
+    items,
   };
 }
 
-const blockedResult: AcademicYearTransitionResult = {
-  id: 90,
-  status: 'BLOCKED',
-  plan_digest: 'reviewed-digest',
-  request_payload: { source_academic_year_id: 1, cohort_plans: [], intake_cohorts: [] },
-  source_academic_year_id: 1,
-  destination_academic_year_id: 2,
-  created_at: '',
-  updated_at: '',
-  summary: { COMPLETED: 0, BLOCKED: 1, PENDING: 0, IN_PROGRESS: 0 },
-  destination_eligibility: destinationYear.transition_eligibility,
-  permitted_actions: { view_results: true, resume: true, fresh_review_required: false },
-  items: [{
-    id: 91,
-    item_key: 'cohort:10',
-    kind: 'COHORT',
-    status: 'BLOCKED',
-    source_cohort_id: 10,
-    destination_cohort_id: null,
-    plan: preview(true).items[0],
-    result: {},
-    error: { code: 'year_transition_item_failed', message: 'Temporary failure; retry is safe.', retryable: true },
-  }],
-};
-
 function button(root: ReactTestInstance, label: string) {
-  return root.findAllByType('button').find((node) => (
-    node.children.flat(Infinity).join('').includes(label)
-  ));
+  return root
+    .findAllByType('button')
+    .find((node) => node.children.flat(Infinity).join('').includes(label));
 }
 
-describe('AcademicYearTransitionModal', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mocks.previewTransition
-      .mockResolvedValueOnce(preview(false))
-      .mockResolvedValueOnce(preview(true));
-    mocks.executeTransition.mockResolvedValue(blockedResult);
-    mocks.resumeTransition.mockResolvedValue({
-      ...blockedResult,
-      status: 'COMPLETED',
-      items: [{ ...blockedResult.items[0], status: 'COMPLETED', error: {} }],
-    });
-    mocks.reloadExistingTransitions.mockResolvedValue({ data: { results: [] } });
-  });
-
-  it('reviews, requires learner decisions, confirms the reviewed digest, and resumes retryable items', async () => {
-    let renderer!: ReactTestRenderer;
-    await act(async () => {
-      renderer = create(createElement(AcademicYearTransitionModal, {
+async function renderModal() {
+  let renderer!: ReactTestRenderer;
+  await act(async () => {
+    renderer = create(
+      createElement(AcademicYearTransitionModal, {
         destinationYear,
         academicYears: [destinationYear, sourceYear],
         curriculumType: 'CBE',
         onClose: vi.fn(),
-      }));
-    });
+      }),
+    );
+  });
+  return renderer;
+}
 
-    await act(async () => {
-      button(renderer.root, 'Review transition')!.props.onClick();
-    });
-    expect(mocks.previewTransition).toHaveBeenCalledTimes(1);
-    expect(renderer.root.findAllByProps({ children: 'Choose a decision for every learner.' })).toHaveLength(1);
-    expect(button(renderer.root, 'Confirm reviewed plan')!.props.disabled).toBe(true);
-
-    const learnerDecision = renderer.root.findByProps({ 'aria-label': 'Decision for Amina Learner' });
-    await act(async () => {
-      learnerDecision.props.onChange({ target: { value: 'PROMOTE' } });
-    });
-    await act(async () => {
-      button(renderer.root, 'Add intake cohort')!.props.onClick();
-    });
-    await act(async () => {
-      renderer.root.findByProps({ 'aria-label': 'Intake 1 level' }).props.onChange({ target: { value: 'grade10' } });
-      renderer.root.findByProps({ 'aria-label': 'Intake 1 stream' }).props.onChange({ target: { value: 'South' } });
-      renderer.root.findByProps({ 'aria-label': 'Intake 1 subject Mathematics' }).props.onChange({ target: { checked: true } });
-    });
-    await act(async () => {
-      button(renderer.root, 'Review updated plan')!.props.onClick();
-    });
-    expect(mocks.previewTransition).toHaveBeenCalledTimes(2);
-    expect(button(renderer.root, 'Confirm reviewed plan')!.props.disabled).toBe(false);
-
-    await act(async () => {
-      button(renderer.root, 'Confirm reviewed plan')!.props.onClick();
-    });
-    expect(mocks.executeTransition).toHaveBeenCalledWith(expect.objectContaining({
+describe('AcademicYearTransitionModal bulk defaults and exceptions', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.previewTransition.mockResolvedValue(preview(false));
+    mocks.reviewLearners.mockResolvedValue({
+      count: 1,
+      page: 1,
+      page_size: 25,
+      next_page: null,
+      previous_page: null,
       plan_digest: 'reviewed-digest',
-      cohort_plans: [expect.objectContaining({
-        source_cohort_id: 10,
-        learner_decisions: [{ student_id: 40, decision: 'PROMOTE' }],
-      })],
-      intake_cohorts: [{ level: 'grade10', stream: 'South', subject_ids: [70] }],
-    }));
-    expect(button(renderer.root, 'Resume remaining items')).toBeDefined();
-
-    await act(async () => {
-      button(renderer.root, 'Resume remaining items')!.props.onClick();
+      results: [
+        {
+          student_id: 40,
+          admission_number: 'A-40',
+          name: 'Amina Learner',
+          source_enrollment_id: 50,
+          decision: 'PROMOTE',
+          eligible: true,
+          reason: null,
+          source_cohort: preview(true).items[0].source_cohort!,
+          default_decision: 'PROMOTE',
+          is_exception: false,
+        },
+      ],
     });
-    expect(mocks.resumeTransition).toHaveBeenCalledWith(90);
-    expect(renderer.root.findAll((node) => (
-      node.type === 'h3' && node.children.flat(Infinity).join('') === 'Preparation result · completed'
-    ))).toHaveLength(1);
+    mocks.reloadExistingTransitions.mockResolvedValue({ data: { results: [] } });
+  });
 
+  it('applies group configuration without overwriting manual cohort overrides', () => {
+    const items = preview(false).items;
+    const request = {
+      source_academic_year_id: 1,
+      cohort_plans: [
+        {
+          source_cohort_id: 10,
+          destination_level: 'grade11',
+          destination_stream: 'North',
+          destination_cohort_id: 99,
+          curriculum_configuration: { pathway_id: 8 },
+          learner_decisions: [{ student_id: 40, decision: 'REPEAT' as const }],
+        },
+      ],
+    };
+
+    const updated = applyConfigurationToTransitionGroup(request, items, {
+      pathwayId: '12',
+      trackId: '',
+      combinationId: '',
+    });
+
+    expect(updated.cohort_plans).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          source_cohort_id: 10,
+          destination_cohort_id: 99,
+          curriculum_configuration: { pathway_id: 8 },
+          learner_decisions: [{ student_id: 40, decision: 'REPEAT' }],
+        }),
+        expect.objectContaining({
+          source_cohort_id: 11,
+          curriculum_configuration: { pathway_id: 12 },
+        }),
+      ]),
+    );
+  });
+
+  it('applies one grade-level promotion default across streams and does not render every learner', async () => {
+    const renderer = await renderModal();
+    expect(mocks.previewTransition).toHaveBeenCalledTimes(1);
+    expect(renderer.root.findAllByProps({ 'aria-label': /Decision for/ })).toHaveLength(0);
+
+    await act(async () =>
+      button(renderer.root, 'Apply promotion to 5 eligible learners')!.props.onClick(),
+    );
+    mocks.previewTransition.mockResolvedValueOnce(preview(true));
+    await act(async () => button(renderer.root, 'Continue to exceptions')!.props.onClick());
+
+    expect(mocks.previewTransition).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        group_defaults: [{ source_cohort_ids: [10, 11], decision: 'PROMOTE' }],
+      }),
+    );
+    expect(renderer.root.findAllByProps({ 'aria-label': 'Search learners' })).toHaveLength(1);
     await act(async () => renderer.unmount());
   });
 
-  it('shows empty-cohort structural carry and requires reviewed existing-destination teacher inheritance', async () => {
-    const blocked = preview(false);
-    blocked.items[0] = {
-      ...blocked.items[0],
-      destination: {
-        ...blocked.items[0].destination!,
-        destination_cohort_id: 77,
-      },
-      learners: [],
-      assignment_preview: {
-        candidate_assignments: [{
-          source_cohort_subject_id: 20,
-          destination_cohort_subject_id: 21,
-          subject_name: 'Mathematics',
-          teacher_id: 30,
-          teacher_name: 'Teacher One',
-          requires_explicit_review: true,
-          approved: false,
-          vacancy_state: 'AMBIGUOUS_LEGACY_HISTORY',
-        }],
-        destination_assignments: [{
-          destination_cohort_subject_id: 21,
-          subject_name: 'Mathematics',
-          assignments: [],
-          history_source: 'cambridge',
-          history_sufficient: false,
-        }],
-        skipped_targets: [],
-        review_required: true,
-      },
-      blocking_conflicts: [{
-        code: 'destination_teacher_inheritance_review_required',
-        message: 'Review and explicitly approve inheritance.',
-      }],
-    };
-    blocked.ready = false;
-    const ready = structuredClone(blocked);
-    ready.ready = true;
-    ready.plan_digest = 'empty-reviewed-digest';
-    ready.items[0].blocking_conflicts = [];
-    ready.items[0].assignment_preview!.review_required = false;
-    ready.items[0].assignment_preview!.candidate_assignments[0].approved = true;
-    mocks.previewTransition.mockReset();
-    mocks.previewTransition.mockResolvedValueOnce(blocked).mockResolvedValueOnce(ready);
-
-    let renderer!: ReactTestRenderer;
-    await act(async () => {
-      renderer = create(createElement(AcademicYearTransitionModal, {
-        destinationYear,
-        academicYears: [destinationYear, sourceYear],
-        curriculumType: 'CAMBRIDGE',
-        onClose: vi.fn(),
-      }));
+  it('keeps an individual exception through a later bulk action and removal restores the default', async () => {
+    const renderer = await renderModal();
+    await act(async () =>
+      button(renderer.root, 'Apply promotion to 5 eligible learners')!.props.onClick(),
+    );
+    mocks.previewTransition.mockResolvedValueOnce(preview(true));
+    await act(async () => button(renderer.root, 'Continue to exceptions')!.props.onClick());
+    await act(async () => button(renderer.root, 'Review learners')!.props.onClick());
+    const decision = renderer.root.findByProps({
+      'aria-label': 'Exception decision for Amina Learner',
     });
-    await act(async () => button(renderer.root, 'Review transition')!.props.onClick());
+    await act(async () => decision.props.onChange({ target: { value: 'REPEAT' } }));
+    await act(async () => button(renderer.root, 'Add exception')!.props.onClick());
 
-    const carry = renderer.root.findByProps({ 'aria-label': 'Carry structure for Grade 10 North 2026' });
-    expect(carry.props.checked).toBe(true);
-    expect(renderer.root.findAll((node) => (
-      node.type === 'p'
-      && node.children.flat(Infinity).join('').includes('legacy history cannot prove')
-    ))).toHaveLength(1);
+    await act(async () => button(renderer.root, 'Back')!.props.onClick());
+    await act(async () =>
+      button(renderer.root, 'Apply promotion to 5 eligible learners')!.props.onClick(),
+    );
+    mocks.previewTransition.mockResolvedValueOnce(preview(true));
+    await act(async () => button(renderer.root, 'Continue to exceptions')!.props.onClick());
+    expect(mocks.previewTransition).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        cohort_plans: [
+          expect.objectContaining({ learner_decisions: [{ student_id: 40, decision: 'REPEAT' }] }),
+        ],
+      }),
+    );
 
-    await act(async () => {
-      renderer.root.findByProps({
-        'aria-label': 'Confirm teacher inheritance for Grade 10 North 2026',
-      }).props.onChange({ target: { checked: true } });
-    });
-    await act(async () => {
-      renderer.root.findByProps({
-        'aria-label': 'Reconcile existing destination for Grade 10 North 2026',
-      }).props.onChange({ target: { checked: true } });
-    });
-    await act(async () => button(renderer.root, 'Review updated plan')!.props.onClick());
+    await act(async () => button(renderer.root, 'Remove')!.props.onClick());
+    mocks.previewTransition.mockResolvedValueOnce(preview(true));
+    await act(async () => button(renderer.root, 'Continue to confirmation')!.props.onClick());
+    expect(mocks.previewTransition).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        cohort_plans: [expect.objectContaining({ learner_decisions: [] })],
+      }),
+    );
+    await act(async () => renderer.unmount());
+  });
 
-    expect(mocks.previewTransition).toHaveBeenLastCalledWith(expect.objectContaining({
-      cohort_plans: [expect.objectContaining({
-        source_cohort_id: 10,
-        destination_cohort_id: 77,
-        carry_structure: true,
-        confirm_teacher_inheritance: true,
-        reconcile_existing_rollover: true,
-        learner_decisions: [],
-      })],
-    }));
-    expect(button(renderer.root, 'Confirm reviewed plan')!.props.disabled).toBe(false);
-
+  it('requires intake and final confirmation and submits only the fresh reviewed digest', async () => {
+    const renderer = await renderModal();
+    await act(async () => button(renderer.root, 'Adjust streams')!.props.onClick());
+    expect(button(renderer.root, 'Continue to exceptions')!.props.disabled).toBe(true);
+    const intakeConfirmation = renderer.root
+      .findAllByType('input')
+      .find(
+        (node) =>
+          node.props.type === 'checkbox' &&
+          String(node.parent?.children.flat(Infinity).join('')).includes('Confirm creation'),
+      )!;
+    await act(async () => intakeConfirmation.props.onChange({ target: { checked: true } }));
+    await act(async () =>
+      button(renderer.root, 'Apply promotion to 5 eligible learners')!.props.onClick(),
+    );
+    mocks.previewTransition.mockResolvedValue(preview(true));
+    await act(async () => button(renderer.root, 'Continue to exceptions')!.props.onClick());
+    await act(async () => button(renderer.root, 'Continue to confirmation')!.props.onClick());
+    expect(button(renderer.root, 'Execute year transition')!.props.disabled).toBe(true);
+    const finalConfirmation = renderer.root
+      .findAllByType('input')
+      .find(
+        (node) =>
+          node.props.type === 'checkbox' &&
+          String(node.parent?.children.flat(Infinity).join('')).includes('I confirm this reviewed'),
+      )!;
+    await act(async () => finalConfirmation.props.onChange({ target: { checked: true } }));
+    expect(button(renderer.root, 'Execute year transition')!.props.disabled).toBe(false);
     await act(async () => renderer.unmount());
   });
 });

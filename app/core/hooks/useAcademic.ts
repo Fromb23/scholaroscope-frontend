@@ -9,7 +9,7 @@ import {
   subjectAPI,
   cohortAPI,
   cohortSubjectAPI,
-  learnerSubjectOptionsAPI
+  learnerSubjectOptionsAPI,
 } from '@/app/core/api/academic';
 import {
   AcademicYear,
@@ -28,7 +28,12 @@ import {
 } from '@/app/core/types/academic';
 import { useOrganizationContext } from '@/app/context/OrganizationContext';
 import { useInstructorCohortAccess } from '@/app/core/hooks/useInstructorCohortAccess';
-import { ApiError, ApiErrorWithCode, extractErrorCode, resolveErrorMessage } from '@/app/core/types/errors';
+import {
+  ApiError,
+  ApiErrorWithCode,
+  extractErrorCode,
+  resolveErrorMessage,
+} from '@/app/core/types/errors';
 import { academicKeys, dashboardKeys } from '@/app/core/lib/queryKeys';
 import { filterByTeachingProjection } from '@/app/core/lib/teachingProjectionBoundary';
 import { useAuth } from '@/app/context/AuthContext';
@@ -49,8 +54,8 @@ function toIdSet(idsKey: string): Set<number> {
   return new Set(
     idsKey
       .split(',')
-      .map(value => Number(value))
-      .filter(value => Number.isFinite(value))
+      .map((value) => Number(value))
+      .filter((value) => Number.isFinite(value)),
   );
 }
 
@@ -74,13 +79,15 @@ async function runPostMutationRefresh(refresh: () => Promise<void>): Promise<voi
   }
 }
 
-export function useAcademicLifecycleContext(options: {
-  enabled?: boolean;
-  curriculumId?: number | null;
-  cohortId?: number | null;
-  cohortSubjectId?: number | null;
-  refetchOnMount?: boolean | 'always';
-} = {}) {
+export function useAcademicLifecycleContext(
+  options: {
+    enabled?: boolean;
+    curriculumId?: number | null;
+    cohortId?: number | null;
+    cohortSubjectId?: number | null;
+    refetchOnMount?: boolean | 'always';
+  } = {},
+) {
   const { organizationId } = useOrganizationContext();
   const enabled = options.enabled ?? true;
 
@@ -102,7 +109,7 @@ export function useAcademicLifecycleContext(options: {
       } catch (err) {
         throw Object.assign(
           new Error(resolveErrorMessage(err as ApiError, 'Failed to load academic context')),
-          { cause: err }
+          { cause: err },
         );
       }
     },
@@ -124,7 +131,7 @@ export const useAcademicYears = () => {
       const params: { organization?: number } = {};
       if (organizationId) params.organization = organizationId;
       const data = await academicYearAPI.getAll(params);
-      return Array.isArray(data) ? data : (data as { results?: AcademicYear[] })?.results ?? [];
+      return Array.isArray(data) ? data : ((data as { results?: AcademicYear[] })?.results ?? []);
     },
     staleTime: CURRENT_CONTEXT_STALE_TIME,
   });
@@ -158,7 +165,9 @@ export const useAcademicYears = () => {
     } catch (err) {
       throw wrapApiMutationError(err, 'Failed to update academic year');
     }
-    qc.setQueryData<AcademicYear[]>(queryKey, (prev = []) => prev.map(y => y.id === id ? updated : y));
+    qc.setQueryData<AcademicYear[]>(queryKey, (prev = []) =>
+      prev.map((y) => (y.id === id ? updated : y)),
+    );
     await runPostMutationRefresh(invalidateYearDependents);
     return updated;
   };
@@ -169,7 +178,7 @@ export const useAcademicYears = () => {
     } catch (err) {
       throw wrapApiMutationError(err, 'Failed to delete academic year');
     }
-    qc.setQueryData<AcademicYear[]>(queryKey, (prev = []) => prev.filter(y => y.id !== id));
+    qc.setQueryData<AcademicYear[]>(queryKey, (prev = []) => prev.filter((y) => y.id !== id));
     await runPostMutationRefresh(invalidateYearDependents);
   };
 
@@ -180,11 +189,11 @@ export const useAcademicYears = () => {
     } catch (err) {
       throw wrapApiMutationError(err, 'Failed to set current year');
     }
-    qc.setQueryData<AcademicYear[]>(queryKey, (prev = []) => prev.map(y => (
-      y.curriculum === updated.curriculum
-        ? { ...y, is_current: y.id === id }
-        : y
-    )));
+    qc.setQueryData<AcademicYear[]>(queryKey, (prev = []) =>
+      prev.map((y) =>
+        y.curriculum === updated.curriculum ? { ...y, is_current: y.id === id } : y,
+      ),
+    );
     await runPostMutationRefresh(invalidateYearDependents);
     return updated;
   };
@@ -230,6 +239,21 @@ export const useAcademicYearTransition = (destinationYearId: number) => {
     mutationFn: (request: AcademicYearTransitionRequest) =>
       academicYearAPI.previewTransition(destinationYearId, request),
   });
+  const learnerReviewMutation = useMutation({
+    mutationFn: ({
+      request,
+      filters,
+    }: {
+      request: AcademicYearTransitionRequest;
+      filters: {
+        learner_search?: string;
+        source_cohort_id?: number;
+        decision?: string;
+        page?: number;
+        page_size?: number;
+      };
+    }) => academicYearAPI.reviewTransitionLearners(destinationYearId, request, filters),
+  });
   const executeMutation = useMutation({
     mutationFn: (request: AcademicYearTransitionRequest) =>
       academicYearAPI.executeTransition(destinationYearId, request),
@@ -255,7 +279,25 @@ export const useAcademicYearTransition = (destinationYearId: number) => {
         throw wrapApiMutationError(error, 'Failed to review academic-year transition');
       }
     },
-    executeTransition: async (request: AcademicYearTransitionRequest): Promise<AcademicYearTransitionResult> => {
+    reviewLearners: async (
+      request: AcademicYearTransitionRequest,
+      filters: {
+        learner_search?: string;
+        source_cohort_id?: number;
+        decision?: string;
+        page?: number;
+        page_size?: number;
+      },
+    ) => {
+      try {
+        return await learnerReviewMutation.mutateAsync({ request, filters });
+      } catch (error) {
+        throw wrapApiMutationError(error, 'Failed to load transition learner review');
+      }
+    },
+    executeTransition: async (
+      request: AcademicYearTransitionRequest,
+    ): Promise<AcademicYearTransitionResult> => {
       try {
         return await executeMutation.mutateAsync(request);
       } catch (error) {
@@ -274,6 +316,7 @@ export const useAcademicYearTransition = (destinationYearId: number) => {
     existingTransitionsError: existingQuery.error ?? null,
     reloadExistingTransitions: existingQuery.refetch,
     reviewing: previewMutation.isPending,
+    reviewingLearners: learnerReviewMutation.isPending,
     executing: executeMutation.isPending,
     resuming: resumeMutation.isPending,
   };
@@ -319,16 +362,16 @@ export const useCurrentTerm = () => {
     retry: false,
   });
   const noActiveTerm = Boolean(
-    query.error?.response?.status === 404
-      && extractErrorCode(query.error) === 'no_active_term'
+    query.error?.response?.status === 404 && extractErrorCode(query.error) === 'no_active_term',
   );
 
   return {
     currentTerm: query.data ?? null,
     loading: query.isLoading,
-    error: query.error && !noActiveTerm
-      ? resolveErrorMessage(query.error, 'Failed to fetch current term')
-      : null,
+    error:
+      query.error && !noActiveTerm
+        ? resolveErrorMessage(query.error, 'Failed to fetch current term')
+        : null,
     noActiveTerm,
     refetch: query.refetch,
   };
@@ -349,11 +392,11 @@ export const useTerms = (academicYearId?: number) => {
         if (organizationId) params.organization = String(organizationId);
         if (academicYearId) params.academic_year = String(academicYearId);
         const data = await termAPI.getAll(params);
-        return Array.isArray(data) ? data : (data as { results?: Term[] })?.results ?? [];
+        return Array.isArray(data) ? data : ((data as { results?: Term[] })?.results ?? []);
       } catch (err) {
         throw Object.assign(
           new Error(resolveErrorMessage(err as ApiError, 'Failed to fetch terms')),
-          { cause: err }
+          { cause: err },
         );
       }
     },
@@ -386,9 +429,9 @@ export const useTerms = (academicYearId?: number) => {
     } catch (err) {
       throw wrapApiMutationError(err, 'Failed to create term');
     }
-    qc.setQueryData<Term[]>(queryKey, (prev = []) => (
-      [...prev, newTerm].sort((a, b) => a.sequence - b.sequence)
-    ));
+    qc.setQueryData<Term[]>(queryKey, (prev = []) =>
+      [...prev, newTerm].sort((a, b) => a.sequence - b.sequence),
+    );
     await runPostMutationRefresh(invalidateTermDependents);
     return newTerm;
   };
@@ -400,7 +443,7 @@ export const useTerms = (academicYearId?: number) => {
     } catch (err) {
       throw wrapApiMutationError(err, 'Failed to update term');
     }
-    qc.setQueryData<Term[]>(queryKey, (prev = []) => prev.map(t => t.id === id ? updated : t));
+    qc.setQueryData<Term[]>(queryKey, (prev = []) => prev.map((t) => (t.id === id ? updated : t)));
     await runPostMutationRefresh(invalidateTermDependents);
     return updated;
   };
@@ -411,7 +454,7 @@ export const useTerms = (academicYearId?: number) => {
     } catch (err) {
       throw wrapApiMutationError(err, 'Failed to delete term');
     }
-    qc.setQueryData<Term[]>(queryKey, (prev = []) => prev.filter(t => t.id !== id));
+    qc.setQueryData<Term[]>(queryKey, (prev = []) => prev.filter((t) => t.id !== id));
     await runPostMutationRefresh(invalidateTermDependents);
   };
 
@@ -422,7 +465,7 @@ export const useTerms = (academicYearId?: number) => {
     } catch (err) {
       throw wrapApiMutationError(err, 'Failed to complete term calendar setup');
     }
-    qc.setQueryData<Term[]>(queryKey, (prev = []) => prev.map(t => t.id === id ? updated : t));
+    qc.setQueryData<Term[]>(queryKey, (prev = []) => prev.map((t) => (t.id === id ? updated : t)));
     await runPostMutationRefresh(invalidateTermDependents);
     return updated;
   };
@@ -434,7 +477,7 @@ export const useTerms = (academicYearId?: number) => {
     } catch (err) {
       throw wrapApiMutationError(err, 'Failed to reopen term calendar setup');
     }
-    qc.setQueryData<Term[]>(queryKey, (prev = []) => prev.map(t => t.id === id ? updated : t));
+    qc.setQueryData<Term[]>(queryKey, (prev = []) => prev.map((t) => (t.id === id ? updated : t)));
     await runPostMutationRefresh(invalidateTermDependents);
     return updated;
   };
@@ -469,11 +512,12 @@ export const useTermCalendarEvents = (termId: number | null) => {
       setLoading(true);
       const data = await termCalendarEventAPI.getAll({ term: termId });
       const nextEvents = Array.isArray(data)
-        ? [...data].sort((left, right) => (
-          left.start_date.localeCompare(right.start_date)
-          || left.end_date.localeCompare(right.end_date)
-          || left.title.localeCompare(right.title)
-        ))
+        ? [...data].sort(
+            (left, right) =>
+              left.start_date.localeCompare(right.start_date) ||
+              left.end_date.localeCompare(right.end_date) ||
+              left.title.localeCompare(right.title),
+          )
         : [];
       setEvents(nextEvents);
       setError(null);
@@ -494,11 +538,14 @@ export const useTermCalendarEvents = (termId: number | null) => {
   const createEvent = async (data: Partial<TermCalendarEvent>) => {
     try {
       const created = await termCalendarEventAPI.create(data);
-      setEvents(prev => [...prev, created].sort((left, right) => (
-        left.start_date.localeCompare(right.start_date)
-        || left.end_date.localeCompare(right.end_date)
-        || left.title.localeCompare(right.title)
-      )));
+      setEvents((prev) =>
+        [...prev, created].sort(
+          (left, right) =>
+            left.start_date.localeCompare(right.start_date) ||
+            left.end_date.localeCompare(right.end_date) ||
+            left.title.localeCompare(right.title),
+        ),
+      );
       return created;
     } catch (err) {
       throw wrapApiMutationError(err, 'Failed to create term calendar event');
@@ -508,13 +555,16 @@ export const useTermCalendarEvents = (termId: number | null) => {
   const updateEvent = async (id: number, data: Partial<TermCalendarEvent>) => {
     try {
       const updated = await termCalendarEventAPI.update(id, data);
-      setEvents(prev => prev
-        .map(event => event.id === id ? updated : event)
-        .sort((left, right) => (
-          left.start_date.localeCompare(right.start_date)
-          || left.end_date.localeCompare(right.end_date)
-          || left.title.localeCompare(right.title)
-        )));
+      setEvents((prev) =>
+        prev
+          .map((event) => (event.id === id ? updated : event))
+          .sort(
+            (left, right) =>
+              left.start_date.localeCompare(right.start_date) ||
+              left.end_date.localeCompare(right.end_date) ||
+              left.title.localeCompare(right.title),
+          ),
+      );
       return updated;
     } catch (err) {
       throw wrapApiMutationError(err, 'Failed to update term calendar event');
@@ -524,7 +574,7 @@ export const useTermCalendarEvents = (termId: number | null) => {
   const deleteEvent = async (id: number) => {
     try {
       await termCalendarEventAPI.delete(id);
-      setEvents(prev => prev.filter(event => event.id !== id));
+      setEvents((prev) => prev.filter((event) => event.id !== id));
     } catch (err) {
       throw wrapApiMutationError(err, 'Failed to delete term calendar event');
     }
@@ -558,9 +608,7 @@ export const useCurricula = (options: { enabled?: boolean; activeOnly?: boolean 
       const data = activeOnly
         ? await curriculumAPI.getActive(params)
         : await curriculumAPI.getAll(params);
-      return Array.isArray(data)
-        ? data
-        : (data as { results?: Curriculum[] })?.results ?? [];
+      return Array.isArray(data) ? data : ((data as { results?: Curriculum[] })?.results ?? []);
     },
     enabled,
     staleTime: STABLE_REFERENCE_STALE_TIME,
@@ -585,7 +633,8 @@ export const useCurricula = (options: { enabled?: boolean; activeOnly?: boolean 
       }
     },
     onSuccess: (created) => {
-      const add = (prev: Curriculum[] = []) => prev.some(item => item.id === created.id) ? prev : [...prev, created];
+      const add = (prev: Curriculum[] = []) =>
+        prev.some((item) => item.id === created.id) ? prev : [...prev, created];
       qc.setQueryData<Curriculum[]>(allCurriculaKey, add);
       if (created.is_active) qc.setQueryData<Curriculum[]>(activeCurriculaKey, add);
       void runPostMutationRefresh(invalidateCurriculumDependents);
@@ -601,11 +650,12 @@ export const useCurricula = (options: { enabled?: boolean; activeOnly?: boolean 
       }
     },
     onSuccess: (updated) => {
-      const replace = (prev: Curriculum[] = []) => prev.map(c => c.id === updated.id ? updated : c);
+      const replace = (prev: Curriculum[] = []) =>
+        prev.map((c) => (c.id === updated.id ? updated : c));
       qc.setQueryData<Curriculum[]>(allCurriculaKey, replace);
-      qc.setQueryData<Curriculum[]>(activeCurriculaKey, (prev = []) => (
-        replace(prev).filter(c => c.is_active)
-      ));
+      qc.setQueryData<Curriculum[]>(activeCurriculaKey, (prev = []) =>
+        replace(prev).filter((c) => c.is_active),
+      );
       void runPostMutationRefresh(invalidateCurriculumDependents);
     },
   });
@@ -620,7 +670,7 @@ export const useCurricula = (options: { enabled?: boolean; activeOnly?: boolean 
       }
     },
     onSuccess: (deletedId) => {
-      const remove = (prev: Curriculum[] = []) => prev.filter(c => c.id !== deletedId);
+      const remove = (prev: Curriculum[] = []) => prev.filter((c) => c.id !== deletedId);
       qc.setQueryData<Curriculum[]>(allCurriculaKey, remove);
       qc.setQueryData<Curriculum[]>(activeCurriculaKey, remove);
       void runPostMutationRefresh(invalidateCurriculumDependents);
@@ -654,13 +704,10 @@ export const useSubjects = (curriculumId?: number, options?: { enabled?: boolean
       hasTeachingProjection: instructorAccess.hasTeachingProjection,
       hasManagementProjection: instructorAccess.hasManagementProjection,
     }),
-    [instructorAccess.hasManagementProjection, instructorAccess.hasTeachingProjection]
+    [instructorAccess.hasManagementProjection, instructorAccess.hasTeachingProjection],
   );
   const subjectIdsKey = instructorAccess.subjectIdsKey;
-  const allowedSubjectIds = useMemo(
-    () => toIdSet(subjectIdsKey),
-    [subjectIdsKey]
-  );
+  const allowedSubjectIds = useMemo(() => toIdSet(subjectIdsKey), [subjectIdsKey]);
 
   const projectionKey = `${subjectIdsKey}:${subjectTeachingProjectionBoundary.hasTeachingProjection ? 'teaching' : 'no-teaching'}:${subjectTeachingProjectionBoundary.hasManagementProjection ? 'management' : 'no-management'}`;
   const queryKey = academicKeys.subjects.list(
@@ -678,8 +725,14 @@ export const useSubjects = (curriculumId?: number, options?: { enabled?: boolean
       if (curriculumId) params.curriculum = String(curriculumId);
       if (organizationId) params.organization = String(organizationId);
       const data = await subjectAPI.getAll(params);
-      const allSubjects = Array.isArray(data) ? data : (data as { results?: Subject[] })?.results ?? [];
-      return filterByTeachingProjection(allSubjects, allowedSubjectIds, subjectTeachingProjectionBoundary);
+      const allSubjects = Array.isArray(data)
+        ? data
+        : ((data as { results?: Subject[] })?.results ?? []);
+      return filterByTeachingProjection(
+        allSubjects,
+        allowedSubjectIds,
+        subjectTeachingProjectionBoundary,
+      );
     },
     enabled,
     staleTime: STABLE_REFERENCE_STALE_TIME,
@@ -711,7 +764,9 @@ export const useSubjects = (curriculumId?: number, options?: { enabled?: boolean
     } catch (err) {
       throw wrapApiMutationError(err, 'Failed to update subject');
     }
-    qc.setQueryData<Subject[]>(queryKey, (prev = []) => prev.map(s => s.id === id ? updated : s));
+    qc.setQueryData<Subject[]>(queryKey, (prev = []) =>
+      prev.map((s) => (s.id === id ? updated : s)),
+    );
     await runPostMutationRefresh(invalidateSubjectDependents);
     return updated;
   };
@@ -722,7 +777,7 @@ export const useSubjects = (curriculumId?: number, options?: { enabled?: boolean
     } catch (err) {
       throw wrapApiMutationError(err, 'Failed to delete subject');
     }
-    qc.setQueryData<Subject[]>(queryKey, (prev = []) => prev.filter(s => s.id !== id));
+    qc.setQueryData<Subject[]>(queryKey, (prev = []) => prev.filter((s) => s.id !== id));
     await runPostMutationRefresh(invalidateSubjectDependents);
   };
 
@@ -818,9 +873,7 @@ export const useCohortSubjects = (cohortId?: number) => {
     queryKey: academicKeys.cohorts.subjects(cohortId ?? null),
     queryFn: async () => {
       const data = await cohortSubjectAPI.getAll({ cohort: String(cohortId) });
-      return Array.isArray(data)
-        ? data
-        : (data as { results?: CohortSubject[] })?.results ?? [];
+      return Array.isArray(data) ? data : ((data as { results?: CohortSubject[] })?.results ?? []);
     },
     enabled,
     staleTime: 30_000,
@@ -848,13 +901,10 @@ export const useCohorts = (filters?: CohortFilters, options?: { enabled?: boolea
       hasTeachingProjection: instructorAccess.hasTeachingProjection,
       hasManagementProjection: instructorAccess.hasManagementProjection,
     }),
-    [instructorAccess.hasManagementProjection, instructorAccess.hasTeachingProjection]
+    [instructorAccess.hasManagementProjection, instructorAccess.hasTeachingProjection],
   );
   const cohortIdsKey = instructorAccess.cohortIdsKey;
-  const allowedCohortIds = useMemo(
-    () => toIdSet(cohortIdsKey),
-    [cohortIdsKey]
-  );
+  const allowedCohortIds = useMemo(() => toIdSet(cohortIdsKey), [cohortIdsKey]);
   const academicYear = filters?.academic_year;
   const curriculum = filters?.curriculum;
   const curriculumType = filters?.curriculum_type;
@@ -882,9 +932,11 @@ export const useCohorts = (filters?: CohortFilters, options?: { enabled?: boolea
     try {
       setLoading(true);
       const data = await cohortAPI.getAll(resolvedFilters);
-      const allCohorts = Array.isArray(data) ? data : (data as { results?: Cohort[] })?.results ?? [];
+      const allCohorts = Array.isArray(data)
+        ? data
+        : ((data as { results?: Cohort[] })?.results ?? []);
       setCohorts(
-        filterByTeachingProjection(allCohorts, allowedCohortIds, cohortTeachingProjectionBoundary)
+        filterByTeachingProjection(allCohorts, allowedCohortIds, cohortTeachingProjectionBoundary),
       );
       setError(null);
     } catch (err) {
@@ -894,7 +946,9 @@ export const useCohorts = (filters?: CohortFilters, options?: { enabled?: boolea
     }
   }, [allowedCohortIds, cohortTeachingProjectionBoundary, enabled, resolvedFilters]);
 
-  useEffect(() => { fetchCohorts(); }, [fetchCohorts]);
+  useEffect(() => {
+    fetchCohorts();
+  }, [fetchCohorts]);
 
   const createCohort = async (data: {
     curriculum: number;
@@ -905,19 +959,22 @@ export const useCohorts = (filters?: CohortFilters, options?: { enabled?: boolea
   }) => {
     try {
       const newCohort = await cohortAPI.create(data);
-      setCohorts(prev => [...prev, newCohort]);
+      setCohorts((prev) => [...prev, newCohort]);
       return newCohort;
     } catch (err) {
       throw wrapApiMutationError(err, 'Failed to create cohort');
     }
   };
 
-  const updateCohort = async (id: number, data: Partial<Cohort> & {
-    subjects?: Array<{ subject_id: number; is_compulsory: boolean }>;
-  }) => {
+  const updateCohort = async (
+    id: number,
+    data: Partial<Cohort> & {
+      subjects?: Array<{ subject_id: number; is_compulsory: boolean }>;
+    },
+  ) => {
     try {
       const updated = await cohortAPI.update(id, data);
-      setCohorts(prev => prev.map(c => c.id === id ? updated : c));
+      setCohorts((prev) => prev.map((c) => (c.id === id ? updated : c)));
       return updated;
     } catch (err) {
       throw wrapApiMutationError(err, 'Failed to update cohort');
@@ -927,13 +984,21 @@ export const useCohorts = (filters?: CohortFilters, options?: { enabled?: boolea
   const deleteCohort = async (id: number) => {
     try {
       await cohortAPI.delete(id);
-      setCohorts(prev => prev.filter(c => c.id !== id));
+      setCohorts((prev) => prev.filter((c) => c.id !== id));
     } catch (err) {
       throw wrapApiMutationError(err, 'Failed to delete cohort');
     }
   };
 
-  return { cohorts, loading, error, refetch: fetchCohorts, createCohort, updateCohort, deleteCohort };
+  return {
+    cohorts,
+    loading,
+    error,
+    refetch: fetchCohorts,
+    createCohort,
+    updateCohort,
+    deleteCohort,
+  };
 };
 export const useCohort = (cohortId: number | null) => {
   const [cohort, setCohort] = useState<CohortDetail | null>(null);
@@ -943,9 +1008,13 @@ export const useCohort = (cohortId: number | null) => {
   useEffect(() => {
     if (!cohortId) return;
     setLoading(true);
-    cohortAPI.getById(cohortId)
-      .then(data => { setCohort(data); setError(null); })
-      .catch(err => setError(resolveErrorMessage(err as ApiError, 'Failed to fetch cohort')))
+    cohortAPI
+      .getById(cohortId)
+      .then((data) => {
+        setCohort(data);
+        setError(null);
+      })
+      .catch((err) => setError(resolveErrorMessage(err as ApiError, 'Failed to fetch cohort')))
       .finally(() => setLoading(false));
   }, [cohortId]);
 
