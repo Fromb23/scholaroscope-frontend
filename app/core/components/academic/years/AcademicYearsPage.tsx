@@ -26,12 +26,43 @@ import {
 } from '@/app/core/lib/academicSetup';
 import { AcademicYear, AcademicYearFormData } from '@/app/core/types/academic';
 import { AcademicYearTransitionModal } from './AcademicYearTransitionModal';
+import { useAuth } from '@/app/context/AuthContext';
+import { hasPermission } from '@/app/utils/permissions';
 
 function getErrorMessage(error: unknown): string {
     return resolveErrorMessage(error, 'An unexpected error occurred.');
 }
 
+export function AcademicYearTransitionAction({
+    year,
+    canManage,
+    onOpen,
+}: {
+    year: AcademicYear;
+    canManage: boolean;
+    onOpen: () => void;
+}) {
+    if (!canManage) return null;
+    const canOpen = year.transition_eligibility.can_execute || year.transition_progress.count > 0;
+    return (
+        <>
+            {canOpen ? (
+                <Button variant="secondary" size="sm" onClick={onOpen}>
+                    <ArrowRightLeft className="mr-1 h-4 w-4" />
+                    Year transition
+                </Button>
+            ) : null}
+            {!year.transition_eligibility.can_execute && year.transition_eligibility.reason ? (
+                <span className="max-w-xs text-xs text-amber-700">
+                    {year.transition_eligibility.reason}
+                </span>
+            ) : null}
+        </>
+    );
+}
+
 export function AcademicYearsPage() {
+    const { capabilities } = useAuth();
     const router = useRouter();
     const searchParams = useSearchParams();
     const setupMode = searchParams.get('setup') === '1';
@@ -63,6 +94,9 @@ export function AcademicYearsPage() {
         : null;
     const setupPageState = getAcademicSetupPageState(setupStatus, 'ACADEMIC_YEAR');
     const hasActiveCurricula = curricula.length > 0;
+    const canManageYearTransitions = hasPermission(capabilities, 'academic.years.manage')
+        && hasPermission(capabilities, 'academic.cohorts.manage_setup')
+        && hasPermission(capabilities, 'learners.manage_placement');
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -420,16 +454,11 @@ export function AcademicYearsPage() {
                                                     </Button>
                                                 </NextLink>
                                             ) : null}
-                                            {!year.is_current && year.current_eligibility === 'FUTURE' ? (
-                                                <Button
-                                                    variant="secondary"
-                                                    size="sm"
-                                                    onClick={() => setTransitionYear(year)}
-                                                >
-                                                    <ArrowRightLeft className="mr-1 h-4 w-4" />
-                                                    Prepare year transition
-                                                </Button>
-                                            ) : null}
+                                            <AcademicYearTransitionAction
+                                                year={year}
+                                                canManage={canManageYearTransitions}
+                                                onOpen={() => setTransitionYear(year)}
+                                            />
                                             {!year.is_current && !year.can_set_current ? (
                                                 <span className="max-w-xs text-xs text-gray-500">
                                                     {year.current_ineligibility_reason}
