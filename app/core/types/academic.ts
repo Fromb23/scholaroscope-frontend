@@ -305,7 +305,28 @@ export interface AcademicYearTransitionPlanItem {
       reviewed_teacher_ids?: number[];
       is_compulsory?: boolean;
     }>;
-    incompatible_subjects?: Array<{ subject_name?: string; reason: string; message?: string }>;
+    incompatible_subjects?: Array<{
+      cohort_subject_id?: number;
+      subject_name?: string;
+      destination_subject_name?: string;
+      destination_subject_code?: string;
+      destination_subject_profile_id?: number;
+      outcome?: 'NEEDS_REVIEW';
+      reason: string;
+      message?: string;
+      destination_identity?: {
+        status: 'NOT_FOUND' | 'AMBIGUOUS' | 'NOT_ALLOWED' | 'UNAVAILABLE' | 'RESOLVED';
+        reason?: string;
+        match_strategy?: 'EXACT_CODE' | 'EXACT_TITLE' | 'DECLARED_ALIAS' | 'CANONICAL_ID';
+        candidates?: Array<{
+          id: number;
+          subject_code: string;
+          title: string;
+          level: string;
+          organization_id: number | null;
+        }>;
+      };
+    }>;
     destination_pathway?: { id: number; code: string; name: string } | null;
     configuration_resolution?: YearTransitionConfigurationResolution | null;
   } | null;

@@ -322,6 +322,31 @@ describe('AcademicYearTransitionModal bulk defaults and exceptions', () => {
     await act(async () => renderer.unmount());
   });
 
+  it('shows unresolved subject names and actionable reasons separately from pending setup', async () => {
+    const unresolved = preview(false);
+    unresolved.items[0].curriculum_preview!.incompatible_subjects = [
+      {
+        cohort_subject_id: 80,
+        subject_name: 'Essential Mathematics',
+        outcome: 'NEEDS_REVIEW',
+        reason: 'destination_subject_counterpart_not_found',
+        message:
+          'No authoritative destination-grade counterpart was found. Curriculum review is required.',
+      },
+    ];
+    mocks.previewTransition.mockResolvedValueOnce(unresolved);
+
+    const renderer = await renderModal();
+    await act(async () => button(renderer.root, 'Inspect streams')!.props.onClick());
+    const rendered = JSON.stringify(renderer.toJSON());
+
+    expect(rendered).toContain('Essential Mathematics');
+    expect(rendered).toContain('No authoritative destination-grade counterpart was found');
+    expect(rendered).toContain('Subjects requiring curriculum review');
+    expect(rendered).not.toContain('still need workspace registration');
+    await act(async () => renderer.unmount());
+  });
+
   it('keeps an individual exception through a later bulk action and removal restores the default', async () => {
     const renderer = await renderModal();
     await act(async () =>

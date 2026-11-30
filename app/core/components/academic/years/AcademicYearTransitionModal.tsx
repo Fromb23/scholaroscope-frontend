@@ -958,19 +958,37 @@ export function AcademicYearTransitionModal({
                                       </label>
                                     ) : null}
                                     {item.curriculum_preview?.incompatible_subjects?.length ? (
-                                      <label className="mt-2 flex items-start gap-2 text-sm text-amber-900">
-                                        <input
-                                          type="checkbox"
-                                          checked={Boolean(editable.confirm_subjects)}
-                                          onChange={(event) =>
-                                            updateCohort(item, (current) => ({
-                                              ...current,
-                                              confirm_subjects: event.target.checked,
-                                            }))
-                                          }
-                                        />{' '}
-                                        Confirm incompatible subjects that will not continue.
-                                      </label>
+                                      <div className="mt-2 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
+                                        <p className="font-medium">Subjects requiring curriculum review</p>
+                                        <ul className="mt-1 list-disc pl-5">
+                                          {item.curriculum_preview.incompatible_subjects.map(
+                                            (subject, subjectIndex) => (
+                                              <li
+                                                key={
+                                                  subject.cohort_subject_id
+                                                    ?? `${subject.subject_name ?? 'subject'}:${subjectIndex}`
+                                                }
+                                              >
+                                                {subject.subject_name ?? 'Subject'}: {' '}
+                                                {subject.message ?? subject.reason}
+                                              </li>
+                                            ),
+                                          )}
+                                        </ul>
+                                        <label className="mt-2 flex items-start gap-2">
+                                          <input
+                                            type="checkbox"
+                                            checked={Boolean(editable.confirm_subjects)}
+                                            onChange={(event) =>
+                                              updateCohort(item, (current) => ({
+                                                ...current,
+                                                confirm_subjects: event.target.checked,
+                                              }))
+                                            }
+                                          />{' '}
+                                          Confirm these reviewed subjects will not continue.
+                                        </label>
+                                      </div>
                                     ) : null}
                                     {item.curriculum_preview?.pending_registration_subjects?.length ? (
                                       <div className="mt-2 rounded-md border border-blue-200 bg-blue-50 p-3 text-sm text-blue-950">
@@ -1602,6 +1620,26 @@ export function AcademicYearTransitionModal({
                                   {subject.destination_subject_name ?? subject.subject_name} ·{' '}
                                   {subject.reviewed_learner_ids?.length ?? 0} affected learner(s) ·{' '}
                                   {subject.reviewed_teacher_ids?.length ?? 0} eligible source teacher(s)
+                                </li>
+                              ),
+                            )}
+                          </ul>
+                        </div>
+                      ) : null}
+                      {item.curriculum_preview?.incompatible_subjects?.length ? (
+                        <div className="mt-2 rounded-md bg-amber-50 p-2 text-sm text-amber-950">
+                          <p className="font-medium">Subjects omitted after curriculum review</p>
+                          <ul className="mt-1 list-disc pl-5">
+                            {item.curriculum_preview.incompatible_subjects.map(
+                              (subject, subjectIndex) => (
+                                <li
+                                  key={
+                                    subject.cohort_subject_id
+                                      ?? `${subject.subject_name ?? 'subject'}:${subjectIndex}`
+                                  }
+                                >
+                                  {subject.subject_name ?? 'Subject'}: {' '}
+                                  {subject.message ?? subject.reason}
                                 </li>
                               ),
                             )}
