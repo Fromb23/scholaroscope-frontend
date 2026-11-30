@@ -216,6 +216,7 @@ export interface YearTransitionCohortRequest {
   destination_stream?: string;
   curriculum_configuration?: YearTransitionCurriculumConfiguration;
   confirm_subjects?: boolean;
+  confirm_pending_subjects?: boolean;
   destination_cohort_id?: number;
   repeat_destination_cohort_id?: number;
   reconcile_existing_rollover?: boolean;
@@ -291,6 +292,19 @@ export interface AcademicYearTransitionPlanItem {
   };
   curriculum_preview?: {
     compatible_subjects?: Array<{ subject_name?: string; subject__name?: string }>;
+    pending_registration_subjects?: Array<{
+      cohort_subject_id: number;
+      subject_name?: string;
+      destination_subject_name?: string;
+      destination_subject_code?: string;
+      destination_subject_profile_id: number;
+      outcome: 'PENDING_REGISTRATION';
+      reason: 'destination_organization_subject_registration_required';
+      message?: string;
+      reviewed_learner_ids?: number[];
+      reviewed_teacher_ids?: number[];
+      is_compulsory?: boolean;
+    }>;
     incompatible_subjects?: Array<{ subject_name?: string; reason: string; message?: string }>;
     destination_pathway?: { id: number; code: string; name: string } | null;
     configuration_resolution?: YearTransitionConfigurationResolution | null;
@@ -338,6 +352,7 @@ export interface AcademicYearTransitionPlanItem {
   existing_rollover?: { destination_cohort_id: number; recognized: boolean } | null;
   blocking_conflicts: AcademicYearTransitionConflict[];
   confirm_subjects?: boolean;
+  confirm_pending_subjects?: boolean;
   confirm_teacher_inheritance?: boolean;
   reconcile_existing_rollover?: boolean;
 }
@@ -423,6 +438,72 @@ export interface AcademicYearTransitionResult {
     view_results: boolean;
     resume: boolean;
     fresh_review_required: boolean;
+  };
+  subject_readiness: {
+    status: 'READY' | 'PENDING_SETUP';
+    pending_count: number;
+    resolved_count: number;
+    cancelled_count: number;
+    items: Array<{
+      id: number;
+      state: PendingSubjectSetupState;
+      destination_cohort_id: number;
+      canonical_snapshot: Record<string, unknown>;
+    }>;
+  };
+}
+
+export type PendingSubjectSetupState = 'PENDING' | 'REVIEW_REQUIRED' | 'RESOLVED' | 'CANCELLED';
+
+export interface PendingSubjectSetupItem {
+  id: number;
+  state: PendingSubjectSetupState;
+  transition_id: number;
+  transition_item_id: number;
+  source_cohort_subject_id: number;
+  source_cohort_name: string;
+  source_subject_name: string;
+  destination_cohort_id: number;
+  destination_cohort_name: string;
+  canonical_snapshot: {
+    subject_code?: string;
+    subject_name?: string;
+    level?: string;
+    source_subject_name?: string;
+  };
+  is_compulsory: boolean;
+  reviewed_learner_count: number;
+  reviewed_teacher_count: number;
+  availability: 'PENDING_REGISTRATION' | 'AVAILABLE' | 'REVIEW_REQUIRED' | 'BLOCKED' | PendingSubjectSetupState;
+  can_complete: boolean;
+  reason?: string | null;
+  message?: string | null;
+  effective_date?: string | null;
+  destination_subject_id?: number;
+  destination_cohort_subject_id?: number | null;
+  learner_outcomes?: {
+    eligible: number[];
+    already_enrolled: number[];
+    no_longer_in_destination: number[];
+    explicitly_removed: number[];
+  };
+  teacher_outcomes?: {
+    eligible: number[];
+    already_or_replacement_staffed: number[];
+    no_longer_eligible: number[];
+  };
+  outcome: Record<string, unknown>;
+}
+
+export interface PendingSubjectSetupPreview {
+  items: PendingSubjectSetupItem[];
+  preview_digest: string;
+  summary: {
+    pending: number;
+    available: number;
+    review_required: number;
+    resolved: number;
+    cancelled: number;
   };
 }
 

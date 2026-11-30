@@ -210,7 +210,10 @@ export const useAcademicYears = () => {
   };
 };
 
-export const useAcademicYearTransition = (destinationYearId: number) => {
+export const useAcademicYearTransition = (
+  destinationYearId: number,
+  options: { includePendingSubjectSetups?: boolean } = {},
+) => {
   const { organizationId } = useOrganizationContext();
   const qc = useQueryClient();
   const transitionResultsKey = [
@@ -218,10 +221,21 @@ export const useAcademicYearTransition = (destinationYearId: number) => {
     organizationId,
     destinationYearId,
   ] as const;
+  const pendingSubjectSetupsKey = [
+    'academic-year-transition-pending-subjects',
+    organizationId,
+    destinationYearId,
+  ] as const;
   const existingQuery = useQuery({
     queryKey: transitionResultsKey,
     queryFn: () => academicYearAPI.getTransitionResults(destinationYearId),
     enabled: destinationYearId > 0,
+    staleTime: 0,
+  });
+  const pendingSubjectSetupsQuery = useQuery({
+    queryKey: pendingSubjectSetupsKey,
+    queryFn: () => academicYearAPI.getPendingSubjectSetups(destinationYearId),
+    enabled: destinationYearId > 0 && Boolean(options.includePendingSubjectSetups),
     staleTime: 0,
   });
 
@@ -270,6 +284,31 @@ export const useAcademicYearTransition = (destinationYearId: number) => {
       await refreshAffectedData();
     },
   });
+  const previewPendingMutation = useMutation({
+    mutationFn: (setupIds: number[]) =>
+      academicYearAPI.previewPendingSubjectSetups(destinationYearId, setupIds),
+  });
+  const completePendingMutation = useMutation({
+    mutationFn: (data: { setup_ids: number[]; preview_digest: string }) =>
+      academicYearAPI.completePendingSubjectSetups(destinationYearId, data),
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: transitionResultsKey }),
+        qc.invalidateQueries({ queryKey: pendingSubjectSetupsKey }),
+      ]);
+      await refreshAffectedData();
+    },
+  });
+  const cancelPendingMutation = useMutation({
+    mutationFn: (data: { setup_ids: number[]; reason: string }) =>
+      academicYearAPI.cancelPendingSubjectSetups(destinationYearId, data),
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: transitionResultsKey }),
+        qc.invalidateQueries({ queryKey: pendingSubjectSetupsKey }),
+      ]);
+    },
+  });
 
   return {
     previewTransition: async (request: AcademicYearTransitionRequest) => {
@@ -311,6 +350,21 @@ export const useAcademicYearTransition = (destinationYearId: number) => {
         throw wrapApiMutationError(error, 'Failed to resume academic-year transition');
       }
     },
+    previewPendingSubjectSetups: (setupIds: number[]) =>
+      previewPendingMutation.mutateAsync(setupIds),
+    completePendingSubjectSetups: (setupIds: number[], previewDigest: string) =>
+      completePendingMutation.mutateAsync({
+        setup_ids: setupIds,
+        preview_digest: previewDigest,
+      }),
+    cancelPendingSubjectSetup: (setupId: number, reason: string) =>
+      cancelPendingMutation.mutateAsync({ setup_ids: [setupId], reason }),
+    pendingSubjectSetups: pendingSubjectSetupsQuery.data ?? null,
+    reloadPendingSubjectSetups: pendingSubjectSetupsQuery.refetch,
+    loadingPendingSubjectSetups: pendingSubjectSetupsQuery.isLoading,
+    refreshingPendingSubjectSetups: pendingSubjectSetupsQuery.isFetching,
+    completingPendingSubjectSetups: completePendingMutation.isPending,
+    cancellingPendingSubjectSetup: cancelPendingMutation.isPending,
     existingTransitions: existingQuery.data?.results ?? [],
     loadingExistingTransitions: existingQuery.isLoading,
     existingTransitionsError: existingQuery.error ?? null,
