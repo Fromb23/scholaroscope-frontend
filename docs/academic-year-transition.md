@@ -88,8 +88,11 @@ resend empty defaults that could suppress inheritance or overwrite that profile.
 The review separates compatible registered subjects, compatible subjects
 awaiting workspace registration, and genuine mapping/policy conflicts. Pending
 registration uses its own acknowledgement; it is not shown under the
-incompatible-subject omission confirmation. Confirm displays the canonical
-destination subject, affected reviewed learners and eligible source teachers.
+incompatible-subject omission confirmation. Mapping and policy conflicts show
+the affected source subject and the backend-provided curriculum-review reason;
+an unresolved destination identity is never labelled as pending registration.
+Confirm displays the canonical destination subject, affected reviewed learners
+and eligible source teachers.
 
 Progression results remain complete and reloadable even while subject readiness
 is `PENDING_SETUP` (for example, “Rollover completed · 4 subjects awaiting
