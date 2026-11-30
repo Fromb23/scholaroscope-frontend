@@ -189,6 +189,27 @@ export interface YearTransitionCurriculumConfiguration {
   combination_id?: number;
 }
 
+export interface YearTransitionCurriculumConfigurationSummary {
+  pathway_id: number;
+  pathway_code: string;
+  pathway_name: string;
+  track_id: number | null;
+  track_code: string | null;
+  track_name: string | null;
+  combination_id: number | null;
+  combination_code: string | null;
+  combination_name: string | null;
+}
+
+export interface YearTransitionConfigurationResolution {
+  source_configuration: YearTransitionCurriculumConfigurationSummary | null;
+  resolved_configuration: YearTransitionCurriculumConfiguration;
+  resolved_summary: YearTransitionCurriculumConfigurationSummary;
+  resolution_source: 'INHERITED' | 'OVERRIDE' | 'EXISTING_DESTINATION';
+  compatibility_status: 'COMPATIBLE' | 'BLOCKED';
+  blockers: AcademicYearTransitionConflict[];
+}
+
 export interface YearTransitionCohortRequest {
   source_cohort_id: number;
   destination_level?: string;
@@ -272,6 +293,7 @@ export interface AcademicYearTransitionPlanItem {
     compatible_subjects?: Array<{ subject_name?: string; subject__name?: string }>;
     incompatible_subjects?: Array<{ subject_name?: string; reason: string; message?: string }>;
     destination_pathway?: { id: number; code: string; name: string } | null;
+    configuration_resolution?: YearTransitionConfigurationResolution | null;
   } | null;
   assignment_preview?: {
     candidate_assignments: Array<{
@@ -1139,6 +1161,8 @@ export interface CohortRolloverPreview {
   replayed?: boolean;
   destination_cohort_id?: number;
   destination_pathway?: { id: number; code: string; name: string };
+  curriculum_configuration?: YearTransitionCurriculumConfiguration;
+  configuration_resolution?: YearTransitionConfigurationResolution | null;
   compatible_cohort_subject_ids: number[];
   compatible_subjects: Array<{
     cohort_subject_id?: number;
@@ -1171,6 +1195,8 @@ export interface CohortRolloverResponse {
     destination_cohort_id: number;
     inherited_assignments: CohortRolloverAssignmentResult[];
     skipped_targets: CohortRolloverSkippedTarget[];
+    curriculum_configuration?: YearTransitionCurriculumConfiguration;
+    configuration_resolution?: YearTransitionConfigurationResolution | null;
   };
 }
 

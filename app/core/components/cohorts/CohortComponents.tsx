@@ -418,6 +418,7 @@ export function RolloverModal({ cohort, onClose, onSuccess }: RolloverModalProps
     const [result, setResult] = useState<CohortRolloverResponse | null>(null);
     const [preview, setPreview] = useState<CohortRolloverPreview | null>(null);
     const [confirmedSubjects, setConfirmedSubjects] = useState(false);
+    const [showConfiguration, setShowConfiguration] = useState(false);
     const [curriculumConfiguration, setCurriculumConfiguration] = useState<CohortRolloverConfigurationValue>({
         pathwayId: '',
         trackId: '',
@@ -439,10 +440,6 @@ export function RolloverModal({ cohort, onClose, onSuccess }: RolloverModalProps
 
     const handleRollover = async () => {
         if (!newLevel.trim()) { setError('New level is required.'); return; }
-        if (rolloverConfiguration && !curriculumConfiguration.pathwayId) {
-            setError('Choose the destination pathway before reviewing this rollover.');
-            return;
-        }
         setSaving(true); setError(null);
         try {
             const request = {
@@ -460,7 +457,7 @@ export function RolloverModal({ cohort, onClose, onSuccess }: RolloverModalProps
                     : undefined,
             };
             const reviewed = preview ?? await cohortAPI.previewRollover(cohort.id, request);
-            if (!preview && reviewed.incompatible_subjects.length > 0) {
+            if (!preview) {
                 setPreview(reviewed);
                 setConfirmedSubjects(false);
                 return;
@@ -475,6 +472,7 @@ export function RolloverModal({ cohort, onClose, onSuccess }: RolloverModalProps
             await queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
             onSuccess();
         } catch (err) {
+            if (rolloverConfiguration) setShowConfiguration(true);
             setError(resolveErrorMessage(err as ApiError, 'Rollover failed. Please try again.'));
         } finally { setSaving(false); }
     };
@@ -589,7 +587,49 @@ export function RolloverModal({ cohort, onClose, onSuccess }: RolloverModalProps
                     placeholder="e.g. Blue, East, A"
                 />
 
-                {rolloverConfiguration}
+                {preview?.configuration_resolution?.resolved_summary ? (
+                    <div className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-950">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span>
+                                Pathway {preview.configuration_resolution.resolution_source === 'INHERITED'
+                                    ? 'inherited'
+                                    : preview.configuration_resolution.resolution_source === 'EXISTING_DESTINATION'
+                                        ? 'preserved'
+                                        : 'overridden'}:{' '}
+                                <strong>{preview.configuration_resolution.resolved_summary.pathway_name}</strong>
+                                {preview.configuration_resolution.resolved_summary.track_name
+                                    ? ` Â· Track ${preview.configuration_resolution.resolved_summary.track_name}`
+                                    : ''}
+                                {preview.configuration_resolution.resolved_summary.combination_name
+                                    || preview.configuration_resolution.resolved_summary.combination_code
+                                    ? ` Â· Combination ${preview.configuration_resolution.resolved_summary.combination_name || preview.configuration_resolution.resolved_summary.combination_code}`
+                                    : ''}
+                            </span>
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => setShowConfiguration((current) => !current)}
+                            >
+                                {showConfiguration ? 'Keep reviewed configuration' : 'Change'}
+                            </Button>
+                        </div>
+                    </div>
+                ) : rolloverConfiguration ? (
+                    <div className="flex items-center justify-between rounded-xl border border-gray-200 bg-gray-50 p-3 text-sm">
+                        <span>The source cohort pathway will be inherited and validated automatically.</span>
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => setShowConfiguration((current) => !current)}
+                        >
+                            {showConfiguration ? 'Collapse' : 'Change'}
+                        </Button>
+                    </div>
+                ) : null}
+
+                {showConfiguration ? rolloverConfiguration : null}
 
                 <label className="flex items-center gap-3 cursor-pointer">
                     <input
@@ -622,9 +662,9 @@ export function RolloverModal({ cohort, onClose, onSuccess }: RolloverModalProps
                         >
                             {saving
                                 ? 'Rolling over...'
-                                : preview?.incompatible_subjects.length
+                                : preview
                                     ? 'Confirm and Create Cohort'
-                                    : 'Review and Create Cohort'}
+                                    : 'Review rollover'}
                         </Button>
                     ) : null}
                 </div>
