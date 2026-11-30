@@ -82,3 +82,20 @@ the same explicit review; it never silently restores access.
 An explicitly mapped existing destination also keeps its established curriculum
 configuration. The client displays the backend's preserved summary and does not
 resend empty defaults that could suppress inheritance or overwrite that profile.
+
+## Deferred subject setup
+
+The review separates compatible registered subjects, compatible subjects
+awaiting workspace registration, and genuine mapping/policy conflicts. Pending
+registration uses its own acknowledgement; it is not shown under the
+incompatible-subject omission confirmation. Confirm displays the canonical
+destination subject, affected reviewed learners and eligible source teachers.
+
+Progression results remain complete and reloadable even while subject readiness
+is `PENDING_SETUP` (for example, “Rollover completed · 4 subjects awaiting
+setup”). Results include **Complete pending subject setup**, link to the existing
+curriculum registration surface, refresh availability, expandable item details,
+and a digest-bound completion preview. Completion never replays progression.
+The client shows the backend effective date and current exclusions for learners
+or staffing, then requires explicit confirmation before completing available
+items through the typed academic API/hook path.

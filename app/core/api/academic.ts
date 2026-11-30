@@ -33,6 +33,7 @@ import {
   AcademicYearTransitionRequest,
   AcademicYearTransitionResult,
   AcademicYearTransitionResultList,
+  PendingSubjectSetupPreview,
   SubjectCatalogItem,
   CurriculumImportRequestPayload,
   CurriculumImportRequestResponse,
@@ -236,6 +237,43 @@ export const academicYearAPI = {
   getTransitionResults: async (id: number) => {
     const response = await apiClient.get<AcademicYearTransitionResultList>(
       `/academic-years/${id}/transition/results/`,
+    );
+    return response.data;
+  },
+
+  getPendingSubjectSetups: async (id: number) => {
+    const response = await apiClient.get<PendingSubjectSetupPreview>(
+      `/academic-years/${id}/transition/pending-subjects/`,
+    );
+    return response.data;
+  },
+
+  previewPendingSubjectSetups: async (id: number, setupIds: number[]) => {
+    const response = await apiClient.post<PendingSubjectSetupPreview>(
+      `/academic-years/${id}/transition/pending-subjects/preview/`,
+      { setup_ids: setupIds },
+    );
+    return response.data;
+  },
+
+  completePendingSubjectSetups: async (
+    id: number,
+    data: { setup_ids: number[]; preview_digest: string },
+  ) => {
+    const response = await apiClient.post<{
+      outcomes: Array<Record<string, unknown>>;
+      pending_subjects: PendingSubjectSetupPreview;
+    }>(`/academic-years/${id}/transition/pending-subjects/complete/`, data);
+    return response.data;
+  },
+
+  cancelPendingSubjectSetups: async (
+    id: number,
+    data: { setup_ids: number[]; reason: string },
+  ) => {
+    const response = await apiClient.post<PendingSubjectSetupPreview>(
+      `/academic-years/${id}/transition/pending-subjects/cancel/`,
+      data,
     );
     return response.data;
   },

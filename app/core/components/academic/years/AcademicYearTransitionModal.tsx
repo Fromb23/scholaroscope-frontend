@@ -22,6 +22,7 @@ import type {
   YearTransitionCurriculumConfiguration,
   YearTransitionLearnerDecision,
 } from '@/app/core/types/academic';
+import { PendingSubjectSetupPanel } from './PendingSubjectSetupPanel';
 
 type Step = 'PROGRESSION' | 'EXCEPTIONS' | 'CONFIRM';
 
@@ -96,6 +97,8 @@ export function applyConfigurationToTransitionGroup(
       destination_stream: existing?.destination_stream ?? item.destination.stream,
       curriculum_configuration: fromRegistryConfiguration(value),
       confirm_subjects: existing?.confirm_subjects ?? item.confirm_subjects ?? false,
+      confirm_pending_subjects:
+        existing?.confirm_pending_subjects ?? item.confirm_pending_subjects ?? false,
       destination_cohort_id: existing?.destination_cohort_id ?? undefined,
       repeat_destination_cohort_id:
         existing?.repeat_destination_cohort_id ??
@@ -274,6 +277,7 @@ export function AcademicYearTransitionModal({
         repeat_destination_cohort_id: item.destination?.repeat_destination_cohort_id ?? undefined,
         reconcile_existing_rollover: item.reconcile_existing_rollover ?? false,
         confirm_subjects: item.confirm_subjects ?? false,
+        confirm_pending_subjects: item.confirm_pending_subjects ?? false,
         carry_structure: item.structure_carry?.decision !== 'DO_NOT_CARRY',
         confirm_teacher_inheritance: item.confirm_teacher_inheritance ?? false,
         learner_decisions: [],
@@ -569,7 +573,10 @@ export function AcademicYearTransitionModal({
         {result ? (
           <section className="rounded-xl border border-gray-200 bg-white p-4">
             <h2 className="font-semibold text-gray-900">
-              Preparation result · {result.status.toLowerCase()}
+              Rollover {result.status.toLowerCase()}
+              {result.subject_readiness?.pending_count
+                ? ` · ${result.subject_readiness.pending_count} subject${result.subject_readiness.pending_count === 1 ? '' : 's'} awaiting setup`
+                : ' · subject setup ready'}
             </h2>
             <div className="mt-3 grid gap-3 md:grid-cols-2">
               {result.items.map((item) => (
@@ -582,6 +589,7 @@ export function AcademicYearTransitionModal({
                 </div>
               ))}
             </div>
+            <PendingSubjectSetupPanel destinationYear={destinationYear} />
           </section>
         ) : null}
 
@@ -963,6 +971,43 @@ export function AcademicYearTransitionModal({
                                         />{' '}
                                         Confirm incompatible subjects that will not continue.
                                       </label>
+                                    ) : null}
+                                    {item.curriculum_preview?.pending_registration_subjects?.length ? (
+                                      <div className="mt-2 rounded-md border border-blue-200 bg-blue-50 p-3 text-sm text-blue-950">
+                                        <p className="font-medium">
+                                          {item.curriculum_preview.pending_registration_subjects.length}{' '}
+                                          compatible destination subject(s) still need workspace registration.
+                                        </p>
+                                        <details className="mt-1">
+                                          <summary className="cursor-pointer">Show pending subject details</summary>
+                                          <ul className="mt-1 list-disc pl-5">
+                                            {item.curriculum_preview.pending_registration_subjects.map(
+                                              (subject) => (
+                                                <li key={subject.cohort_subject_id}>
+                                                  {subject.destination_subject_name ?? subject.subject_name}
+                                                  {' · '}
+                                                  {subject.reviewed_learner_ids?.length ?? 0} learner(s)
+                                                  {' · '}
+                                                  {subject.reviewed_teacher_ids?.length ?? 0} eligible source teacher(s)
+                                                </li>
+                                              ),
+                                            )}
+                                          </ul>
+                                        </details>
+                                        <label className="mt-2 flex items-start gap-2">
+                                          <input
+                                            type="checkbox"
+                                            checked={Boolean(editable.confirm_pending_subjects)}
+                                            onChange={(event) =>
+                                              updateCohort(item, (current) => ({
+                                                ...current,
+                                                confirm_pending_subjects: event.target.checked,
+                                              }))
+                                            }
+                                          />{' '}
+                                          Continue progression and keep this subject setup pending until registration is complete.
+                                        </label>
+                                      </div>
                                     ) : null}
                                     {item.assignment_preview?.candidate_assignments.length &&
                                     editable.destination_cohort_id ? (
@@ -1514,6 +1559,15 @@ export function AcademicYearTransitionModal({
                     ['Excluded', preview.summary.learners.EXCLUDE],
                     ['Teachers proposed', preview.summary.teachers.proposed],
                     ['Staffing preserved', preview.summary.teachers.preserved],
+                    [
+                      'Subjects awaiting registration',
+                      preview.items.reduce(
+                        (total, item) =>
+                          total +
+                          (item.curriculum_preview?.pending_registration_subjects?.length ?? 0),
+                        0,
+                      ),
+                    ],
                   ].map(([label, value]) => (
                     <div key={String(label)} className="rounded-lg bg-gray-50 p-3">
                       <div className="text-xs text-gray-600">{label}</div>
@@ -1536,6 +1590,24 @@ export function AcademicYearTransitionModal({
                         blockers: {item.blocking_conflicts.length} · teacher candidates:{' '}
                         {item.assignment_preview?.candidate_assignments.length ?? 0}
                       </p>
+                      {item.curriculum_preview?.pending_registration_subjects?.length ? (
+                        <div className="mt-2 rounded-md bg-blue-50 p-2 text-sm text-blue-950">
+                          <p className="font-medium">
+                            Progression completes; subject setup remains pending.
+                          </p>
+                          <ul className="mt-1 list-disc pl-5">
+                            {item.curriculum_preview.pending_registration_subjects.map(
+                              (subject) => (
+                                <li key={subject.cohort_subject_id}>
+                                  {subject.destination_subject_name ?? subject.subject_name} ·{' '}
+                                  {subject.reviewed_learner_ids?.length ?? 0} affected learner(s) ·{' '}
+                                  {subject.reviewed_teacher_ids?.length ?? 0} eligible source teacher(s)
+                                </li>
+                              ),
+                            )}
+                          </ul>
+                        </div>
+                      ) : null}
                     </details>
                   ))}
                 </div>
