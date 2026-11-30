@@ -122,6 +122,24 @@ function preview(ready: boolean): AcademicYearTransitionPreview {
     curriculum_preview: {
       compatible_subjects: [{ subject_name: 'Mathematics' }],
       incompatible_subjects: [],
+      configuration_resolution: {
+        source_configuration: null,
+        resolved_configuration: { pathway_id: 8, track_id: 9, combination_id: 10 },
+        resolved_summary: {
+          pathway_id: 8,
+          pathway_code: 'STEM',
+          pathway_name: 'STEM',
+          track_id: 9,
+          track_code: 'PURE',
+          track_name: 'Pure Sciences',
+          combination_id: 10,
+          combination_code: '101',
+          combination_name: 'Biology, Chemistry, Physics',
+        },
+        resolution_source: 'INHERITED',
+        compatibility_status: 'COMPATIBLE',
+        blockers: [],
+      },
     },
     assignment_preview: {
       candidate_assignments: [],
@@ -280,6 +298,14 @@ describe('AcademicYearTransitionModal bulk defaults and exceptions', () => {
     const renderer = await renderModal();
     expect(mocks.previewTransition).toHaveBeenCalledTimes(1);
     expect(renderer.root.findAllByProps({ 'aria-label': /Decision for/ })).toHaveLength(0);
+    expect(
+      renderer.root.findAll(
+        (node) =>
+          node.children.flat(Infinity).join('').includes('Pathway inherited: STEM') &&
+          node.type === 'span',
+      ),
+    ).not.toHaveLength(0);
+    expect(button(renderer.root, 'Change')).toBeDefined();
 
     await act(async () =>
       button(renderer.root, 'Apply promotion to 5 eligible learners')!.props.onClick(),
@@ -331,6 +357,9 @@ describe('AcademicYearTransitionModal bulk defaults and exceptions', () => {
       expect.objectContaining({
         cohort_plans: [expect.objectContaining({ learner_decisions: [] })],
       }),
+    );
+    expect(JSON.stringify(mocks.previewTransition.mock.calls.at(-1)?.[0])).not.toContain(
+      'curriculum_configuration',
     );
     await act(async () => renderer.unmount());
   });

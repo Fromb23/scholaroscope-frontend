@@ -17,6 +17,9 @@ const cbcExtensionSource = fs.readFileSync(
 describe('cohort rollover continuity surface', () => {
   it('previews incompatible targets and requires explicit confirmation before creation', () => {
     expect(componentSource).toContain('cohortAPI.previewRollover');
+    expect(componentSource).toContain('The source cohort pathway will be inherited');
+    expect(componentSource).toContain('? Number(curriculumConfiguration.pathwayId)');
+    expect(componentSource).toContain(': undefined');
     expect(componentSource).toContain('Confirm subjects that cannot continue');
     expect(componentSource).toContain('confirm_subjects: reviewed.incompatible_subjects.length > 0');
     expect(componentSource).toContain('!confirmedSubjects');

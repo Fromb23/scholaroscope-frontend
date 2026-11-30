@@ -22,7 +22,12 @@ The modal is a three-step bulk-defaults-and-exceptions workflow:
    backend progression result. An administrator applies promotion to an exact
    group or cohort, reviews structural carry independently, and configures
    intake. Bulk actions preserve individual exceptions, explicit destination
-   mappings and manually entered curriculum configuration.
+   mappings and manually entered curriculum configuration. Valid inherited
+   pathway, track and combination settings render as compact backend-resolved
+   summaries; controls stay collapsed behind **Change** and omitted request
+   configuration continues to mean inheritance. Missing or incompatible
+   settings expose the controls with the backend blocker instead of inventing a
+   client-side default.
 2. **Exceptions** searches the backend-resolved learner population on demand in
    bounded pages. Only exceptions are editable; removing one restores the
    applicable cohort or group default. Staffing is summarized rather than
@@ -73,3 +78,7 @@ replacement teachers and assignments removed after earlier inheritance are
 preserved. Where legacy plugin history cannot distinguish a never-staffed target
 from an intentionally vacant target, the UI labels the ambiguity and requires
 the same explicit review; it never silently restores access.
+
+An explicitly mapped existing destination also keeps its established curriculum
+configuration. The client displays the backend's preserved summary and does not
+resend empty defaults that could suppress inheritance or overwrite that profile.

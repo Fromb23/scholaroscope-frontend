@@ -19,6 +19,7 @@ import type {
   AcademicYearTransitionRequest,
   AcademicYearTransitionResult,
   YearTransitionCohortRequest,
+  YearTransitionCurriculumConfiguration,
   YearTransitionLearnerDecision,
 } from '@/app/core/types/academic';
 
@@ -42,6 +43,37 @@ function fromRegistryConfiguration(value: CohortRolloverConfigurationValue) {
     track_id: value.trackId ? Number(value.trackId) : undefined,
     combination_id: value.combinationId ? Number(value.combinationId) : undefined,
   };
+}
+
+function toRegistryConfiguration(
+  value: YearTransitionCurriculumConfiguration,
+): CohortRolloverConfigurationValue {
+  return {
+    pathwayId: value.pathway_id ? String(value.pathway_id) : '',
+    trackId: value.track_id ? String(value.track_id) : '',
+    combinationId: value.combination_id ? String(value.combination_id) : '',
+  };
+}
+
+function configurationSummary(item: AcademicYearTransitionPlanItem): string | null {
+  const resolution = item.curriculum_preview?.configuration_resolution;
+  const summary = resolution?.resolved_summary;
+  if (!resolution || !summary) return null;
+  const origin =
+    resolution.resolution_source === 'INHERITED'
+      ? 'inherited'
+      : resolution.resolution_source === 'EXISTING_DESTINATION'
+        ? 'preserved'
+        : 'overridden';
+  return [
+    `Pathway ${origin}: ${summary.pathway_name}`,
+    summary.track_name ? `Track ${summary.track_name}` : null,
+    summary.combination_name || summary.combination_code
+      ? `Combination ${summary.combination_name || summary.combination_code}`
+      : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 }
 
 export function applyConfigurationToTransitionGroup(
@@ -136,6 +168,7 @@ export function AcademicYearTransitionModal({
   const [result, setResult] = useState<AcademicYearTransitionResult | null>(null);
   const [error, setError] = useState<AppError | null>(null);
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
+  const [expandedConfigurations, setExpandedConfigurations] = useState<Set<string>>(new Set());
   const [learnerReview, setLearnerReview] = useState<AcademicYearTransitionLearnerReview | null>(
     null,
   );
@@ -235,7 +268,8 @@ export function AcademicYearTransitionModal({
         source_cohort_id: item.source_cohort!.id,
         destination_level: item.destination?.level ?? '',
         destination_stream: item.destination?.stream ?? item.source_cohort?.stream ?? '',
-        curriculum_configuration: item.destination?.curriculum_configuration ?? {},
+        // Omission is meaningful: it asks the backend to inherit the source profile.
+        curriculum_configuration: undefined,
         destination_cohort_id: item.destination?.destination_cohort_id ?? undefined,
         repeat_destination_cohort_id: item.destination?.repeat_destination_cohort_id ?? undefined,
         reconcile_existing_rollover: item.reconcile_existing_rollover ?? false,
@@ -635,7 +669,23 @@ export function AcademicYearTransitionModal({
                       ),
                     )?.decision;
                     const terminal = first.kind === 'TERMINAL';
-                    const configurationValue = groupConfigurations[key] ?? EMPTY_CONFIGURATION;
+                    const resolvedConfiguration =
+                      first.curriculum_preview?.configuration_resolution?.resolved_configuration ??
+                      first.destination?.curriculum_configuration ??
+                      {};
+                    const configurationValue =
+                      groupConfigurations[key] ??
+                      (Object.keys(resolvedConfiguration).length
+                        ? toRegistryConfiguration(resolvedConfiguration)
+                        : EMPTY_CONFIGURATION);
+                    const resolvedSummary = configurationSummary(first);
+                    const hasConfigurationBlocker = items.some((item) =>
+                      item.blocking_conflicts.some((conflict) =>
+                        /pathway|track|combination|configuration/.test(conflict.code),
+                      ),
+                    );
+                    const showConfiguration =
+                      !terminal && (expandedConfigurations.has(key) || hasConfigurationBlocker);
                     return (
                       <div key={key} className="rounded-lg border border-gray-200">
                         <div className="grid gap-3 p-3 md:grid-cols-[minmax(0,1fr)_10rem_11rem_auto] md:items-center">
@@ -656,6 +706,26 @@ export function AcademicYearTransitionModal({
                               }{' '}
                               structure(s) proposed for carry
                             </p>
+                            {resolvedSummary ? (
+                              <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-blue-900">
+                                <span>{resolvedSummary}</span>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() =>
+                                    setExpandedConfigurations((current) => {
+                                      const next = new Set(current);
+                                      if (next.has(key)) next.delete(key);
+                                      else next.add(key);
+                                      return next;
+                                    })
+                                  }
+                                >
+                                  {expandedConfigurations.has(key) ? 'Keep inherited' : 'Change'}
+                                </Button>
+                              </div>
+                            ) : null}
                           </div>
                           <select
                             aria-label={`Default action for ${first.source_cohort?.level}`}
@@ -703,40 +773,46 @@ export function AcademicYearTransitionModal({
                             {expandedGroups.has(key) ? 'Hide streams' : 'Inspect streams'}
                           </Button>
                         </div>
+                        {showConfiguration ? (
+                          <div className="border-t border-blue-100 bg-blue-50 p-3">
+                            {hasConfigurationBlocker ? (
+                              <p className="mb-2 text-sm text-amber-900">
+                                Resolve the pathway configuration blocker for this group before
+                                continuing.
+                              </p>
+                            ) : null}
+                            {renderCohortRolloverConfiguration({
+                              curriculumType,
+                              destinationLevel: first.destination?.level ?? '',
+                              value: configurationValue,
+                              disabled: busy,
+                              onChange: (value) =>
+                                setGroupConfigurations((current) => ({
+                                  ...current,
+                                  [key]: value,
+                                })),
+                            })}
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="secondary"
+                              className="mt-2"
+                              onClick={() =>
+                                markRequest((current) =>
+                                  applyConfigurationToTransitionGroup(
+                                    current,
+                                    items,
+                                    configurationValue,
+                                  ),
+                                )
+                              }
+                            >
+                              Apply configuration to compatible unmodified cohorts
+                            </Button>
+                          </div>
+                        ) : null}
                         {expandedGroups.has(key) ? (
                           <div className="border-t border-gray-200 bg-gray-50 p-3">
-                            {!terminal ? (
-                              <div className="mb-3 rounded-lg border border-blue-100 bg-white p-3">
-                                {renderCohortRolloverConfiguration({
-                                  curriculumType,
-                                  destinationLevel: first.destination?.level ?? '',
-                                  value: configurationValue,
-                                  disabled: busy,
-                                  onChange: (value) =>
-                                    setGroupConfigurations((current) => ({
-                                      ...current,
-                                      [key]: value,
-                                    })),
-                                })}
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  variant="secondary"
-                                  className="mt-2"
-                                  onClick={() =>
-                                    markRequest((current) =>
-                                      applyConfigurationToTransitionGroup(
-                                        current,
-                                        items,
-                                        configurationValue,
-                                      ),
-                                    )
-                                  }
-                                >
-                                  Apply configuration to compatible unmodified cohorts
-                                </Button>
-                              </div>
-                            ) : null}
                             <div className="space-y-2">
                               {items.map((item) => {
                                 const editable = cohortRequest(item);
