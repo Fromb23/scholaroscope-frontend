@@ -27,7 +27,6 @@ import {
   Session,
   SessionDetail,
   AttendanceRecord,
-  AttendanceRecordUpdatePayload,
   BulkAttendanceData,
   BulkAttendanceResponse,
   ConfirmTaughtOutcomesPayload,
@@ -314,7 +313,11 @@ export const useSessionDetail = (
   const markAttendance = async (data: BulkAttendanceData): Promise<BulkAttendanceResponse | null> => {
     if (!sessionId) return null;
     const response = await sessionAPI.markAttendance(sessionId, data);
-    applySessionDetail(response.session);
+    if (response.mutation.response_is_current) {
+      applySessionDetail(response.session);
+    } else {
+      await fetchSession();
+    }
     emitSessionDataChanged({
       reason: 'attendance_updated',
       sessionId,
@@ -523,7 +526,6 @@ export const useCohortSubjectOptions = (cohortId: number | null) => {
 // ── useAttendance ─────────────────────────────────────────────────────────
 
 export const useAttendance = (params?: AttendanceQueryParams) => {
-  const queryClient = useQueryClient();
   const [records, setRecords] = useState<AttendanceRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -577,14 +579,7 @@ export const useAttendance = (params?: AttendanceQueryParams) => {
     fetchRecords();
   }, [fetchRecords]);
 
-  const updateRecord = async (id: number, data: AttendanceRecordUpdatePayload): Promise<AttendanceRecord> => {
-    const updated = await attendanceAPI.update(id, data);
-    setRecords(prev => prev.map(r => r.id === id ? updated : r));
-    await queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
-    return updated;
-  };
-
-  return { records, loading, error, refetch: fetchRecords, updateRecord };
+  return { records, loading, error, refetch: fetchRecords };
 };
 
 // ── useStudentAttendanceHistory ───────────────────────────────────────────

@@ -50,6 +50,7 @@ interface AttendanceTableProps {
         message: string | null;
         hasChanges: boolean;
         hasConflicts: boolean;
+        hasPendingOperation: boolean;
         discard: () => void;
         keepLocal: () => void;
     };
@@ -184,6 +185,7 @@ export function AttendanceTable({
                     message={draftProtection.message}
                     hasChanges={draftProtection.hasChanges}
                     hasConflicts={draftProtection.hasConflicts}
+                    hasPendingOperation={draftProtection.hasPendingOperation}
                     onDiscard={draftProtection.discard}
                     onKeepLocal={draftProtection.keepLocal}
                 />

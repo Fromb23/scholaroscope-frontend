@@ -1,23 +1,29 @@
 # Classroom draft protection
 
-Phase 1 protects attendance and assessment-score input on the current device.
-MySQL and the existing authorized bulk mutation endpoints remain authoritative.
+The shared classroom draft foundation protects attendance and assessment-score
+input on the current device. Attendance additionally adopts the backend shared
+mutation-consistency contract; assessment scores retain their existing draft and
+bulk-save contract. MySQL and authorized domain services remain authoritative.
 The browser does not auto-submit, replay, or background-synchronize academic
 writes.
 
 ## Decision record
 
-The verified gap was volatile component state: attendance replaced its state on
+The original verified gap was volatile component state: attendance replaced its state on
 ordinary record refresh, score entry cleared every edit after a bulk response,
 and neither workflow survived reload. The server already has transactional,
 authorized bulk writes and relationship-complete mutation responses. Adding a
-backend draft service, another database, polling, or a conditional-write claim
-would increase total work without closing the local-loss gap.
+backend draft service, another database or polling would increase total work
+without closing the local-loss gap. A later audit proved one remaining
+attendance-specific race: a stale full register could overwrite newer committed
+attendance, and an ambiguous response could repeat effects. The existing draft
+store now persists an immutable pending attendance operation while the backend
+provides durable receipts and a session-register revision.
 
 The solution is one native IndexedDB foundation shared by both workflows. It
 adds no runtime dependency, no network request, no polling loop, and no service
 worker write behavior. Removing the hook and database is a bounded reversal;
-server records and contracts are unchanged.
+server attendance receipts and revisions remain authoritative and unaffected.
 
 ## Shared contract
 
@@ -31,6 +37,12 @@ The version-1 envelope stores only dirty editable fields. Each field stores its
 base server value and local value, preserving property absence, explicit null,
 and empty string. It does not store names, rosters, tokens, credentials,
 permissions, capability snapshots, or complete API responses.
+
+For attendance only, the same scoped envelope may also contain one pending
+operation: immutable operation ID, expected server register revision, exact full
+register request content, submitted draft snapshot and creation time. It remains
+scoped by user, organization, `attendance` domain and session target. It contains
+no authority snapshot; every retry is reauthorized by the server.
 
 The shared layer owns:
 
@@ -86,6 +98,33 @@ write. A rejected or lost response retains the draft because the client cannot
 know whether the server committed; the next authorized read reconciles before
 another save.
 
+Attendance save first persists the immutable pending operation to the existing
+IndexedDB envelope. If persistence cannot be confirmed within the bounded wait,
+no network mutation starts and the UI reports that protection is unavailable.
+A connectivity failure, timeout, throttling response or server-side 5xx retains
+the exact operation across reload because none proves that the transaction was
+rejected. Pressing Save again retries the same ID, content and expected
+revision; edits made meanwhile remain local but cannot be attached to that ID
+or submitted ahead of it. Each user-initiated request remains bounded by the
+normal API timeout, and the teacher can leave the page and resume later; there
+is no timer, polling loop, service-worker write or automatic retry. A definitive
+4xx rejection other than timeout/throttling retires only the pending operation
+metadata and keeps the editable draft.
+
+A receipt replay is historical evidence and is never applied as current session
+state. The session hook refreshes authoritative detail before updating the
+screen, so a late replay cannot regress a later correction or lifecycle change.
+After success, acknowledgment removes only the submitted base/local pairs and
+preserves newer edits.
+
+For `attendance_revision_conflict`, pending operation metadata is cleared only
+because the server definitively rejected that new operation. The hook refreshes
+the coherent register snapshot, then the existing three-way reconciliation
+keeps non-conflicting local fields, accepts already-applied values, and marks
+only true server/base/local divergence or removed/invalid rows for review. Any
+later save uses a new operation ID and the refreshed server revision. There is
+no unbounded automatic conflict retry.
+
 ## Multiple tabs and lifecycle
 
 The minimal multi-tab policy is transactional conflict reporting. Every write
@@ -113,7 +152,7 @@ The request graph is unchanged:
 | Operation | Added HTTP requests | Academic save requests |
 | --- | ---: | ---: |
 | Edit, persist, hydrate, reconcile | 0 | 0 |
-| Save attendance | 0 | 1 existing bulk request |
+| Save attendance | 0 | 1 protected bulk request |
 | Save assessment scores | 0 | 1 existing bulk request |
 
 UTF-8 JSON measurements use synthetic version-1 envelopes with two dirty fields
@@ -133,12 +172,28 @@ available in this checkout, so no IndexedDB latency, reload UX, offline cold
 start, or low-end performance claim is made. The production build and
 deterministic memory-driver tests validate code paths, not browser storage speed.
 
-## Explicit limitations
+## Attendance request and work measurements
 
-Phase 1 does not provide offline login, guaranteed cold-start workspace access,
-background replay, permanent storage, or atomic cross-device conflict
-prevention. The service worker continues to bypass API writes. The backend has
-no general conditional-write/version contract, so a server change can occur
-between the last observed read and the authorized bulk write. Local
-reconciliation reduces accidental overwrite against observed state; it does not
-close that remaining read/write race.
+Attendance remains one deliberate user save and one bulk HTTP request for 30,
+60 or 100 learners. Editing, persistence, reload restoration and reconciliation
+add zero HTTP requests. Backend MySQL query, changed-row and event measurements
+are recorded in `schoolscope/server/docs/mutation-consistency.md`; the client
+does not introduce per-learner requests or background academic writes.
+
+## Rollout and explicit limitations
+
+The backend migration and protected endpoint must deploy before this frontend.
+Missing operation/revision metadata fails closed; there is no temporary client
+bypass. Reverse frontend and backend code as one compatible pair. Do not drop
+retained receipts or revision columns as an emergency rollback because schema
+migrations are forward-only.
+
+The shared draft layer still does not provide offline login, guaranteed
+cold-start workspace access, background replay, permanent storage or cross-device
+draft synchronization. Attendance now prevents a stale protected write at the
+server and recognizes accepted retries for the published receipt horizon, but
+assessment-score drafts do not yet adopt that server revision/receipt contract.
+The service worker continues to bypass API writes. IndexedDB remains same-origin
+local storage and hard browser-data deletion can remove unresolved operation
+metadata. If the user has lost both local metadata and the response, they must
+refresh server state rather than invent or reuse an operation ID.

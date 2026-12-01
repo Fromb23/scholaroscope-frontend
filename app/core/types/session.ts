@@ -148,6 +148,7 @@ export interface Session {
     unmarked: number;
   };
   created_at: string;
+  attendance_revision?: number;
 }
 
 export type SessionLifecycleReminderType =
@@ -270,11 +271,6 @@ export interface LearnerSessionDetail {
 
 export type SessionDetailResponse = SessionDetail | LearnerSessionDetail;
 
-export interface AttendanceRecordUpdatePayload {
-  status?: string | null;
-  notes?: string;
-}
-
 export interface AttendanceSummary {
   present_count: number;
   total_students: number;
@@ -292,6 +288,8 @@ export interface AttendanceSummary {
 }
 
 export interface BulkAttendanceData {
+  operation_id: string;
+  expected_revision: number;
   attendance_records: {
     student_id: number;
     status: string;
@@ -303,6 +301,14 @@ export interface BulkAttendanceResponse {
   detail: string;
   session: SessionDetail;
   closure_state: SessionClosureState;
+  mutation: {
+    operation_id: string;
+    replayed: boolean;
+    accepted_revision: number;
+    current_revision: number;
+    response_is_current: boolean;
+    receipt_guaranteed_until: string;
+  };
 }
 
 export interface RescheduleSessionPayload {

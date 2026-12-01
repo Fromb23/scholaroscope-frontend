@@ -15,7 +15,6 @@ import {
   SessionDetail,
   SessionDetailResponse,
   AttendanceRecord,
-  AttendanceRecordUpdatePayload,
   AttendanceSummary,
   BulkAttendanceData,
   BulkAttendanceResponse,
@@ -498,29 +497,6 @@ export const attendanceAPI = {
   getById: async (id: number): Promise<AttendanceRecord> => {
     const res = await apiClient.get<AttendanceRecord>(`/sessions/attendance/${id}/`);
     return res.data;
-  },
-
-  create: async (data: {
-    session: number;
-    student: number;
-    status: string;
-    notes?: string;
-  }): Promise<AttendanceRecord> => {
-    const res = await apiClient.post<AttendanceRecord>('/sessions/attendance/', data);
-    return res.data;
-  },
-
-  update: async (id: number, data: AttendanceRecordUpdatePayload): Promise<AttendanceRecord> => {
-    const res = await apiClient.patch<AttendanceRecord>(`/sessions/attendance/${id}/`, data);
-    return res.data;
-  },
-
-  delete: async (id: number): Promise<void> => {
-    await apiClient.delete(`/sessions/attendance/${id}/`);
-  },
-
-  bulkMark: async (data: BulkAttendanceData & { session: number }): Promise<void> => {
-    await apiClient.post('/sessions/attendance/bulk_mark/', data);
   },
 
   getStudentHistory: async (studentId: number, params?: StudentHistoryParams) => {

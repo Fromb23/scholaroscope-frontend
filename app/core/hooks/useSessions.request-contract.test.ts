@@ -23,14 +23,20 @@ describe('session operational request contract', () => {
     expect(fetchBlock).not.toContain('sessionAPI.getClosureState');
   });
 
-  it('applies authoritative mutation responses without detail refetches', () => {
+  it('applies current mutation responses and refreshes conservative receipt replays', () => {
     const detailHook = source.slice(
       source.indexOf('export const useSessionDetail'),
       source.indexOf('export const useCohortSessions'),
     );
 
+    const attendanceStart = detailHook.indexOf('const markAttendance');
+    const attendanceEnd = detailHook.indexOf('\n  };', attendanceStart);
+    const attendanceBlock = detailHook.slice(attendanceStart, attendanceEnd);
+    expect(attendanceBlock).toContain('response.mutation.response_is_current');
+    expect(attendanceBlock).toContain('applySessionDetail(response.session)');
+    expect(attendanceBlock).toContain('await fetchSession()');
+
     for (const mutation of [
-      'markAttendance',
       'startSession',
       'completeSession',
       'cancelSession',

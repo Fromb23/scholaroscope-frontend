@@ -25,6 +25,18 @@ export type DraftRowChanges = Record<string, Record<string, DraftFieldChange>>;
 
 export interface ClassroomDraftPayload {
   rows: DraftRowChanges;
+  pendingOperation?: PendingMutationOperation;
+}
+
+export interface PendingMutationOperation {
+  operationId: string;
+  expectedRevision: number;
+  content: unknown;
+  submittedDraft: {
+    localRevision: number;
+    payload: { rows: DraftRowChanges };
+  };
+  createdAt: string;
 }
 
 export interface ClassroomDraftEnvelope {
@@ -90,12 +102,25 @@ export function isClassroomDraftPayload(value: unknown): value is ClassroomDraft
   if (!value || typeof value !== 'object' || !('rows' in value)) return false;
   const rows = (value as ClassroomDraftPayload).rows;
   if (!rows || typeof rows !== 'object' || Array.isArray(rows)) return false;
-  return Object.values(rows).every((fields) => (
+  const rowsValid = Object.values(rows).every((fields) => (
     fields
     && typeof fields === 'object'
     && !Array.isArray(fields)
     && Object.values(fields).every(isDraftFieldChange)
   ));
+  if (!rowsValid) return false;
+  const pending = (value as ClassroomDraftPayload).pendingOperation;
+  return pending === undefined || (
+    pending !== null
+    && typeof pending === 'object'
+    && typeof pending.operationId === 'string'
+    && Number.isInteger(pending.expectedRevision)
+    && typeof pending.createdAt === 'string'
+    && pending.submittedDraft !== null
+    && typeof pending.submittedDraft === 'object'
+    && Number.isInteger(pending.submittedDraft.localRevision)
+    && isClassroomDraftPayload(pending.submittedDraft.payload)
+  );
 }
 
 function isClassroomDraftEnvelope(value: unknown): value is ClassroomDraftEnvelope {
@@ -127,7 +152,7 @@ function compactRows(rows: DraftRowChanges): DraftRowChanges {
 }
 
 export function draftHasChanges(payload: ClassroomDraftPayload): boolean {
-  return Object.keys(payload.rows).length > 0;
+  return Object.keys(payload.rows).length > 0 || payload.pendingOperation !== undefined;
 }
 
 export function setDraftField(
@@ -147,7 +172,7 @@ export function setDraftField(
   }
   if (Object.keys(nextFields).length === 0) delete nextRows[rowKey];
   else nextRows[rowKey] = nextFields;
-  return { rows: nextRows };
+  return { ...payload, rows: nextRows };
 }
 
 export interface DraftServerAdapter {
@@ -177,7 +202,7 @@ export function reconcileDraft(
         : { ...change, server, conflict: true };
     }
   }
-  return { rows: compactRows(rows) };
+  return { ...payload, rows: compactRows(rows) };
 }
 
 export function acknowledgeDraft(
@@ -200,7 +225,7 @@ export function acknowledgeDraft(
     }
     if (Object.keys(currentFields).length === 0) delete rows[rowKey];
   }
-  return { rows };
+  return { ...current, rows };
 }
 
 export function keepLocalConflicts(payload: ClassroomDraftPayload): ClassroomDraftPayload {
@@ -215,7 +240,7 @@ export function keepLocalConflicts(payload: ClassroomDraftPayload): ClassroomDra
       }
     }
   }
-  return { rows };
+  return { ...payload, rows };
 }
 
 interface StoredFence { key: string; generation: number }
@@ -423,8 +448,10 @@ export function useClassroomDraft({ scope, enabled, workspaceGeneration, validat
   const scopeRef = useRef(authorityKey);
   const payloadRef = useRef(payload);
   const localRevisionRef = useRef(localRevision);
+  const persistedRevisionRef = useRef(persistedRevision);
   payloadRef.current = payload;
   localRevisionRef.current = localRevision;
+  persistedRevisionRef.current = persistedRevision;
   scopeRef.current = authorityKey;
 
   useEffect(() => {
@@ -456,7 +483,7 @@ export function useClassroomDraft({ scope, enabled, workspaceGeneration, validat
           for (const [rowKey, fields] of Object.entries(current.rows)) {
             rows[rowKey] = { ...(rows[rowKey] ?? {}), ...fields };
           }
-          return { rows };
+          return { ...envelope.payload, rows };
         });
         setLocalRevision(Math.max(editsBeforeHydration > 0 ? envelope.localRevision + 1 : 0, envelope.localRevision));
         setPersistedRevision(envelope.localRevision);
@@ -477,7 +504,9 @@ export function useClassroomDraft({ scope, enabled, workspaceGeneration, validat
     if (JSON.stringify(current) === JSON.stringify(next)) return;
     payloadRef.current = next;
     setPayloadState(next);
-    setLocalRevision((current) => current + 1);
+    const nextRevision = localRevisionRef.current + 1;
+    localRevisionRef.current = nextRevision;
+    setLocalRevision(nextRevision);
   }, []);
 
   useEffect(() => {
@@ -511,6 +540,7 @@ export function useClassroomDraft({ scope, enabled, workspaceGeneration, validat
         }
         if (scopeRef.current !== requestedAuthorityKey) return;
         setPersistedRevision((current) => Math.max(current, scheduledRevision));
+        persistedRevisionRef.current = Math.max(persistedRevisionRef.current, scheduledRevision);
         setStorageState('saved');
       }).catch((error: unknown) => {
         if (scopeRef.current !== requestedAuthorityKey) return;
@@ -561,6 +591,19 @@ export function useClassroomDraft({ scope, enabled, workspaceGeneration, validat
     payload: clone(payloadRef.current),
   }), []);
 
+  const waitUntilPersisted = useCallback(async (revision: number, timeoutMs = 2000) => {
+    const startedAt = Date.now();
+    while (persistedRevisionRef.current < revision) {
+      if (scopeRef.current !== authorityKey) {
+        throw new DraftStorageConflictError('The workspace changed before this save was protected.');
+      }
+      if (Date.now() - startedAt >= timeoutMs) {
+        throw new DraftStorageUnavailableError('The save could not be protected on this device in time. Try again.');
+      }
+      await new Promise((resolve) => globalThis.setTimeout(resolve, 20));
+    }
+  }, [authorityKey]);
+
   const acknowledge = useCallback((submitted: ClassroomDraftSnapshot) => {
     updatePayload((current) => acknowledgeDraft(current, submitted.payload));
   }, [updatePayload]);
@@ -577,6 +620,7 @@ export function useClassroomDraft({ scope, enabled, workspaceGeneration, validat
     payload,
     updatePayload,
     snapshot,
+    waitUntilPersisted,
     acknowledge,
     discard,
     keepLocal,

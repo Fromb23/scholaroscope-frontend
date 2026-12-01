@@ -54,16 +54,19 @@ describe('Phase 1 academic security frontend contracts', () => {
     const sessionApi = source('app/core/api/sessions.ts');
     const sessionDetail = source('app/core/components/sessions/SessionDetailPage.tsx');
 
-    const updatePayload = interfaceBlock(
+    const bulkPayload = interfaceBlock(
       sessionTypes,
-      'AttendanceRecordUpdatePayload',
-      'AttendanceSummary',
+      'BulkAttendanceData',
+      'BulkAttendanceResponse',
     );
-    expect(updatePayload).toContain('status?: string | null');
-    expect(updatePayload).toContain('notes?: string');
-    expect(updatePayload).not.toContain('session:');
-    expect(updatePayload).not.toContain('student:');
-    expect(sessionApi).toContain('data: AttendanceRecordUpdatePayload');
+    expect(bulkPayload).toContain('operation_id: string');
+    expect(bulkPayload).toContain('expected_revision: number');
+    expect(bulkPayload).toContain('attendance_records:');
+    const attendanceApi = sessionApi.slice(sessionApi.indexOf('export const attendanceAPI'));
+    expect(attendanceApi).not.toContain('bulkMark:');
+    expect(attendanceApi).not.toContain('update: async');
+    expect(attendanceApi).not.toContain('create: async');
+    expect(attendanceApi).not.toContain('delete: async');
     expect(sessionDetail).toContain('closureState?.has_attendance');
     expect(sessionDetail).toContain('attendanceRecords.length > 0');
     expect(sessionDetail).toContain('attendanceRecords.every((record) => record.status !== null)');
@@ -106,7 +109,7 @@ describe('Phase 1 academic security frontend contracts', () => {
     const learnerSession = interfaceBlock(
       sessionTypes,
       'LearnerSessionDetail',
-      'AttendanceRecordUpdatePayload',
+      'AttendanceSummary',
     );
 
     expect(learnerSession).toContain('attendance_records: LearnerAttendanceRecord[]');
