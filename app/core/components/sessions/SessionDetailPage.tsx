@@ -1273,6 +1273,8 @@ export function SessionDetailPage() {
     } = useAttendanceDraft({
         records: attendanceRecords,
         onSave: markAttendance,
+        onRefresh: refetch,
+        attendanceRevision: session?.attendance_revision ?? null,
         readOnly: !canEditAttendance,
         userId: user?.id ?? null,
         organizationId: activeOrg?.id ?? null,

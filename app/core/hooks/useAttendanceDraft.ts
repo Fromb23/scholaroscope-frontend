@@ -8,9 +8,12 @@
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import type { AttendanceRecord } from '@/app/core/types/session';
+import type { BulkAttendanceData, BulkAttendanceResponse } from '@/app/core/types/session';
 import type { ApiError } from '@/app/core/types/errors';
-import { resolveErrorMessage } from '@/app/core/types/errors';
+import { extractErrorCode, resolveErrorMessage } from '@/app/core/types/errors';
+import { createClientMutationId } from '@/app/core/lib/clientMutationId';
 import {
+    acknowledgeDraft,
     reconcileDraft,
     setDraftField,
     useClassroomDraft,
@@ -26,7 +29,9 @@ export type AttendanceDraft = Record<number, AttendanceDraftEntry>;
 
 interface UseAttendanceDraftProps {
     records: AttendanceRecord[];
-    onSave: (payload: { attendance_records: { student_id: number; status: string; notes: string }[] }) => Promise<unknown>;
+    onSave: (payload: BulkAttendanceData) => Promise<BulkAttendanceResponse | null>;
+    onRefresh: () => Promise<unknown>;
+    attendanceRevision: number | null;
     readOnly?: boolean;
     userId: number | null;
     organizationId: number | null;
@@ -37,7 +42,7 @@ interface UseAttendanceDraftProps {
 const ATTENDANCE_STATUSES = new Set(['', 'PRESENT', 'ABSENT', 'LATE', 'EXCUSED', 'SICK']);
 
 function validateAttendancePayload(payload: ClassroomDraftPayload): boolean {
-    return Object.values(payload.rows).every((fields) => Object.entries(fields).every(([field, change]) => {
+    const rowsValid = Object.values(payload.rows).every((fields) => Object.entries(fields).every(([field, change]) => {
         if (field === 'status') {
             return typeof change.base === 'string'
                 && typeof change.local === 'string'
@@ -46,11 +51,18 @@ function validateAttendancePayload(payload: ClassroomDraftPayload): boolean {
         }
         return field === 'notes' && typeof change.base === 'string' && typeof change.local === 'string';
     }));
+    if (!rowsValid || !payload.pendingOperation) return rowsValid;
+    const content = payload.pendingOperation.content as Partial<BulkAttendanceData>;
+    return content.operation_id === payload.pendingOperation.operationId
+        && content.expected_revision === payload.pendingOperation.expectedRevision
+        && Array.isArray(content.attendance_records);
 }
 
 export function useAttendanceDraft({
     records,
     onSave,
+    onRefresh,
+    attendanceRevision,
     readOnly = false,
     userId,
     organizationId,
@@ -119,8 +131,42 @@ export function useAttendanceDraft({
         });
     };
 
+    const buildContent = useCallback((operationId: string, revision: number): BulkAttendanceData => ({
+        operation_id: operationId,
+        expected_revision: revision,
+        attendance_records: records.map((record) => ({
+            student_id: record.student,
+            status: draft[record.student]?.status ?? '',
+            notes: draft[record.student]?.notes ?? '',
+        })),
+    }), [draft, records]);
+
+    const clearPending = useCallback((operationId: string) => {
+        updateProtectedPayload((current) => {
+            if (current.pendingOperation?.operationId !== operationId) return current;
+            const next = { ...current };
+            delete next.pendingOperation;
+            return next;
+        });
+    }, [updateProtectedPayload]);
+
+    const completePending = useCallback((operationId: string, submitted: { localRevision: number; payload: ClassroomDraftPayload }) => {
+        updateProtectedPayload((current) => {
+            const acknowledged = acknowledgeDraft(current, submitted.payload);
+            if (acknowledged.pendingOperation?.operationId !== operationId) return acknowledged;
+            const next = { ...acknowledged };
+            delete next.pendingOperation;
+            return next;
+        });
+    }, [updateProtectedPayload]);
+
     const save = async (): Promise<{ ok: true } | { ok: false; error: string }> => {
         if (readOnly) return { ok: false, error: 'Attendance is read-only.' };
+        if (!Number.isInteger(attendanceRevision)) {
+            const message = 'Reload this attendance register before saving.';
+            setSaveError(message);
+            return { ok: false, error: message };
+        }
         if (!isComplete) {
             const names = unmarkedLearners
                 .slice(0, 5)
@@ -140,20 +186,70 @@ export function useAttendanceDraft({
         }
         setSaving(true);
         setSaveError(null);
-        const submitted = protection.snapshot();
-        try {
-            const payload = records.map((record) => ({
-                student_id: record.student,
-                status: draft[record.student]?.status ?? '',
-                notes: draft[record.student]?.notes ?? '',
+        const existingPending = protection.payload.pendingOperation;
+        const submitted = existingPending?.submittedDraft ?? protection.snapshot();
+        const content = existingPending?.content as BulkAttendanceData | undefined;
+        const operationContent = content ?? buildContent(
+            createClientMutationId('attendance-register'),
+            attendanceRevision as number,
+        );
+
+        if (!existingPending) {
+            updateProtectedPayload((current) => ({
+                ...current,
+                pendingOperation: {
+                    operationId: operationContent.operation_id,
+                    expectedRevision: operationContent.expected_revision,
+                    content: operationContent,
+                    submittedDraft: submitted,
+                    createdAt: new Date().toISOString(),
+                },
             }));
-            await onSave({ attendance_records: payload });
-            protection.acknowledge(submitted);
+        }
+        try {
+            if (!existingPending) {
+                const protectedSnapshot = protection.snapshot();
+                await protection.waitUntilPersisted(protectedSnapshot.localRevision);
+            }
+            const currentContent = buildContent(
+                operationContent.operation_id,
+                operationContent.expected_revision,
+            );
+            const changedWhilePending = JSON.stringify(currentContent.attendance_records)
+                !== JSON.stringify(operationContent.attendance_records);
+            const response = await onSave(operationContent);
+            if (!response) throw new Error('Attendance save returned no response.');
+            completePending(operationContent.operation_id, submitted);
+            if (changedWhilePending) {
+                const message = 'The earlier save was confirmed. Newer edits are still protected; review and save them separately.';
+                setSaveError(message);
+                return { ok: false, error: message };
+            }
             return { ok: true };
         } catch (err) {
+            const apiError = err as ApiError;
+            const errorCode = extractErrorCode(apiError);
+            const responseStatus = apiError.response?.status;
+            const isDefinitiveRejection = typeof responseStatus === 'number'
+                && responseStatus >= 400
+                && responseStatus < 500
+                && ![408, 425, 429].includes(responseStatus);
+            if (errorCode === 'attendance_revision_conflict') {
+                clearPending(operationContent.operation_id);
+                try {
+                    await onRefresh();
+                } catch {
+                    // The conflict is definitive and the draft remains local. A
+                    // later ordinary refresh will run the same reconciliation.
+                }
+            } else if (isDefinitiveRejection) {
+                clearPending(operationContent.operation_id);
+            }
             const message = resolveErrorMessage(
-                err as ApiError,
-                'Failed to save attendance.',
+                apiError,
+                isDefinitiveRejection
+                    ? 'Attendance was not saved. Review the protected draft and try again.'
+                    : 'The save outcome is uncertain. Your exact operation is protected; use Save again to resolve it.',
             );
             setSaveError(message);
             return { ok: false, error: message };
@@ -181,6 +277,11 @@ export function useAttendanceDraft({
             durablyPersisted: protection.durablyPersisted,
             discard: protection.discard,
             keepLocal: protection.keepLocal,
+            hasPendingOperation: Boolean(protection.payload.pendingOperation),
+            abandonPendingOperation: () => {
+                const pending = protection.payload.pendingOperation;
+                if (pending) clearPending(pending.operationId);
+            },
         },
     };
 }

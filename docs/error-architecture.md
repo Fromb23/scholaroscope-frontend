@@ -68,3 +68,11 @@ Recovery copy tells the user to confirm current state before retrying. Academic
 mutation hooks treat the authoritative mutation response as the commit boundary:
 cache invalidation or follow-up navigation failure is reported as a refresh
 problem and cannot turn a completed write into a failed mutation.
+
+Attendance distinguishes definitive stale-revision rejection from an ambiguous
+outcome. Connectivity failure, timeout, throttling and 5xx responses remain
+ambiguous because none proves that the database transaction did not commit. A
+stale rejection refreshes and three-way reconciles the protected draft. An
+ambiguous outcome retains the exact durable operation for a manual same-content
+retry. Receipt replays are never rendered as latest resource truth; the hook
+refreshes live session detail before applying state.

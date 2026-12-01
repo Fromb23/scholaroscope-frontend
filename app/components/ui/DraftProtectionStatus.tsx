@@ -13,6 +13,7 @@ interface DraftProtectionStatusProps {
   state: DraftStorageState;
   hasChanges: boolean;
   hasConflicts: boolean;
+  hasPendingOperation?: boolean;
   message?: string | null;
   onDiscard?: () => void;
   onKeepLocal?: () => void;
@@ -22,6 +23,7 @@ export function DraftProtectionStatus({
   state,
   hasChanges,
   hasConflicts,
+  hasPendingOperation = false,
   message,
   onDiscard,
   onKeepLocal,
@@ -33,6 +35,8 @@ export function DraftProtectionStatus({
   const unavailable = state === 'unavailable' || state === 'limit-reached';
   const label = storageConflict
     ? 'A newer device draft exists in another tab. Reload this page to review it; this tab cannot overwrite it.'
+    : hasPendingOperation
+    ? 'An earlier attendance save has an uncertain outcome. Use Save again to confirm that exact save before starting another.'
     : hasConflicts
     ? 'Draft needs attention before it can overwrite changed school records.'
     : unavailable
@@ -60,7 +64,7 @@ export function DraftProtectionStatus({
             Use my draft
           </button>
         ) : null}
-        {hasChanges && onDiscard ? (
+        {hasChanges && !hasPendingOperation && onDiscard ? (
           <button
             type="button"
             className="font-medium underline underline-offset-2"

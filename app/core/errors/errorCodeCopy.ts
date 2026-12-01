@@ -10,6 +10,30 @@ export interface ErrorCodeCopyEntry {
 }
 
 export const ERROR_CODE_COPY: Record<string, ErrorCodeCopyEntry> = {
+  attendance_revision_conflict: {
+    kind: 'conflict',
+    title: 'Attendance changed while you were working.',
+    message: 'The latest register was loaded and your protected draft was reconciled. Review only the highlighted differences.',
+    actionLabel: 'Review changes',
+    retryable: true,
+    severity: 'warning',
+  },
+  mutation_operation_content_conflict: {
+    kind: 'conflict',
+    title: 'This save no longer matches its protected retry.',
+    message: 'Reload the register and retry the protected attendance save before making another submission.',
+    actionLabel: 'Reload register',
+    retryable: true,
+    severity: 'warning',
+  },
+  mutation_operation_target_conflict: {
+    kind: 'conflict',
+    title: 'This protected save belongs to another register.',
+    message: 'Reload the current register before saving attendance again.',
+    actionLabel: 'Reload register',
+    retryable: true,
+    severity: 'warning',
+  },
   project_target_not_eligible: {
     kind: 'conflict',
     title: 'Teaching target is no longer eligible.',
