@@ -187,7 +187,6 @@ export default function CohortSubjectLearnersPage() {
             operation_id: operationId,
         })),
         onSuccess: async ({ result, studentIds: affectedStudentIds }) => {
-            setSelectedAvailable(new Set());
             setResultBanner({ tone: 'success', message: buildEnrollResultMessage(result as BulkSubjectEnrollResponse) });
             await invalidateParticipationDependencies(affectedStudentIds);
         },
@@ -209,7 +208,6 @@ export default function CohortSubjectLearnersPage() {
             operation_id: operationId,
         })),
         onSuccess: async ({ result, studentIds: affectedStudentIds }) => {
-            setSelectedEnrolled(new Set());
             setResultBanner({ tone: 'success', message: buildUnenrollResultMessage(result as BulkSubjectUnenrollResponse) });
             await invalidateParticipationDependencies(affectedStudentIds);
         },
@@ -221,9 +219,9 @@ export default function CohortSubjectLearnersPage() {
         },
     });
 
-    const resolvePendingMembership = async () => {
-        try {
-            const accepted = await protectedMembership.resolvePendingOperation();
+    const resolvePendingMembership = useMutation({
+        mutationFn: protectedMembership.resolvePendingOperation,
+        onSuccess: async (accepted) => {
             if (!accepted) return;
             setResultBanner({
                 tone: 'success',
@@ -232,13 +230,25 @@ export default function CohortSubjectLearnersPage() {
                     : buildUnenrollResultMessage(accepted.result as BulkSubjectUnenrollResponse),
             });
             await invalidateParticipationDependencies(accepted.studentIds);
-        } catch (error) {
+        },
+        onError: (error) => {
             setResultBanner({
                 tone: 'error',
                 message: resolveErrorMessage(error as ApiError, 'The pending subject membership change could not be resolved.'),
             });
-        }
-    };
+        },
+    });
+    const requestInFlight = enrollMutation.isPending || unenrollMutation.isPending || resolvePendingMembership.isPending;
+    const pendingRecovery = protectedMembership.hasPendingOperation ? (
+        <Card>
+            <div className="flex items-center justify-between gap-3">
+                <p className="text-sm">A saved subject membership request still needs resolution.</p>
+                <Button disabled={requestInFlight} onClick={() => resolvePendingMembership.mutate()}>
+                    Resolve pending request
+                </Button>
+            </div>
+        </Card>
+    ) : null;
 
     if (!isValidCohortSubjectId) {
         return <ErrorState fullScreen={false} message="Invalid cohort subject." />;
@@ -258,13 +268,19 @@ export default function CohortSubjectLearnersPage() {
 
     if (learnersQuery.error || !learnerData) {
         return (
-            <ErrorState
-                fullScreen={false}
-                message={learnersQuery.error?.message ?? 'Failed to load cohort subject learners.'}
-                onRetry={() => {
-                    void learnersQuery.refetch();
-                }}
-            />
+            <>
+                {pendingRecovery}
+                {resultBanner?.tone === 'error' ? (
+                    <ErrorBanner message={resultBanner.message} onDismiss={() => setResultBanner(null)} />
+                ) : null}
+                <ErrorState
+                    fullScreen={false}
+                    message={learnersQuery.error?.message ?? 'Failed to load cohort subject learners.'}
+                    onRetry={() => {
+                        void learnersQuery.refetch();
+                    }}
+                />
+            </>
         );
     }
 
@@ -272,7 +288,7 @@ export default function CohortSubjectLearnersPage() {
     const subjectReturnTo = buildClassSubjectReturnTo(learnerData.cohort_id, cohortSubjectId);
     const cohortLabel = cohortSubject?.cohort_name || `Cohort #${learnerData.cohort_id}`;
     const subjectLabel = cohortSubject?.subject_name || learnerData.subject_name;
-    const isMutating = enrollMutation.isPending || unenrollMutation.isPending;
+    const isMutating = requestInFlight || protectedMembership.hasPendingOperation;
     const cohortStudentsHref = `/academic/cohorts/${learnerData.cohort_id}/students`;
     const createLearnerHref = buildLearnerCreateHref({
         cohortId: learnerData.cohort_id,
@@ -435,14 +451,7 @@ export default function CohortSubjectLearnersPage() {
                 </div>
             ) : null}
 
-            {protectedMembership.hasPendingOperation ? (
-                <Card>
-                    <div className="flex items-center justify-between gap-3">
-                        <p className="text-sm">A saved subject membership request still needs resolution.</p>
-                        <Button onClick={() => void resolvePendingMembership()}>Resolve pending request</Button>
-                    </div>
-                </Card>
-            ) : null}
+            {pendingRecovery}
 
             {instructorView && showInternalRequestActions ? (
                 <Card>

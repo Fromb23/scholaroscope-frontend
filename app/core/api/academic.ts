@@ -630,27 +630,6 @@ export const cohortAPI = {
     const { data } = await apiClient.get(`/cohorts/${cohortId}/enrolled_students/`);
     return data;
   },
-  // Bulk enroll students
-  bulkEnrollStudents: async (
-    cohortId: number,
-    studentIds: number[],
-    enrollmentType: string = 'ELECTIVE',
-    notes?: string,
-  ) => {
-    const { data } = await apiClient.post(`/cohorts/${cohortId}/bulk_enroll_students/`, {
-      student_ids: studentIds,
-      enrollment_type: enrollmentType,
-      notes: notes || 'Bulk enrollment',
-    });
-    return data;
-  },
-  bulkUnenrollStudents: async (cohortId: number, studentIds: number[], notes?: string) => {
-    const { data } = await apiClient.post(`/cohorts/${cohortId}/bulk_unenroll_students/`, {
-      student_ids: studentIds,
-      notes: notes || 'Bulk unenrollment',
-    });
-    return data;
-  },
   rollover: async (
     cohortId: number,
     data: CohortRolloverRequest,

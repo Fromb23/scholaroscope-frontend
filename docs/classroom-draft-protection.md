@@ -241,9 +241,8 @@ cannot clear the current workspace's pending operation.
 
 These command adapters preserve submitted content. Field-level reconciliation
 continues to belong to the register workflows that support it. For transitions,
-review live state before creating a competing command. The backend coverage
-matrix documents the remaining project configuration and bulk cohort placement
-work. Lesson generation saves selected follow-ups through
+review live state before creating a competing command. The backend coverage matrix documents the remaining project configuration and
+alternate placement work. Lesson generation saves selected follow-ups through
 the command adapter before requesting generation. The pending action opens the
 existing lesson plan after recovery so the teacher can review it.
 
@@ -276,3 +275,16 @@ existing assessment source assertions, one for the workspace governance helper
 and one for score-save refetches. The architecture command reports the existing
 settings-to-timetable plugin import at its first check. Type checking, lint,
 and the production build passed.
+
+The class-subject roster exposes pending membership recovery even if its
+roster read fails. New enroll and remove actions wait for the earlier command
+to finish or be definitively rejected. Successful recovery refreshes the
+roster and affected learner queries. The cohort-level roster is read-only.
+The unused cohort-level bulk hooks and API adapters were removed when those
+backend actions began requiring operation IDs and learner revision maps.
+
+In this continuation, 96 regression tests across 18 frontend files passed.
+The focused subject roster run passed three source assertions and reported
+one pre-existing stale governance helper assertion. Typecheck, changed-file
+lint and the production build passed. The architecture command still stops
+at the settings import from the timetable plugin.
