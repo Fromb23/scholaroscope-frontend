@@ -117,8 +117,8 @@ describe('GenerateLessonPlanPage validation and error placement', () => {
     expect(pageSource).toContain('Full class-subject list');
     expect(pageSource).toContain('affected_learner_count');
     expect(pageSource).toContain('observed_denominator');
-    expect(pageSource).toContain('lessonPlanAPI.saveFollowUpSelections');
-    expect(pageSource.indexOf('lessonPlanAPI.saveFollowUpSelections')).toBeLessThan(
+    expect(pageSource).toContain('followUpSelection.submit');
+    expect(pageSource.indexOf('followUpSelection.submit')).toBeLessThan(
       pageSource.indexOf('generateLessonPlan(lessonPlan.id'),
     );
   });

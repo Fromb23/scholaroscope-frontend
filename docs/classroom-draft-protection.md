@@ -242,5 +242,7 @@ cannot clear the current workspace's pending operation.
 These command adapters preserve submitted content. Field-level reconciliation
 continues to belong to the register workflows that support it. For transitions,
 review live state before creating a competing command. The backend coverage
-matrix documents the remaining project configuration, lesson follow-up selection,
-follow-up UI and bulk cohort placement work.
+matrix documents the remaining project configuration, CBC resolution UI and
+bulk cohort placement work. Lesson generation saves selected follow-ups through
+the command adapter before requesting generation. The pending action opens the
+existing lesson plan after recovery so the teacher can review it.

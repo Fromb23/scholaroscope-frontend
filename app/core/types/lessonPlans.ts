@@ -226,6 +226,7 @@ export interface LessonPlan {
     status: LessonPlanStatus;
     planned_outcomes: PlannedOutcome[];
     follow_up_selections: LessonFollowUpSelection[];
+    follow_up_selection_revision?: number;
     supported_new_session_types: ScheduleLessonSessionType[];
     planned_date: string | null;
     planned_start_time: string | null;
@@ -261,6 +262,19 @@ export interface LessonFollowUpSelection {
     selected_at: string;
 }
 
+export interface SaveLessonFollowUpSelectionsPayload {
+    operation_id: string;
+    expected_revision: number;
+    follow_up_ids: number[];
+    follow_up_revisions: Record<string, number>;
+}
+
+export interface SaveLessonFollowUpSelectionsResponse {
+    follow_up_selections: LessonFollowUpSelection[];
+    revision: number;
+    mutation: { replayed: boolean; response_is_current: boolean };
+}
+
 export interface LessonGapSuggestion {
     grouping_key: string;
     specific_skill: string;
@@ -269,6 +283,7 @@ export interface LessonGapSuggestion {
     affected_learner_count: number;
     observed_denominator: number | null;
     follow_up_ids: number[];
+    follow_up_revisions: Record<string, number>;
     already_planned: boolean;
 }
 
