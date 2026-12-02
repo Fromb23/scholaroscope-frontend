@@ -1,11 +1,12 @@
 'use client';
 
-import { useCallback } from 'react';
+import { useCallback, useLayoutEffect, useRef } from 'react';
 
 import { useAuth } from '@/app/context/AuthContext';
 import {
   assertExactPendingOperation,
   ClassroomDraftDomain,
+  DraftStorageConflictError,
   useClassroomDraft,
 } from '@/app/core/drafts/classroomDraft';
 import { ApiError } from '@/app/core/types/errors';
@@ -40,6 +41,11 @@ export function useProtectedCommand<
   TResult,
 >({ domain, recordId, enabled = true, validateContent, execute }: ProtectedCommandOptions<TContent, TResult>) {
   const { user, activeOrg, workspaceGeneration } = useAuth();
+  const mounted = useRef(false);
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
   const protection = useClassroomDraft({
     scope: user?.id && activeOrg?.id && recordId !== null
       ? { userId: user.id, organizationId: activeOrg.id, domain, recordId }
@@ -68,6 +74,13 @@ export function useProtectedCommand<
 
   const submit = useCallback(async (createContent: (operationId: string) => TContent) => {
     const capturedAuthority = protection.captureAuthority();
+    const assertCurrentAuthority = () => {
+      if (!mounted.current) {
+        throw new DraftStorageConflictError('This workspace view closed before the save finished.');
+      }
+      protection.assertCurrentAuthority(capturedAuthority);
+    };
+    assertCurrentAuthority();
     const existing = protection.snapshot().payload.pendingOperation;
     const exact = (existing?.content as TContent | undefined)
       ?? createContent(crypto.randomUUID());
@@ -93,14 +106,14 @@ export function useProtectedCommand<
       assertExactPendingOperation(snapshot, exact.operation_id, exact);
       // Every attempt confirms the exact immutable command is durable first.
       await protection.persistSnapshot(snapshot);
-      protection.assertCurrentAuthority(capturedAuthority);
+      assertCurrentAuthority();
       const result = await execute(exact);
-      protection.assertCurrentAuthority(capturedAuthority);
+      assertCurrentAuthority();
       clearPending(exact.operation_id);
       return result;
     } catch (error) {
       if (isDefinitiveRejection(error)) {
-        protection.assertCurrentAuthority(capturedAuthority);
+        assertCurrentAuthority();
         clearPending(exact.operation_id);
       }
       throw error;

@@ -126,4 +126,39 @@ describe('protected command persistence', () => {
     expect(latest!.hasPendingOperation).toBe(false);
     await act(async () => renderer.unmount());
   });
+
+  it('leaves an unresolved command for recovery when its view closes during the request', async () => {
+    let respond!: (result: { accepted: boolean }) => void;
+    const execute = vi.fn(() => new Promise<{ accepted: boolean }>((resolve) => {
+      respond = resolve;
+    }));
+    let renderer!: ReactTestRenderer;
+    await act(async () => {
+      renderer = create(createElement(Consumer, { execute }));
+    });
+
+    let attempt!: Promise<unknown>;
+    await act(async () => {
+      attempt = latest!.submit((operationId) => ({
+        operation_id: operationId,
+        expected_revision: 3,
+        value: 'before navigation',
+      })).catch((error: unknown) => error);
+    });
+    await vi.waitFor(() => expect(execute).toHaveBeenCalledTimes(1));
+    await act(async () => renderer.unmount());
+    respond({ accepted: true });
+    expect(await attempt).toBeInstanceOf(Error);
+
+    latest = null;
+    await act(async () => {
+      renderer = create(createElement(Consumer, { execute }));
+    });
+    await vi.waitFor(() => expect(latest?.hasPendingOperation).toBe(true));
+    expect(latest!.pendingOperation).toMatchObject({
+      value: 'before navigation', expected_revision: 3,
+    });
+    expect(execute).toHaveBeenCalledTimes(1);
+    await act(async () => renderer.unmount());
+  });
 });
