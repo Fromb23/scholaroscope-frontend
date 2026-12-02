@@ -17,6 +17,7 @@ import { useAssistantPageContext } from '@/app/core/components/assistant/useAssi
 import { LearnerEvidenceRow } from '@/app/plugins/cbc/components/evidence/LearnerEvidenceRow';
 import { BulkClassModal } from '@/app/plugins/cbc/components/evidence/BulkClassModal';
 import { EvidenceSuccessBanner } from '@/app/plugins/cbc/components/evidence/EvidenceSuccessBanner';
+import { EvidenceFollowUps } from '@/app/plugins/cbc/components/evidence/EvidenceFollowUps';
 import {
     CBCNav,
     CBCBreadcrumb,
@@ -340,6 +341,14 @@ export function CBCEvidenceEntryPage() {
                 ]}
             />
             <CBCTeachingSessionNav sessionId={sessionId} active="outcomes" />
+            {page.session.cohort_subject > 0 && (
+                <EvidenceFollowUps
+                    cohortSubjectId={page.session.cohort_subject}
+                    outcomeId={learningOutcomeId}
+                    evidenceByStudent={page.evidenceByStudent}
+                    refreshEvidence={async () => (await page.refetchEvidence()).isSuccess}
+                />
+            )}
 
             {workflowNotice ? (
                 <ErrorBanner

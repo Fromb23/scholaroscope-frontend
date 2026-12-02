@@ -114,6 +114,7 @@ export type EvaluationType = 'NUMERIC' | 'RUBRIC' | 'DESCRIPTIVE' | 'COMPETENCY'
 
 export interface EvidenceRecord {
   id: number;
+  revision: number;
   student: number;
   student_name: string;
   student_admission: string;

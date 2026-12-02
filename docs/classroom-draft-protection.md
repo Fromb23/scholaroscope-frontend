@@ -242,7 +242,37 @@ cannot clear the current workspace's pending operation.
 These command adapters preserve submitted content. Field-level reconciliation
 continues to belong to the register workflows that support it. For transitions,
 review live state before creating a competing command. The backend coverage
-matrix documents the remaining project configuration, CBC resolution UI and
-bulk cohort placement work. Lesson generation saves selected follow-ups through
+matrix documents the remaining project configuration and bulk cohort placement
+work. Lesson generation saves selected follow-ups through
 the command adapter before requesting generation. The pending action opens the
 existing lesson plan after recovery so the teacher can review it.
+
+The CBC class-performance page shares a pending command key for confirmation
+and source linking within a class subject and learning outcome. It offers the
+current lesson's evidence for the selected learner and the class subject's
+existing assignment or assessment list. Only the first page of paginated
+source results is shown. A confirmation saves both the selected follow-up
+revision and the version of the evidence that was reviewed.
+Resolve pending save is available independently of
+the selected row, source, closing evidence and follow-up status. The hook
+discards mutation response data and refreshes the live list after acceptance,
+including replay. If the refresh fails, the list exposes its own retry and
+blocks a new command until it reloads. A revision conflict leaves the
+selections intact and requires a successful refresh of follow-ups and lesson
+evidence before another attempt.
+When recovering after reload, the page restores the submitted selections if
+the user has made no newer edits.
+
+The recheck flag displays alongside the affected follow-up. The available
+backend commands provide no dedicated reopen or recheck acknowledgment.
+Practical attachment upload continues through its current multipart workflow
+and has no durable pending file transfer in this adapter.
+
+The focused CBC, shared draft and protected-command test run passed 85 tests.
+It includes lost-response and reload tests for both follow-up operations and
+checks that a definitive conflict preserves the recovered or newer input. The
+broader frontend regression run passed 269 of 271 tests and reported two
+existing assessment source assertions, one for the workspace governance helper
+and one for score-save refetches. The architecture command reports the existing
+settings-to-timetable plugin import at its first check. Type checking, lint,
+and the production build passed.

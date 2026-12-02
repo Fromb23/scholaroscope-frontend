@@ -31,6 +31,7 @@ export function useEvidenceEntry(sessionId: number, learningOutcomeId: number) {
         data: allEvidence = [],
         isLoading: evidenceLoading,
         error: evidenceError,
+        refetch: refetchEvidence,
     } = useEvidenceBySessionOutcome(sessionId, learningOutcomeId);
 
     const createEvidence = useCreateEvidence(sessionId, learningOutcomeId);
@@ -170,6 +171,7 @@ export function useEvidenceEntry(sessionId: number, learningOutcomeId: number) {
         sortedEligibleLearners: eligibility.sortedEligibleLearners,
         hasBlockingAttendance: eligibility.hasBlockingAttendance,
         evidenceByStudent,
+        refetchEvidence,
         isPageLoading: sessionLoading || outcomeLoading,
         isEvidencePanelLoading: learnersLoading || evidenceLoading,
         addingFor, setAddingFor,
