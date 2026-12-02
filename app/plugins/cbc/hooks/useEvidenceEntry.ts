@@ -33,7 +33,7 @@ export function useEvidenceEntry(sessionId: number, learningOutcomeId: number) {
         error: evidenceError,
     } = useEvidenceBySessionOutcome(sessionId, learningOutcomeId);
 
-    const createEvidence = useCreateEvidence();
+    const createEvidence = useCreateEvidence(sessionId, learningOutcomeId);
 
     const evidenceByStudent = useMemo(() => {
         const map = new Map<number, EvidenceRecord[]>();
@@ -180,6 +180,8 @@ export function useEvidenceEntry(sessionId: number, learningOutcomeId: number) {
         showBulk, setShowBulk,
         bulkSuccess, setBulkSuccess,
         createEvidencePending: createEvidence.isPending,
+        hasPendingEvidence: createEvidence.hasPendingOperation,
+        resolvePendingEvidence: createEvidence.resolvePendingOperation,
         resetForm, handleSubmit, handleBulkClose,
     };
 }

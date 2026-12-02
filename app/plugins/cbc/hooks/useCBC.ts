@@ -6,6 +6,7 @@ import type { AxiosError } from 'axios';
 import { useQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { cbcKeys } from '@/app/plugins/cbc/lib/queryKeys';
 import { apiClient } from '@/app/core/api/client';
+import { useProtectedCommand } from '@/app/core/hooks/useProtectedCommand';
 import { isEvidenceEligible } from '@/app/plugins/cbc/lib/evidenceEligibility';
 import {
   strandAPI,
@@ -25,7 +26,6 @@ import type {
   LearningOutcomeFormData,
   EvidenceFormData,
   BulkOutcomeSessionData,
-  BulkOutcomeProgressData,
   SessionLearner,
   Strand,
   SubStrand,
@@ -514,33 +514,43 @@ export const useClassProgress = (cohortId: number | null) =>
     staleTime: 2 * 60 * 1000,
   });
 
-export const useCreateEvidence = () => {
+export const useCreateEvidence = (sessionId: number, learningOutcomeId: number) => {
   const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (data: EvidenceFormData) => evidenceAPI.create(data),
+  const protectedEvidence = useProtectedCommand({
+    domain: 'cbc-evidence',
+    recordId: `${sessionId}:${learningOutcomeId}`,
+    enabled: sessionId > 0 && learningOutcomeId > 0,
+    validateContent: (content) => (
+      content.source_id === sessionId && content.learning_outcome === learningOutcomeId
+    ),
+    execute: (content: EvidenceFormData & { operation_id: string; expected_revision: number }) => evidenceAPI.create(content),
+  });
+  const mutation = useMutation({
+    mutationFn: (data: EvidenceFormData) => protectedEvidence.submit((operationId) => ({
+      ...data, operation_id: operationId, expected_revision: 0,
+    })),
     onSuccess: (created, variables) => {
       const isSessionEvidence =
-        variables.source_type === 'SESSION' &&
-        typeof variables.source_id === 'number';
+        variables.source_type === 'SESSION' && sessionId > 0;
 
       if (isSessionEvidence) {
         qc.invalidateQueries({
           queryKey: cbcKeys.evidence.bySessionOutcome(
-            variables.source_id!,
-            variables.learning_outcome,
+            sessionId,
+            learningOutcomeId,
           ),
         });
         qc.invalidateQueries({
-          queryKey: cbcKeys.outcomeSessions.bySession(variables.source_id!),
+          queryKey: cbcKeys.outcomeSessions.bySession(sessionId),
         });
         qc.invalidateQueries({
-          queryKey: cbcKeys.teachingSessions.summary(variables.source_id!),
+          queryKey: cbcKeys.teachingSessions.summary(sessionId),
         });
         qc.invalidateQueries({
-          queryKey: cbcKeys.teachingSessions.outcomes(variables.source_id!),
+          queryKey: cbcKeys.teachingSessions.outcomes(sessionId),
         });
         qc.invalidateQueries({
-          queryKey: cbcKeys.teachingSessions.learners(variables.source_id!),
+          queryKey: cbcKeys.teachingSessions.learners(sessionId),
         });
       } else {
         qc.invalidateQueries({ queryKey: cbcKeys.evidence.all });
@@ -572,6 +582,11 @@ export const useCreateEvidence = () => {
       });
     },
   });
+  return {
+    ...mutation,
+    hasPendingOperation: protectedEvidence.hasPendingOperation,
+    resolvePendingOperation: protectedEvidence.resolvePendingOperation,
+  };
 };
 
 // ============================================================================
@@ -691,17 +706,6 @@ export const useOutcomeDistribution = (params: {
     staleTime: 2 * 60 * 1000,
   });
 
-export const useBulkUpdateProgress = () => {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (data: BulkOutcomeProgressData) => outcomeProgressAPI.bulkUpdate(data),
-    onSuccess: (_, { student }) => {
-      qc.invalidateQueries({ queryKey: cbcKeys.outcomeProgress.student(student) });
-      qc.invalidateQueries({ queryKey: cbcKeys.outcomeProgress.studentSummary(student) });
-    },
-  });
-};
-
 // ============================================================================
 // Teaching Sessions
 // ============================================================================
@@ -786,12 +790,30 @@ export const useSessionRubricScale = (sessionId: number | null) =>
     staleTime: 10 * 60 * 1000,
   });
 
-export const useBulkCreateClassEvidence = () => {
+export const useBulkCreateClassEvidence = (
+  sessionId: number,
+  learningOutcomeId: number,
+  attendanceRevision: number,
+) => {
   const queryClient = useQueryClient();
-  return useMutation({
+  const protectedEvidence = useProtectedCommand({
+    domain: 'cbc-evidence',
+    recordId: `class:${sessionId}:${learningOutcomeId}`,
+    enabled: sessionId > 0 && learningOutcomeId > 0,
+    validateContent: (content) => (
+      content.session_id === sessionId
+      && content.learning_outcome === learningOutcomeId
+    ),
+    execute: (content: BulkClassEvidenceData & { operation_id: string; expected_revision: number }) => bulkEvidenceAPI.createForClass(content),
+  });
+  const mutation = useMutation({
     mutationFn: async (data: BulkClassEvidenceData) => {
       try {
-        return await bulkEvidenceAPI.createForClass(data);
+        return await protectedEvidence.submit((operationId) => ({
+          ...data,
+          operation_id: operationId,
+          expected_revision: attendanceRevision,
+        }));
       } catch (error) {
         if (isUnmarkedAttendanceBulkEvidenceError(error)) {
           throw new Error('Attendance must be marked before recording class evidence.');
@@ -853,6 +875,11 @@ export const useBulkCreateClassEvidence = () => {
       });
     },
   });
+  return {
+    ...mutation,
+    hasPendingOperation: protectedEvidence.hasPendingOperation,
+    resolvePendingOperation: protectedEvidence.resolvePendingOperation,
+  };
 };
 
 export const useStrandOutcomeDistribution = (params: {

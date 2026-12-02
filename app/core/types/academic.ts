@@ -1167,6 +1167,7 @@ export interface BulkSubjectEnrollResponse {
   already_active: number;
   rejected: number;
   processed: number;
+  revisions: Record<string, number>;
 }
 
 export interface BulkSubjectUnenrollResponse {
@@ -1175,6 +1176,7 @@ export interface BulkSubjectUnenrollResponse {
   already_inactive: number;
   missing: number;
   processed: number;
+  revisions: Record<string, number>;
 }
 
 export interface CohortDetail extends Cohort {

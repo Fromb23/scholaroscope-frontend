@@ -32,8 +32,6 @@ import {
   OutcomeSessionFormData,
   BulkOutcomeSessionData,
   OutcomeProgress,
-  OutcomeProgressUpdateData,
-  BulkOutcomeProgressData,
   StudentProgressSummary,
   CohortSummaryEntry,
   TeachingSession,
@@ -236,21 +234,23 @@ export const evidenceAPI = {
     return response.data;
   },
 
-  create: async (data: EvidenceFormData) => {
+  create: async (data: EvidenceFormData & { operation_id: string; expected_revision: number }) => {
     const response = await apiClient.post<EvidenceRecord>('/cbc/evidence/', data);
     return response.data;
   },
 
-  update: async (id: number, data: Partial<EvidenceFormData>) => {
+  update: async (id: number, data: Partial<EvidenceFormData> & { operation_id: string; expected_revision: number }) => {
     const response = await apiClient.patch<EvidenceRecord>(`/cbc/evidence/${id}/`, data);
     return response.data;
   },
 
-  delete: async (id: number) => {
-    await apiClient.delete(`/cbc/evidence/${id}/`);
+  delete: async (id: number, operationId: string, expectedRevision: number) => {
+    await apiClient.delete(`/cbc/evidence/${id}/`, {
+      data: { operation_id: operationId, expected_revision: expectedRevision },
+    });
   },
 
-  bulkCreate: async (data: BulkEvidenceData) => {
+  bulkCreate: async (data: BulkEvidenceData & { operation_id: string; expected_revision: 0 }) => {
     const response = await apiClient.post<{ detail: string; records: EvidenceRecord[] }>(
       '/cbc/evidence/bulk_create/',
       data,
@@ -369,18 +369,6 @@ export const outcomeProgressAPI = {
     return response.data;
   },
 
-  update: async (id: number, data: OutcomeProgressUpdateData) => {
-    const response = await apiClient.patch<OutcomeProgress>(`/cbc/outcome-progress/${id}/`, data);
-    return response.data;
-  },
-
-  bulkUpdate: async (data: BulkOutcomeProgressData) => {
-    const response = await apiClient.post<{ detail: string; records: OutcomeProgress[] }>(
-      '/cbc/outcome-progress/bulk_update/',
-      data,
-    );
-    return response.data;
-  },
   cbcProgressSummary: async (params: {
     cohort_id: number;
     subject_id: number;
@@ -513,7 +501,7 @@ export const rubricScaleAPI = {
 };
 
 export const bulkEvidenceAPI = {
-  createForClass: async (data: BulkClassEvidenceData): Promise<BulkClassEvidenceResult> => {
+  createForClass: async (data: BulkClassEvidenceData & { operation_id: string; expected_revision: number }): Promise<BulkClassEvidenceResult> => {
     const res = await apiClient.post<BulkClassEvidenceResult>(
       '/cbc/evidence/bulk_create_class/',
       data,

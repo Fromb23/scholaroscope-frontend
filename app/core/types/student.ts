@@ -67,6 +67,7 @@ export interface StudentSummary {
   primary_cohort_name?: string | null;
   status?: string;
   status_display?: string;
+  lifecycle_version?: number;
 }
 
 export interface StudentCurrentSubject {
@@ -91,6 +92,7 @@ export interface StudentCommon {
   full_name: string;
   status: 'ACTIVE' | 'GRADUATED' | 'TRANSFERRED' | 'SUSPENDED' | 'WITHDRAWN' | 'ARCHIVED';
   status_display: string;
+  lifecycle_version: number;
 }
 
 export interface Student extends StudentCommon {
@@ -196,7 +198,8 @@ export interface TransferFormData {
   reason: string;
   notes?: string;
   optional_subject_ids?: number[];
-  idempotency_key: string;
+  operation_id: string;
+  expected_revision: number;
 }
 
 export interface EligibleTransferCohort {
@@ -235,6 +238,8 @@ export interface LearnerLifecyclePayload {
   effective_to?: string;
   reason?: string;
   notes?: string;
+  operation_id: string;
+  expected_revision: number;
 }
 
 export interface StudentStats {

@@ -15,6 +15,8 @@ import {
   SessionReadAuthorityMode,
   SupervisionHierarchyQuery,
 } from '@/app/core/api/sessions';
+import { useProtectedCommand } from '@/app/core/hooks/useProtectedCommand';
+import type { RecordLessonReflectionPayload } from '@/app/core/types/session';
 import { cohortAPI, cohortSubjectAPI } from '@/app/core/api/academic';
 import {
   emitSessionDataChanged,
@@ -777,3 +779,12 @@ export const useAvailableSessionCohortSubjects = (
     refetch: fetchAvailableCohortSubjects,
   };
 };
+
+
+export function useLessonReflectionCommand(sessionId: number) {
+  return useProtectedCommand({
+    domain: 'lesson-reflection',
+    recordId: sessionId,
+    execute: (content: RecordLessonReflectionPayload) => sessionAPI.recordReflection(sessionId, content),
+  });
+}

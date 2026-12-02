@@ -186,7 +186,7 @@ export const projectsAPI = {
         { params: { deployment } },
       )
     ).data,
-  createEvaluation: async (payload: Record<string, unknown>) =>
+  createEvaluation: async (payload: Record<string, unknown> & { operation_id: string; expected_revision: number }) =>
     (await apiClient.post<ProjectTaskEvaluation>('/project-task-evaluations/', payload)).data,
   recordCriterionScore: async (
     evaluation: number,
@@ -199,10 +199,11 @@ export const projectsAPI = {
   ) =>
     (await apiClient.post(`/project-task-evaluations/${evaluation}/criterion-scores/`, payload))
       .data,
-  finalizeEvaluation: async (evaluation: number) =>
+  finalizeEvaluation: async (evaluation: number, operationId: string, expectedRevision: number) =>
     (
       await apiClient.post<ProjectTaskEvaluation>(
         `/project-task-evaluations/${evaluation}/finalize/`,
+        { operation_id: operationId, expected_revision: expectedRevision },
       )
     ).data,
   saveEvaluationDraft: async (
@@ -211,6 +212,8 @@ export const projectsAPI = {
       scores: Array<{ criterion: number; awarded_marks: string; feedback?: string }>;
       teacher_feedback?: string;
       evidence_ids: number[];
+      operation_id: string;
+      expected_revision: number;
     },
   ) =>
     (
@@ -219,18 +222,18 @@ export const projectsAPI = {
         payload,
       )
     ).data,
-  applyGroupEvaluationDraft: async (payload: Record<string, unknown>) =>
+  applyGroupEvaluationDraft: async (payload: Record<string, unknown> & { operation_id: string; expected_revisions: Record<string, number> }) =>
     (
-      await apiClient.post<ProjectTaskEvaluation[]>(
+      await apiClient.post<{ evaluations: ProjectTaskEvaluation[] }>(
         '/project-task-evaluations/apply-group-draft/',
         payload,
       )
     ).data,
-  amendEvaluation: async (evaluation: number, reason: string) =>
+  amendEvaluation: async (evaluation: number, reason: string, operationId: string, expectedRevision: number) =>
     (
       await apiClient.post<ProjectTaskEvaluation>(
         `/project-task-evaluations/${evaluation}/amend/`,
-        { reason },
+        { reason, operation_id: operationId, expected_revision: expectedRevision },
       )
     ).data,
   classObservations: async (deployment: number) =>
@@ -247,21 +250,25 @@ export const projectsAPI = {
     observed_at: string;
     supersedes?: number;
     amendment_reason?: string;
+    operation_id: string;
+    expected_revision: number;
   }) =>
     (await apiClient.post<ProjectClassObservation>('/project-class-observations/', payload)).data,
-  finalizeClassObservation: async (id: number) =>
-    (await apiClient.post<ProjectClassObservation>(`/project-class-observations/${id}/finalize/`))
+  finalizeClassObservation: async (id: number, operationId: string, expectedRevision: number) =>
+    (await apiClient.post<ProjectClassObservation>(`/project-class-observations/${id}/finalize/`, {
+      operation_id: operationId, expected_revision: expectedRevision,
+    }))
       .data,
   updateClassObservation: async (
     id: number,
-    payload: { task?: number | null; comment: string; observed_at: string },
+    payload: { task?: number | null; comment: string; observed_at: string; operation_id: string; expected_revision: number },
   ) =>
     (await apiClient.patch<ProjectClassObservation>(`/project-class-observations/${id}/`, payload))
       .data,
-  discardClassObservation: async (id: number, reason: string) =>
+  discardClassObservation: async (id: number, reason: string, operationId: string, expectedRevision: number) =>
     (
       await apiClient.delete<ProjectClassObservation>(`/project-class-observations/${id}/`, {
-        data: { reason },
+        data: { reason, operation_id: operationId, expected_revision: expectedRevision },
       })
     ).data,
   catalogue: async (params?: Record<string, unknown>) =>

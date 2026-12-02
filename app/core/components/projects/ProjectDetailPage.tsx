@@ -274,6 +274,15 @@ export function ProjectDetailPage() {
         <ArrowLeft className="h-4 w-4" />
         Back to projects
       </Link>
+      {resources.hasPendingEvaluation || resources.hasPendingObservation ? (
+        <Card className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm">A saved project mutation still needs resolution before a changed request can be sent.</p>
+          <div className="flex gap-2">
+            {resources.hasPendingEvaluation ? <Button onClick={() => void resources.resolvePendingEvaluation()}>Resolve pending evaluation</Button> : null}
+            {resources.hasPendingObservation ? <Button onClick={() => void resources.resolvePendingObservation()}>Resolve pending observation</Button> : null}
+          </div>
+        </Card>
+      ) : null}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div>
           <div className="flex flex-wrap items-center gap-2">
@@ -535,13 +544,16 @@ export function ProjectDetailPage() {
               await resources.updateClassObservation.mutateAsync({
                 observation: item.id, task: item.task, comment,
                 observed_at: item.observed_at,
+                expected_revision: item.revision,
               });
             }}
             onDiscard={async (item) => {
               if (!window.confirm('Discard this draft observation? The audit record will be retained.')) return;
               const reason = window.prompt('Reason for discarding this draft');
               if (!reason?.trim()) return;
-              await resources.discardClassObservation.mutateAsync({ observation: item.id, reason });
+              await resources.discardClassObservation.mutateAsync({
+                observation: item.id, reason, expected_revision: item.revision,
+              });
             }}
             onAmend={async (item) => {
               const reason = window.prompt('Reason for amending this finalized observation');
@@ -588,7 +600,9 @@ export function ProjectDetailPage() {
                           : 'Evaluate learner'}
                     </Button>
                   ) : project.authority.can_finalize && item.status !== 'FINALIZED' ? (
-                    <Button size="sm" onClick={() => resources.finalizeEvaluation.mutate(item.id)}>
+                    <Button size="sm" onClick={() => resources.finalizeEvaluation.mutate({
+                      evaluation: item.id, expected_revision: item.revision,
+                    })}>
                       Finalize
                     </Button>
                   ) : null
@@ -875,18 +889,32 @@ export function ProjectDetailPage() {
                     deployment: project.id, task: payload.task, group: payload.source_group,
                     observed_at: payload.observed_at, teacher_feedback: payload.teacher_feedback,
                     scores, evidence_ids,
+                    expected_revisions: Object.fromEntries(
+                      payloads
+                        .filter((row) => row.source_group === payload.source_group)
+                        .map((row) => [
+                          String(row.participant),
+                          (related.evaluations.data ?? []).find(
+                            (item) => item.task === row.task && item.participant === row.participant,
+                          )?.revision ?? 0,
+                        ]),
+                    ),
                   });
                   continue;
                 }
-                const evaluation = await resources.createEvaluation.mutateAsync(evaluationPayload);
+                const evaluation = (related.evaluations.data ?? []).find(
+                  (item) => item.task === payload.task && item.participant === payload.participant,
+                ) ?? await resources.createEvaluation.mutateAsync(evaluationPayload);
                 await resources.saveEvaluationDraft.mutateAsync({
                   evaluation: evaluation.id, scores, teacher_feedback: payload.teacher_feedback,
-                  evidence_ids,
+                  evidence_ids, expected_revision: evaluation.revision,
                 });
               }
             }}
             onFinalize={async (evaluation) => {
-              await resources.finalizeEvaluation.mutateAsync(evaluation.id);
+              await resources.finalizeEvaluation.mutateAsync({
+                evaluation: evaluation.id, expected_revision: evaluation.revision,
+              });
             }}
           />
         ) : null}

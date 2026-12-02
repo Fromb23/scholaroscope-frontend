@@ -521,6 +521,7 @@ export interface ProjectTaskEvaluation {
   project_total: string;
   created_at: string;
   updated_at: string;
+  revision: number;
 }
 export interface ProjectResultSummary {
   participant: number;
@@ -568,6 +569,7 @@ export interface ProjectClassObservation {
   } | null;
   created_at: string;
   updated_at: string;
+  revision: number;
 }
 export interface ProjectImportJob {
   id: number;

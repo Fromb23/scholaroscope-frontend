@@ -108,10 +108,12 @@ export async function getCohortSubjectLearners(
 export async function bulkEnrollCohortSubjectLearners(
   cohortSubjectId: number,
   studentIds: number[],
+  expectedRevisions: Record<string, number>,
+  operationId: string,
 ): Promise<BulkSubjectEnrollResponse> {
   const response = await apiClient.post<BulkSubjectEnrollResponse>(
     `${KERNEL_COHORT_SUBJECTS_BASE}/${cohortSubjectId}/learners/bulk-enroll/`,
-    { student_ids: studentIds },
+    { student_ids: studentIds, expected_revisions: expectedRevisions, operation_id: operationId },
   );
   return response.data;
 }
@@ -119,10 +121,12 @@ export async function bulkEnrollCohortSubjectLearners(
 export async function bulkUnenrollCohortSubjectLearners(
   cohortSubjectId: number,
   studentIds: number[],
+  expectedRevisions: Record<string, number>,
+  operationId: string,
 ): Promise<BulkSubjectUnenrollResponse> {
   const response = await apiClient.post<BulkSubjectUnenrollResponse>(
     `${KERNEL_COHORT_SUBJECTS_BASE}/${cohortSubjectId}/learners/bulk-unenroll/`,
-    { student_ids: studentIds },
+    { student_ids: studentIds, expected_revisions: expectedRevisions, operation_id: operationId },
   );
   return response.data;
 }

@@ -227,3 +227,20 @@ The service worker continues to bypass API writes. IndexedDB remains same-origin
 local storage and hard browser-data deletion can remove unresolved operation
 metadata. If the user has lost both local metadata and the response, they must
 refresh server state rather than invent or reuse an operation ID.
+
+
+## Phase 1 command recovery
+
+Project evaluation and class observation, lesson reflection, CBC evidence entry, learner placement,
+and class-subject membership reuse classroom draft persistence. The command
+adapter stores a scoped immutable request with its operation ID and expected
+revision or revision map. Resolution is explicit and confirms the exact
+snapshot is durable before each attempt. It checks workspace authority before
+dispatch and after the response. A rejected request from a previous workspace
+cannot clear the current workspace's pending operation.
+
+These command adapters preserve submitted content. Field-level reconciliation
+continues to belong to the register workflows that support it. For transitions,
+review live state before creating a competing command. The backend coverage
+matrix documents the remaining project configuration, lesson follow-up selection,
+follow-up UI and bulk cohort placement work.

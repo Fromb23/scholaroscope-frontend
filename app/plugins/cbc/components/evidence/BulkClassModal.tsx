@@ -82,15 +82,16 @@ interface Props {
     learningOutcomeId: number;
     learners: SessionLearner[];
     observedAt: string;
+    attendanceRevision: number;
     onClose: (
         result?: BulkClassEvidenceResult,
         context?: { evaluationType: 'RUBRIC' | 'DESCRIPTIVE' }
     ) => void;
 }
 
-export function BulkClassModal({ sessionId, learningOutcomeId, learners, observedAt, onClose }: Props) {
+export function BulkClassModal({ sessionId, learningOutcomeId, learners, observedAt, attendanceRevision, onClose }: Props) {
     const { data: rubricScale, isLoading: rubricScaleLoading } = useSessionRubricScale(sessionId);
-    const bulkCreate = useBulkCreateClassEvidence();
+    const bulkCreate = useBulkCreateClassEvidence(sessionId, learningOutcomeId, attendanceRevision);
     const [form, dispatch] = useReducer(evidenceFormReducer, initialFormState);
     const { evalType, defaultNarrative, defaultRubricLevel, exceptions, error } = form;
 
@@ -109,6 +110,16 @@ export function BulkClassModal({ sessionId, learningOutcomeId, learners, observe
         try {
             const result = await bulkCreate.mutateAsync(payload);
             onClose(result, { evaluationType: evalType });
+        } catch (e) {
+            dispatch({ type: 'set_error', payload: resolveErrorMessage(e) });
+        }
+    };
+
+    const resolvePending = async () => {
+        dispatch({ type: 'set_error', payload: null });
+        try {
+            const result = await bulkCreate.resolvePendingOperation();
+            if (result) onClose(result, { evaluationType: evalType });
         } catch (e) {
             dispatch({ type: 'set_error', payload: resolveErrorMessage(e) });
         }
@@ -270,6 +281,11 @@ export function BulkClassModal({ sessionId, learningOutcomeId, learners, observe
                             : 'Overall class performance will apply to learners in this lesson'}
                     </p>
                     <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+                        {bulkCreate.hasPendingOperation ? (
+                            <Button variant="secondary" size="md" className="w-full sm:w-auto" onClick={() => void resolvePending()}>
+                                Resolve pending class evidence
+                            </Button>
+                        ) : null}
                         <Button variant="ghost" size="md" className="w-full sm:w-auto" onClick={() => onClose()}>Cancel</Button>
                         <Button
                             variant="primary"

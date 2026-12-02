@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { CheckCircle2, MessageSquareText } from 'lucide-react';
 import { Card } from '@/app/components/ui/Card';
 import { Button } from '@/app/components/ui/Button';
-import { sessionAPI } from '@/app/core/api/sessions';
+import { useLessonReflectionCommand } from '@/app/core/hooks/useSessions';
 import { resolveTeachingError, type AppError } from '@/app/core/errors';
 import { InlineActionError } from '@/app/components/ui/errors';
 import type {
@@ -15,6 +15,8 @@ import type {
 interface Props {
   sessionId: number;
   source: LessonReflectionSource;
+  revision: number;
+  editable: boolean;
   evidenceSummary?: Record<string, unknown>;
   metadata?: Record<string, unknown>;
   title?: string;
@@ -31,12 +33,15 @@ const SUGGESTED_PROMPTS = [
 export function LessonReflectionCard({
   sessionId,
   source,
+  revision,
+  editable,
   evidenceSummary,
   metadata,
   title = 'Lesson reflection',
   description = 'Capture a short teaching reflection for this lesson. It updates the linked lesson plan automatically.',
   onSaved,
 }: Props) {
+  const command = useLessonReflectionCommand(sessionId);
   const [reflection, setReflection] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<AppError | null>(null);
@@ -45,12 +50,14 @@ export function LessonReflectionCard({
 
   const cleanedReflection = reflection.trim();
   const canSave =
+    editable &&
+    !command.hasPendingOperation &&
     cleanedReflection.length > 0 &&
     !isSaving &&
     cleanedReflection !== lastSavedReflection;
 
-  const handleSave = async () => {
-    if (!canSave) {
+  const save = async (resolvePending: boolean) => {
+    if (isSaving || (!resolvePending && !canSave)) {
       return;
     }
 
@@ -59,15 +66,20 @@ export function LessonReflectionCard({
       setError(null);
       setSavedMessage(null);
 
-      const response = await sessionAPI.recordReflection(sessionId, {
-        reflection: cleanedReflection,
-        source,
-        evidence_summary: evidenceSummary,
-        metadata,
-      });
+      const response = resolvePending
+        ? await command.resolvePendingOperation()
+        : await command.submit((operationId) => ({
+            operation_id: operationId,
+            expected_revision: revision,
+            reflection: cleanedReflection,
+            source,
+            evidence_summary: evidenceSummary,
+            metadata,
+          }));
+      if (!response) return;
 
       setSavedMessage(response.detail);
-      setLastSavedReflection(response.reflection);
+      if (response.mutation.response_is_current) setLastSavedReflection(response.reflection);
       onSaved?.(response);
     } catch (saveError: unknown) {
       setError(resolveTeachingError(saveError, {
@@ -79,6 +91,8 @@ export function LessonReflectionCard({
       setIsSaving(false);
     }
   };
+
+  if (!editable && !command.hasPendingOperation && !error) return null;
 
   return (
     <Card className="border-amber-500/20">
@@ -93,35 +107,39 @@ export function LessonReflectionCard({
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-2">
-          {SUGGESTED_PROMPTS.map((prompt) => (
-            <button
-              key={prompt}
-              type="button"
-              onClick={() => setReflection((current) => (current ? `${current}\n${prompt} ` : `${prompt} `))}
-              className="theme-focus-ring theme-surface-muted rounded-lg border border-amber-500/20 px-3 py-1.5 text-sm theme-text transition-colors hover:border-amber-500/40 hover:bg-amber-500/10"
-            >
-              {prompt}
-            </button>
-          ))}
-        </div>
+        {editable ? (
+          <>
+            <div className="flex flex-wrap gap-2">
+              {SUGGESTED_PROMPTS.map((prompt) => (
+                <button
+                  key={prompt}
+                  type="button"
+                  onClick={() => setReflection((current) => (current ? `${current}\n${prompt} ` : `${prompt} `))}
+                  className="theme-focus-ring theme-surface-muted rounded-lg border border-amber-500/20 px-3 py-1.5 text-sm theme-text transition-colors hover:border-amber-500/40 hover:bg-amber-500/10"
+                >
+                  {prompt}
+                </button>
+              ))}
+            </div>
 
-        <div>
-          <label className="mb-1 block text-sm font-medium theme-text">Reflection</label>
-          <textarea
-            value={reflection}
-            onChange={(event) => setReflection(event.target.value)}
-            rows={5}
-            className="theme-focus-ring theme-input w-full resize-y rounded-lg px-3 py-2 text-sm"
-            placeholder="Note what worked, what needs follow-up, and what to revisit."
-          />
-        </div>
+            <div>
+              <label className="mb-1 block text-sm font-medium theme-text">Reflection</label>
+              <textarea
+                value={reflection}
+                onChange={(event) => setReflection(event.target.value)}
+                rows={5}
+                className="theme-focus-ring theme-input w-full resize-y rounded-lg px-3 py-2 text-sm"
+                placeholder="Note what worked, what needs follow-up, and what to revisit."
+              />
+            </div>
+          </>
+        ) : null}
 
         {error ? (
           <InlineActionError
             error={error}
             onDismiss={() => setError(null)}
-            onRetry={handleSave}
+            onRetry={() => void save(command.hasPendingOperation)}
           />
         ) : null}
 
@@ -133,9 +151,15 @@ export function LessonReflectionCard({
         ) : null}
 
         <div className="flex justify-end">
-          <Button variant="primary" size="sm" onClick={handleSave} disabled={!canSave}>
-            {isSaving ? 'Saving...' : 'Save reflection'}
-          </Button>
+          {command.hasPendingOperation ? (
+            <Button size="sm" onClick={() => void save(true)} disabled={isSaving}>
+              Resolve pending reflection
+            </Button>
+          ) : editable ? (
+            <Button variant="primary" size="sm" onClick={() => void save(false)} disabled={!canSave}>
+              {isSaving ? 'Saving...' : 'Save reflection'}
+            </Button>
+          ) : null}
         </div>
       </div>
     </Card>

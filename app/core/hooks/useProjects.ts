@@ -4,7 +4,16 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/app/context/AuthContext';
 import { projectsAPI, unwrapProjectList } from '@/app/core/api/projects';
 import { projectKeys } from '@/app/core/lib/queryKeys';
-import type { ProjectFilters, RegisterOfficialProjectPayload } from '@/app/core/types/projects';
+import { useProtectedCommand } from '@/app/core/hooks/useProtectedCommand';
+import type { ProjectClassObservation, ProjectFilters, ProjectTaskEvaluation, RegisterOfficialProjectPayload } from '@/app/core/types/projects';
+
+type ProjectProtectedCommand = {
+  command: string;
+  operation_id: string;
+  expected_revision?: number;
+  expected_revisions?: Record<string, number>;
+  [key: string]: unknown;
+};
 
 function compact(value: Record<string, unknown>) {
   return Object.fromEntries(
@@ -259,7 +268,47 @@ export function useProjectResourceMutations(deploymentId: number) {
   const queryClient = useQueryClient();
   const invalidate = useProjectMutationInvalidation();
   const options = { onSettled: () => invalidate() };
+  const protectedEvaluation = useProtectedCommand<ProjectProtectedCommand, unknown>({
+    domain: 'project-evaluation',
+    recordId: deploymentId,
+    enabled: deploymentId > 0,
+    validateContent: (content) => content.deployment === deploymentId,
+    execute: async (content) => {
+      const { command, evaluation, reason, ...payload } = content;
+      if (command === 'create') return projectsAPI.createEvaluation(payload as ProjectProtectedCommand & { expected_revision: number });
+      if (command === 'save') return projectsAPI.saveEvaluationDraft(Number(evaluation), payload as ProjectProtectedCommand & {
+        scores: Array<{ criterion: number; awarded_marks: string; feedback?: string }>;
+        evidence_ids: number[]; expected_revision: number;
+      });
+      if (command === 'group-save') return projectsAPI.applyGroupEvaluationDraft(payload as ProjectProtectedCommand & { expected_revisions: Record<string, number> });
+      if (command === 'amend') return projectsAPI.amendEvaluation(Number(evaluation), String(reason ?? ''), content.operation_id, Number(content.expected_revision));
+      if (command === 'finalize') return projectsAPI.finalizeEvaluation(Number(evaluation), content.operation_id, Number(content.expected_revision));
+      throw new Error('Unsupported protected project evaluation command.');
+    },
+  });
+  const protectedObservation = useProtectedCommand<ProjectProtectedCommand, ProjectClassObservation>({
+    domain: 'project-observation',
+    recordId: deploymentId,
+    enabled: deploymentId > 0,
+    validateContent: (content) => content.deployment === deploymentId,
+    execute: async (content) => {
+      const { command, observation, reason, ...payload } = content;
+      if (command === 'create') return projectsAPI.createClassObservation(payload as ProjectProtectedCommand & {
+        deployment: number; comment: string; observed_at: string; expected_revision: number;
+      });
+      if (command === 'update') return projectsAPI.updateClassObservation(Number(observation), payload as ProjectProtectedCommand & {
+        comment: string; observed_at: string; expected_revision: number;
+      });
+      if (command === 'discard') return projectsAPI.discardClassObservation(Number(observation), String(reason ?? ''), content.operation_id, Number(content.expected_revision));
+      if (command === 'finalize') return projectsAPI.finalizeClassObservation(Number(observation), content.operation_id, Number(content.expected_revision));
+      throw new Error('Unsupported protected project observation command.');
+    },
+  });
   return {
+    hasPendingEvaluation: protectedEvaluation.hasPendingOperation,
+    resolvePendingEvaluation: protectedEvaluation.resolvePendingOperation,
+    hasPendingObservation: protectedObservation.hasPendingOperation,
+    resolvePendingObservation: protectedObservation.resolvePendingOperation,
     activateTask: useMutation({
       mutationFn: (taskId: number) => projectsAPI.activateTask(deploymentId, taskId),
       onSuccess: async () => {
@@ -295,7 +344,10 @@ export function useProjectResourceMutations(deploymentId: number) {
     }),
     createEvaluation: useMutation({
       mutationFn: (payload: Record<string, unknown>) =>
-        projectsAPI.createEvaluation({ deployment: deploymentId, ...payload }),
+        protectedEvaluation.submit((operationId) => ({
+          command: 'create', deployment: deploymentId, ...payload,
+          operation_id: operationId, expected_revision: 0,
+        })) as Promise<ProjectTaskEvaluation>,
       ...options,
     }),
     recordCriterionScore: useMutation({
@@ -315,26 +367,42 @@ export function useProjectResourceMutations(deploymentId: number) {
       ...options,
     }),
     saveEvaluationDraft: useMutation({
-      mutationFn: ({ evaluation, scores, teacher_feedback, evidence_ids }: {
+      mutationFn: ({ evaluation, scores, teacher_feedback, evidence_ids, expected_revision }: {
         evaluation: number;
         scores: Array<{ criterion: number; awarded_marks: string; feedback?: string }>;
         teacher_feedback?: string;
         evidence_ids: number[];
-      }) => projectsAPI.saveEvaluationDraft(evaluation, { scores, teacher_feedback, evidence_ids }),
+        expected_revision: number;
+      }) => protectedEvaluation.submit((operationId) => ({
+        command: 'save', deployment: deploymentId, evaluation,
+        scores, teacher_feedback, evidence_ids,
+        operation_id: operationId, expected_revision,
+      })) as Promise<ProjectTaskEvaluation>,
       ...options,
     }),
     applyGroupEvaluationDraft: useMutation({
       mutationFn: (payload: Record<string, unknown>) =>
-        projectsAPI.applyGroupEvaluationDraft({ deployment: deploymentId, ...payload }),
+        protectedEvaluation.submit((operationId) => ({
+          command: 'group-save', deployment: deploymentId, ...payload,
+          operation_id: operationId,
+          expected_revisions: (payload.expected_revisions as Record<string, number>) ?? {},
+        })) as Promise<{ evaluations: ProjectTaskEvaluation[] }>,
       ...options,
     }),
     amendEvaluation: useMutation({
-      mutationFn: ({ evaluation, reason }: { evaluation: number; reason: string }) =>
-        projectsAPI.amendEvaluation(evaluation, reason),
+      mutationFn: ({ evaluation, reason, expected_revision }: { evaluation: number; reason: string; expected_revision: number }) =>
+        protectedEvaluation.submit((operationId) => ({
+          command: 'amend', deployment: deploymentId, evaluation, reason,
+          operation_id: operationId, expected_revision,
+        })) as Promise<ProjectTaskEvaluation>,
       ...options,
     }),
     finalizeEvaluation: useMutation({
-      mutationFn: (evaluation: number) => projectsAPI.finalizeEvaluation(evaluation),
+      mutationFn: ({ evaluation, expected_revision }: { evaluation: number; expected_revision: number }) =>
+        protectedEvaluation.submit((operationId) => ({
+          command: 'finalize', deployment: deploymentId, evaluation,
+          operation_id: operationId, expected_revision,
+        })) as Promise<ProjectTaskEvaluation>,
       ...options,
     }),
     createClassObservation: useMutation({
@@ -342,22 +410,35 @@ export function useProjectResourceMutations(deploymentId: number) {
         task?: number; comment: string; observed_at: string;
         supersedes?: number; amendment_reason?: string;
       }) =>
-        projectsAPI.createClassObservation({ deployment: deploymentId, ...payload }),
+        protectedObservation.submit((operationId) => ({
+          command: 'create', deployment: deploymentId, ...payload,
+          operation_id: operationId, expected_revision: 0,
+        })),
       ...options,
     }),
     finalizeClassObservation: useMutation({
-      mutationFn: (observation: number) => projectsAPI.finalizeClassObservation(observation),
+      mutationFn: ({ observation, expected_revision }: { observation: number; expected_revision: number }) =>
+        protectedObservation.submit((operationId) => ({
+          command: 'finalize', deployment: deploymentId, observation,
+          operation_id: operationId, expected_revision,
+        })),
       ...options,
     }),
     updateClassObservation: useMutation({
       mutationFn: ({ observation, ...payload }: {
-        observation: number; task?: number | null; comment: string; observed_at: string;
-      }) => projectsAPI.updateClassObservation(observation, payload),
+        observation: number; task?: number | null; comment: string; observed_at: string; expected_revision: number;
+      }) => protectedObservation.submit((operationId) => ({
+        command: 'update', deployment: deploymentId, observation,
+        ...payload, operation_id: operationId,
+      })),
       ...options,
     }),
     discardClassObservation: useMutation({
-      mutationFn: ({ observation, reason }: { observation: number; reason: string }) =>
-        projectsAPI.discardClassObservation(observation, reason),
+      mutationFn: ({ observation, reason, expected_revision }: { observation: number; reason: string; expected_revision: number }) =>
+        protectedObservation.submit((operationId) => ({
+          command: 'discard', deployment: deploymentId, observation, reason,
+          operation_id: operationId, expected_revision,
+        })),
       ...options,
     }),
   };

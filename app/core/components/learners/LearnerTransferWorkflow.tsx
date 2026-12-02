@@ -29,7 +29,9 @@ export default function LearnerTransferWorkflow() {
   const returnTo = parseAppDestination(searchParams.get('returnTo')) ?? `/learners/${learnerId}`;
   const fromCohort = Number(searchParams.get('fromCohort') ?? 0);
   const { capabilities } = useAuth();
-  const { student, loading } = useStudent(learnerId);
+  const {
+    student, loading, transfer, hasPendingLifecycle, resolvePendingLifecycle,
+  } = useStudent(learnerId);
   const [step, setStep] = useState(0);
   const [destinations, setDestinations] = useState<EligibleTransferCohort[]>([]);
   const [destinationId, setDestinationId] = useState<number | null>(null);
@@ -40,7 +42,6 @@ export default function LearnerTransferWorkflow() {
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [idempotencyKey] = useState(() => crypto.randomUUID());
 
   const canManagePlacement = Boolean(
     capabilities.authorization?.permission_keys?.includes('learners.manage_placement')
@@ -54,7 +55,6 @@ export default function LearnerTransferWorkflow() {
     () => destinations.find((row) => row.id === destinationId) ?? null,
     [destinationId, destinations],
   );
-
   useEffect(() => {
     if (!canManagePlacement) return;
     let active = true;
@@ -81,17 +81,16 @@ export default function LearnerTransferWorkflow() {
   };
 
   const submit = async () => {
-    if (!destinationId || !reason.trim()) return;
+    if (!destinationId || !reason.trim() || !managementStudent) return;
     setBusy(true);
     setError(null);
     try {
-      await learnersAPI.transferStudent(learnerId, {
+      await transfer({
         new_cohort: destinationId,
         effective_from: effectiveFrom,
         reason: reason.trim(),
         notes: notes.trim(),
         optional_subject_ids: selectedOptional,
-        idempotency_key: idempotencyKey,
       });
       router.replace(returnTo);
     } catch (cause) {
@@ -106,7 +105,10 @@ export default function LearnerTransferWorkflow() {
     return <ErrorBanner message="Administrator configuration error: the placement-management permission is missing." onDismiss={() => undefined} />;
   }
   if (!managementStudent || !current) {
-    return <ErrorBanner message="This learner has no active primary placement to transfer." onDismiss={() => undefined} />;
+    return <div className="space-y-3">
+      <ErrorBanner message="This learner has no active primary placement to transfer." onDismiss={() => undefined} />
+      {hasPendingLifecycle ? <Button onClick={() => void resolvePendingLifecycle()}>Resolve pending transfer</Button> : null}
+    </div>;
   }
 
   return (
@@ -126,6 +128,9 @@ export default function LearnerTransferWorkflow() {
         ))}
       </ol>
       {error ? <ErrorBanner message={error} onDismiss={() => setError(null)} /> : null}
+      {hasPendingLifecycle ? (
+        <Card><div className="flex items-center justify-between gap-3"><p className="text-sm">A previously submitted transfer still needs resolution.</p><Button disabled={busy} onClick={() => void resolvePendingLifecycle()}>Resolve pending transfer</Button></div></Card>
+      ) : null}
 
       <Card>
         {step === 0 ? (

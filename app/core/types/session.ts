@@ -149,6 +149,7 @@ export interface Session {
   };
   created_at: string;
   attendance_revision?: number;
+  reflection_revision?: number;
 }
 
 export type SessionLifecycleReminderType =
@@ -334,6 +335,8 @@ export type LessonReflectionSource =
   | 'MANUAL';
 
 export interface RecordLessonReflectionPayload {
+  operation_id: string;
+  expected_revision: number;
   reflection: string;
   source?: LessonReflectionSource;
   evidence_summary?: Record<string, unknown>;
@@ -341,6 +344,8 @@ export interface RecordLessonReflectionPayload {
 }
 
 export interface RecordLessonReflectionResponse {
+  revision: number;
+  mutation: { replayed: boolean; response_is_current: boolean };
   detail: string;
   reflection_id: number;
   lesson_plan_id: number | null;
