@@ -53,6 +53,7 @@ interface AttendanceTableProps {
         hasPendingOperation: boolean;
         discard: () => void;
         keepLocal: () => void;
+        resolvePendingOperation: () => Promise<{ ok: true } | { ok: false; error: string }>;
     };
 }
 
@@ -189,6 +190,21 @@ export function AttendanceTable({
                     onDiscard={draftProtection.discard}
                     onKeepLocal={draftProtection.keepLocal}
                 />
+            ) : null}
+
+            {draftProtection?.hasPendingOperation ? (
+                <div className="flex items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                    <span>An earlier attendance save has an uncertain outcome. Resolve that exact saved request before submitting newer edits.</span>
+                    <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        disabled={saving}
+                        onClick={() => { void draftProtection.resolvePendingOperation(); }}
+                    >
+                        {saving ? 'Resolving…' : 'Resolve pending save'}
+                    </Button>
+                </div>
             ) : null}
 
             {!readOnly && !isComplete ? (

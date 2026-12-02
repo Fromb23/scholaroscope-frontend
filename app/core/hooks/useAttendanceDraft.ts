@@ -14,6 +14,7 @@ import { extractErrorCode, resolveErrorMessage } from '@/app/core/types/errors';
 import { createClientMutationId } from '@/app/core/lib/clientMutationId';
 import {
     acknowledgeDraft,
+    assertExactPendingOperation,
     reconcileDraft,
     setDraftField,
     useClassroomDraft,
@@ -161,13 +162,16 @@ export function useAttendanceDraft({
     }, [updateProtectedPayload]);
 
     const save = async (): Promise<{ ok: true } | { ok: false; error: string }> => {
-        if (readOnly) return { ok: false, error: 'Attendance is read-only.' };
-        if (!Number.isInteger(attendanceRevision)) {
+        const existingPending = protection.payload.pendingOperation;
+        // An unresolved operation is historical, immutable request evidence.
+        // Resolve it before applying validation to the editable live draft.
+        if (!existingPending && readOnly) return { ok: false, error: 'Attendance is read-only.' };
+        if (!existingPending && !Number.isInteger(attendanceRevision)) {
             const message = 'Reload this attendance register before saving.';
             setSaveError(message);
             return { ok: false, error: message };
         }
-        if (!isComplete) {
+        if (!existingPending && !isComplete) {
             const names = unmarkedLearners
                 .slice(0, 5)
                 .map((record) => record.student_name)
@@ -179,14 +183,14 @@ export function useAttendanceDraft({
             setSaveError(message);
             return { ok: false, error: message };
         }
-        if (protection.hasConflicts) {
+        if (!existingPending && protection.hasConflicts) {
             const message = 'Resolve changed or removed learner rows before saving attendance.';
             setSaveError(message);
             return { ok: false, error: message };
         }
         setSaving(true);
         setSaveError(null);
-        const existingPending = protection.payload.pendingOperation;
+        const capturedAuthority = protection.captureAuthority();
         const submitted = existingPending?.submittedDraft ?? protection.snapshot();
         const content = existingPending?.content as BulkAttendanceData | undefined;
         const operationContent = content ?? buildContent(
@@ -207,10 +211,16 @@ export function useAttendanceDraft({
             }));
         }
         try {
-            if (!existingPending) {
-                const protectedSnapshot = protection.snapshot();
-                await protection.waitUntilPersisted(protectedSnapshot.localRevision);
-            }
+            // Every deliberate network attempt performs a fresh durable CAS
+            // write of the exact pending snapshot. In-memory presence and an
+            // earlier failed write are never treated as persistence evidence.
+            const protectedSnapshot = protection.snapshot();
+            assertExactPendingOperation(
+                protectedSnapshot,
+                operationContent.operation_id,
+                operationContent,
+            );
+            await protection.persistSnapshot(protectedSnapshot);
             const currentContent = buildContent(
                 operationContent.operation_id,
                 operationContent.expected_revision,
@@ -219,7 +229,14 @@ export function useAttendanceDraft({
                 !== JSON.stringify(operationContent.attendance_records);
             const response = await onSave(operationContent);
             if (!response) throw new Error('Attendance save returned no response.');
+            protection.assertCurrentAuthority(capturedAuthority);
             completePending(operationContent.operation_id, submitted);
+            try {
+                await onRefresh();
+            } catch {
+                // The mutation is accepted. A refresh failure is separate and
+                // the next normal read will reconcile authoritative state.
+            }
             if (changedWhilePending) {
                 const message = 'The earlier save was confirmed. Newer edits are still protected; review and save them separately.';
                 setSaveError(message);
@@ -245,12 +262,16 @@ export function useAttendanceDraft({
             } else if (isDefinitiveRejection) {
                 clearPending(operationContent.operation_id);
             }
-            const message = resolveErrorMessage(
+            const isStorageFailure = !apiError.response && apiError instanceof Error
+                && /protect|storage|workspace changed|pending attendance operation/i.test(apiError.message);
+            const message = isStorageFailure
+                ? apiError.message
+                : resolveErrorMessage(
                 apiError,
                 isDefinitiveRejection
                     ? 'Attendance was not saved. Review the protected draft and try again.'
                     : 'The save outcome is uncertain. Your exact operation is protected; use Save again to resolve it.',
-            );
+                );
             setSaveError(message);
             return { ok: false, error: message };
         } finally {
@@ -278,10 +299,7 @@ export function useAttendanceDraft({
             discard: protection.discard,
             keepLocal: protection.keepLocal,
             hasPendingOperation: Boolean(protection.payload.pendingOperation),
-            abandonPendingOperation: () => {
-                const pending = protection.payload.pendingOperation;
-                if (pending) clearPending(pending.operationId);
-            },
+            resolvePendingOperation: save,
         },
     };
 }

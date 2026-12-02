@@ -168,10 +168,10 @@ describe('assessment score durable draft integration', () => {
       await saving;
     });
 
-    expect(mocks.bulkEntry).toHaveBeenCalledWith({
+    expect(mocks.bulkEntry).toHaveBeenCalledWith(expect.objectContaining({
       assessment: 41,
       scores: [{ student_id: 13, score: 16 }],
-    });
+    }));
     expect(latest!.draft[13]).toEqual({ comments: 'Newer feedback' });
     expect(latest!.draftProtection.hasChanges).toBe(true);
     await act(async () => renderer.unmount());
@@ -186,10 +186,10 @@ describe('assessment score durable draft integration', () => {
     });
     await act(async () => latest!.handleScoreChange(13, 'status', AssessmentScoreStatus.ABSENT));
     await act(async () => { await latest!.handleSaveScores(); });
-    expect(mocks.bulkEntry).toHaveBeenCalledWith({
+    expect(mocks.bulkEntry).toHaveBeenCalledWith(expect.objectContaining({
       assessment: 41,
       scores: [{ student_id: 13, score: null, status: AssessmentScoreStatus.ABSENT }],
-    });
+    }));
     await act(async () => renderer.unmount());
   });
 
@@ -208,6 +208,58 @@ describe('assessment score durable draft integration', () => {
     });
     expect(latest!.draft[13].rubric_level).toBe(9);
     expect(latest!.draftProtection.hasConflicts).toBe(true);
+    await act(async () => renderer.unmount());
+  });
+
+  it('sends no score request until the exact operation can be persisted', async () => {
+    const memory = createMemoryClassroomDraftStorage();
+    let storageAvailable = false;
+    setClassroomDraftStorageForTests({
+      ...memory,
+      save: async (...args) => {
+        if (!storageAvailable) throw new Error('Device storage failed.');
+        return memory.save(...args);
+      },
+    });
+    mocks.bulkEntry.mockResolvedValue([score()]);
+    let renderer!: ReactTestRenderer;
+    await act(async () => { renderer = mount(); await Promise.resolve(); });
+    await act(async () => latest!.handleScoreChange(13, 'score', 17));
+
+    await act(async () => { await latest!.handleSaveScores(); });
+    await act(async () => { await latest!.handleSaveScores(); });
+    expect(mocks.bulkEntry).not.toHaveBeenCalled();
+    expect(latest!.draftProtection.hasPendingOperation).toBe(true);
+
+    storageAvailable = true;
+    await act(async () => { await latest!.handleSaveScores(); });
+    expect(mocks.bulkEntry).toHaveBeenCalledTimes(1);
+    expect(mocks.bulkEntry).toHaveBeenCalledWith(expect.objectContaining({
+      assessment: 41,
+      expected_revision: 0,
+      operation_id: expect.any(String),
+      scores: [{ student_id: 13, score: 17 }],
+    }));
+    await act(async () => renderer.unmount());
+  });
+
+  it('restores and resolves the exact uncertain score operation after reload', async () => {
+    mocks.bulkEntry.mockRejectedValueOnce({ request: {}, message: 'Network Error' });
+    let renderer!: ReactTestRenderer;
+    await act(async () => { renderer = mount(); await Promise.resolve(); });
+    await act(async () => latest!.handleScoreChange(13, 'score', 18));
+    await act(async () => { await latest!.handleSaveScores(); });
+    const exact = mocks.bulkEntry.mock.calls[0][0];
+    expect(latest!.draftProtection.hasPendingOperation).toBe(true);
+    await act(async () => renderer.unmount());
+
+    latest = null;
+    mocks.bulkEntry.mockResolvedValue([score()]);
+    await act(async () => { renderer = mount(); await Promise.resolve(); });
+    await vi.waitFor(() => expect(latest!.draftProtection.hasPendingOperation).toBe(true));
+    await act(async () => { await latest!.draftProtection.resolvePendingOperation(); });
+    expect(mocks.bulkEntry.mock.calls[1][0]).toEqual(exact);
+    expect(latest!.draftProtection.hasPendingOperation).toBe(false);
     await act(async () => renderer.unmount());
   });
 });

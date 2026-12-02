@@ -14,15 +14,15 @@ import {
     type FormFieldErrors,
     useFormValidationFeedback,
 } from '@/app/core/forms';
-import { useCreateAssignmentEvaluation, useUpdateAssignmentEvaluation } from '@/app/core/hooks/useAssignments';
+import { useAssignmentBulkReview } from '@/app/core/hooks/useAssignments';
 import type { RubricLevel } from '@/app/core/types/assessment';
 import type {
     Assignment,
     AssignmentEvaluation,
     AssignmentEvaluationCreatePayload,
     AssignmentEvaluationType,
-    AssignmentEvaluationUpdatePayload,
     AssignmentSubmission,
+    AssignmentEvaluationUpdatePayload,
 } from '@/app/core/types/assignments';
 
 interface AssignmentReviewFormProps {
@@ -36,6 +36,7 @@ interface AssignmentReviewFormProps {
     readOnly?: boolean;
     embedded?: boolean;
     onDirtyChange?: (dirty: boolean) => void;
+    reviewMutation: ReturnType<typeof useAssignmentBulkReview>;
 }
 
 type ReviewField = 'numericScore' | 'rubricLevel' | 'narrative' | 'competencyState';
@@ -104,9 +105,8 @@ export function AssignmentReviewForm({
     readOnly = false,
     embedded = false,
     onDirtyChange,
+    reviewMutation,
 }: AssignmentReviewFormProps) {
-    const createMutation = useCreateAssignmentEvaluation();
-    const updateMutation = useUpdateAssignmentEvaluation();
     const [numericScore, setNumericScore] = useState('');
     const [rubricLevel, setRubricLevel] = useState('');
     const [narrative, setNarrative] = useState('');
@@ -136,7 +136,7 @@ export function AssignmentReviewForm({
         setSuccessMessage(null);
     }, [evaluation, submission.id]);
 
-    const saving = pending || createMutation.isPending || updateMutation.isPending;
+    const saving = pending || reviewMutation.isPending;
     const evaluationType = assignment.evaluation_type;
     const dirty = useMemo(() => (
         numericScore !== (evaluation?.numeric_score != null ? String(evaluation.numeric_score) : '')
@@ -225,19 +225,19 @@ export function AssignmentReviewForm({
         if (!payload) return;
 
         try {
-            if (evaluation) {
-                const updatePayload: AssignmentEvaluationUpdatePayload = {
+            await reviewMutation.mutateAsync({
+                assignmentId: assignment.id,
+                data: {
+                    submission_ids: [submission.id],
+                    evaluation_type: assignment.evaluation_type,
+                    expected_revision: assignment.marking_revision ?? 0,
                     ...('numeric_score' in payload ? { numeric_score: payload.numeric_score ?? null } : {}),
                     ...('rubric_level' in payload ? { rubric_level: payload.rubric_level ?? null } : {}),
                     ...('narrative' in payload ? { narrative: payload.narrative ?? '' } : {}),
                     ...('competency_state' in payload ? { competency_state: payload.competency_state ?? null } : {}),
-                };
-                await updateMutation.mutateAsync({ id: evaluation.id, data: updatePayload });
-                setSuccessMessage('Review updated.');
-            } else {
-                await createMutation.mutateAsync(payload as AssignmentEvaluationCreatePayload);
-                setSuccessMessage('Review saved.');
-            }
+                },
+            });
+            setSuccessMessage(evaluation ? 'Review updated.' : 'Review saved.');
             await onSaved?.();
             if (advance) {
                 await onSaveAndNext?.();
@@ -273,6 +273,21 @@ export function AssignmentReviewForm({
 
             {formError ? (
                 <ErrorBanner message={formError} onDismiss={() => setFormError(null)} />
+            ) : null}
+
+            {reviewMutation.hasPendingOperation ? (
+                <div className="flex items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                    <span>An earlier marking save has an uncertain outcome. Resolve it before submitting newer edits.</span>
+                    <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        disabled={saving}
+                        onClick={() => { void reviewMutation.resolvePendingOperation(); }}
+                    >
+                        {saving ? 'Resolving…' : 'Resolve pending save'}
+                    </Button>
+                </div>
             ) : null}
 
             <div ref={summaryRef}>

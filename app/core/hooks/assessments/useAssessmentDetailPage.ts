@@ -23,10 +23,13 @@ import {
     isLearnerAssessmentDetail,
     sortAssessmentScores,
 } from '@/app/core/types/assessment';
-import { resolveErrorMessage, type ApiError } from '@/app/core/types/errors';
+import { extractErrorCode, resolveErrorMessage, type ApiError } from '@/app/core/types/errors';
 import { useQueryClient } from '@tanstack/react-query';
 import { dashboardKeys } from '@/app/core/lib/queryKeys';
+import { createClientMutationId } from '@/app/core/lib/clientMutationId';
 import {
+    acknowledgeDraft,
+    assertExactPendingOperation,
     reconcileDraft,
     setDraftField,
     useClassroomDraft,
@@ -55,7 +58,7 @@ function payloadToScoreDraft(payload: ClassroomDraftPayload): Record<number, Ass
 }
 
 function validateScoreDraftPayload(payload: ClassroomDraftPayload): boolean {
-    return Object.values(payload.rows).every((fields) => Object.entries(fields).every(([field, change]) => {
+    const rowsValid = Object.values(payload.rows).every((fields) => Object.entries(fields).every(([field, change]) => {
         if (!SCORE_DRAFT_FIELDS.has(field as keyof AssessmentScoreDraft)) return false;
         if (field === 'score' || field === 'rubric_level') {
             return [change.base, change.local].every((value) => value === null || typeof value === 'number');
@@ -67,6 +70,11 @@ function validateScoreDraftPayload(payload: ClassroomDraftPayload): boolean {
         }
         return [change.base, change.local].every((value) => typeof value === 'string');
     }));
+    if (!rowsValid || !payload.pendingOperation) return rowsValid;
+    const content = payload.pendingOperation.content as { operation_id?: unknown; expected_revision?: unknown; scores?: unknown };
+    return content.operation_id === payload.pendingOperation.operationId
+        && content.expected_revision === payload.pendingOperation.expectedRevision
+        && Array.isArray(content.scores);
 }
 
 export function useAssessmentDetailPage() {
@@ -435,11 +443,12 @@ export function useAssessmentDetailPage() {
     };
 
     const handleSaveScores = async () => {
-        if (!assessment || !canScore) {
+        const existingPending = draftProtection.payload.pendingOperation;
+        if (!assessment || (!existingPending && !canScore)) {
             setSaveError('You do not have permission to save scores for this assessment.');
             return;
         }
-        if (draftProtection.hasConflicts) {
+        if (!existingPending && draftProtection.hasConflicts) {
             setSaveError('Resolve changed, removed, or ineligible learner rows before saving scores.');
             return;
         }
@@ -447,9 +456,28 @@ export function useAssessmentDetailPage() {
         setSaving(true);
         setSaveError(null);
         setSaveSuccess(null);
-        const submitted = draftProtection.snapshot();
+        const capturedAuthority = draftProtection.captureAuthority();
+        const submitted = existingPending?.submittedDraft ?? draftProtection.snapshot();
         const submittedDraft = payloadToScoreDraft(submitted.payload);
         try {
+            if (existingPending) {
+                const content = existingPending.content as import('@/app/core/types/assessment').BulkScoreData;
+                const protectedSnapshot = draftProtection.snapshot();
+                assertExactPendingOperation(protectedSnapshot, existingPending.operationId, content);
+                await draftProtection.persistSnapshot(protectedSnapshot);
+                await bulkEntry(content);
+                draftProtection.assertCurrentAuthority(capturedAuthority);
+                updateProtectedDraft((current) => {
+                    const acknowledged = acknowledgeDraft(current, submitted.payload);
+                    if (acknowledged.pendingOperation?.operationId !== existingPending.operationId) return acknowledged;
+                    const next = { ...acknowledged };
+                    delete next.pendingOperation;
+                    return next;
+                });
+                await Promise.allSettled([refetch(), refetchScores()]);
+                setSaveSuccess('The earlier score save was resolved. Newer edits remain protected.');
+                return;
+            }
             const nonGradedStatuses = new Set<AssessmentScoreStatus>([
                 AssessmentScoreStatus.ABSENT,
                 AssessmentScoreStatus.EXCUSED,
@@ -553,13 +581,55 @@ export function useAssessmentDetailPage() {
                 return;
             }
 
-            await bulkEntry({
+            const content: import('@/app/core/types/assessment').BulkScoreData & {
+                operation_id: string;
+                expected_revision: number;
+            } = {
                 assessment: assessmentId,
+                operation_id: createClientMutationId('assessment-score-register'),
+                expected_revision: staffAssessment?.score_revision ?? 0,
                 scores: editedRows,
+            };
+            updateProtectedDraft((current) => ({
+                ...current,
+                pendingOperation: {
+                    operationId: content.operation_id,
+                    expectedRevision: content.expected_revision,
+                    content,
+                    submittedDraft: submitted,
+                    createdAt: new Date().toISOString(),
+                },
+            }));
+            const protectedSnapshot = draftProtection.snapshot();
+            assertExactPendingOperation(protectedSnapshot, content.operation_id, content);
+            await draftProtection.persistSnapshot(protectedSnapshot);
+            await bulkEntry(content);
+            draftProtection.assertCurrentAuthority(capturedAuthority);
+            updateProtectedDraft((current) => {
+                const acknowledged = acknowledgeDraft(current, submitted.payload);
+                const next = { ...acknowledged };
+                if (next.pendingOperation?.operationId === content.operation_id) delete next.pendingOperation;
+                return next;
             });
-            draftProtection.acknowledge(submitted);
+            await Promise.allSettled([refetch(), refetchScores()]);
             setSaveSuccess('Saved to school records.');
         } catch (error) {
+            const apiError = error as ApiError;
+            const status = apiError.response?.status;
+            const definitive = typeof status === 'number'
+                && status >= 400 && status < 500 && ![408, 425, 429].includes(status);
+            const pending = draftProtection.snapshot().payload.pendingOperation;
+            if (definitive && pending) {
+                updateProtectedDraft((current) => {
+                    if (current.pendingOperation?.operationId !== pending.operationId) return current;
+                    const next = { ...current };
+                    delete next.pendingOperation;
+                    return next;
+                });
+                if (extractErrorCode(apiError) === 'assessment_score_revision_conflict') {
+                    await Promise.allSettled([refetch(), refetchScores()]);
+                }
+            }
             setSaveError(resolveErrorMessage(error as ApiError, 'Failed to save scores'));
         } finally {
             setSaving(false);
@@ -680,8 +750,10 @@ export function useAssessmentDetailPage() {
             message: draftProtection.storageMessage,
             hasChanges: draftProtection.hasChanges,
             hasConflicts: draftProtection.hasConflicts,
+            hasPendingOperation: Boolean(draftProtection.payload.pendingOperation),
             discard: draftProtection.discard,
             keepLocal: draftProtection.keepLocal,
+            resolvePendingOperation: handleSaveScores,
         },
         saving,
         saveError,

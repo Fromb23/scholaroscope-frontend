@@ -33,11 +33,13 @@ function Consumer({
   onSave,
   onRefresh = vi.fn().mockResolvedValue(null),
   attendanceRevision = 0,
+  readOnly = false,
 }: {
   currentRecords: AttendanceRecord[];
   onSave: (payload: BulkAttendanceData) => Promise<BulkAttendanceResponse | null>;
   onRefresh?: () => Promise<unknown>;
   attendanceRevision?: number;
+  readOnly?: boolean;
 }) {
   const state = useAttendanceDraft({
     records: currentRecords,
@@ -48,6 +50,7 @@ function Consumer({
     organizationId: 8,
     sessionId: 12,
     workspaceGeneration: 1,
+    readOnly,
   });
   useEffect(() => { latest = state; }, [state]);
   return createElement('attendance-consumer');
@@ -209,6 +212,84 @@ describe('attendance durable draft integration', () => {
     await vi.waitFor(() => expect(serverFailure).toHaveBeenCalledTimes(2));
     await act(async () => { await retry; });
     expect(serverFailure.mock.calls[1][0]).toEqual(firstPayload);
+    await act(async () => renderer.unmount());
+  });
+
+  it('resolves an uncertain snapshot after roster removal without live-draft validation', async () => {
+    const uncertain = vi.fn().mockRejectedValue({ request: {}, message: 'Network Error' });
+    let renderer!: ReactTestRenderer;
+    await act(async () => {
+      renderer = create(createElement(Consumer, { currentRecords: records, onSave: uncertain }));
+      await Promise.resolve();
+    });
+    await act(async () => latest!.markAll('PRESENT'));
+    await act(async () => { await latest!.save(); });
+    const exact = uncertain.mock.calls[0][0] as BulkAttendanceData;
+    await act(async () => latest!.updateNotes(2, 'Newer note for removed learner'));
+    const resolved = vi.fn().mockResolvedValue(successfulResponse);
+    await act(async () => {
+      renderer.update(createElement(Consumer, {
+        currentRecords: [records[0]], onSave: resolved, readOnly: true,
+      }));
+    });
+    expect(latest!.draftProtection.hasConflicts).toBe(true);
+    await act(async () => { await latest!.draftProtection.resolvePendingOperation(); });
+    expect(resolved).toHaveBeenCalledWith(exact);
+    expect(latest!.draftProtection.hasPendingOperation).toBe(false);
+    expect(latest!.draftProtection.hasChanges).toBe(true);
+    await act(async () => latest!.draftProtection.discard());
+    expect(latest!.draftProtection.hasChanges).toBe(false);
+    await act(async () => renderer.unmount());
+  });
+
+  it('confirms persistence again before every retry and sends only after storage recovers', async () => {
+    const memory = createMemoryClassroomDraftStorage();
+    let storageAvailable = false;
+    setClassroomDraftStorageForTests({
+      ...memory,
+      save: async (...args) => {
+        if (!storageAvailable) throw new Error('Device storage failed.');
+        return memory.save(...args);
+      },
+    });
+    const onSave = vi.fn().mockResolvedValue(successfulResponse);
+    let renderer!: ReactTestRenderer;
+    await act(async () => {
+      renderer = create(createElement(Consumer, { currentRecords: records, onSave }));
+      await Promise.resolve();
+    });
+    await act(async () => latest!.markAll('PRESENT'));
+    await act(async () => { await latest!.save(); });
+    await act(async () => { await latest!.save(); });
+    expect(onSave).not.toHaveBeenCalled();
+    expect(latest!.draftProtection.hasPendingOperation).toBe(true);
+
+    storageAvailable = true;
+    await act(async () => { await latest!.save(); });
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSave.mock.calls[0][0].attendance_records).toEqual([
+      { student_id: 1, status: 'PRESENT', notes: '' },
+      { student_id: 2, status: 'PRESENT', notes: '' },
+    ]);
+    await act(async () => renderer.unmount());
+  });
+
+  it('retires a denied pending operation without erasing the editable draft', async () => {
+    const denied = vi.fn().mockRejectedValue({
+      response: { status: 403, data: { error: { code: 'permission_denied' } } },
+    });
+    let renderer!: ReactTestRenderer;
+    await act(async () => {
+      renderer = create(createElement(Consumer, { currentRecords: records, onSave: denied }));
+      await Promise.resolve();
+    });
+    await act(async () => latest!.markAll('PRESENT'));
+    await act(async () => { await latest!.save(); });
+
+    expect(denied).toHaveBeenCalledTimes(1);
+    expect(latest!.draftProtection.hasPendingOperation).toBe(false);
+    expect(latest!.draftProtection.hasChanges).toBe(true);
+    expect(latest!.draft[1].status).toBe('PRESENT');
     await act(async () => renderer.unmount());
   });
 

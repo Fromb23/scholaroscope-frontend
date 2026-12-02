@@ -1,9 +1,9 @@
 # Classroom draft protection
 
-The shared classroom draft foundation protects attendance and assessment-score
-input on the current device. Attendance additionally adopts the backend shared
-mutation-consistency contract; assessment scores retain their existing draft and
-bulk-save contract. MySQL and authorized domain services remain authoritative.
+The shared classroom draft foundation protects attendance, assessment-score
+input, and assignment marking on the current device. All three adopted saves
+use the backend shared mutation-consistency contract. MySQL and authorized
+domain services remain authoritative.
 The browser does not auto-submit, replay, or background-synchronize academic
 writes.
 
@@ -38,11 +38,11 @@ base server value and local value, preserving property absence, explicit null,
 and empty string. It does not store names, rosters, tokens, credentials,
 permissions, capability snapshots, or complete API responses.
 
-For attendance only, the same scoped envelope may also contain one pending
-operation: immutable operation ID, expected server register revision, exact full
-register request content, submitted draft snapshot and creation time. It remains
-scoped by user, organization, `attendance` domain and session target. It contains
-no authority snapshot; every retry is reauthorized by the server.
+For each adopted workflow, the same scoped envelope may also contain one pending
+operation: immutable operation ID, expected server register revision, exact
+request content, submitted draft snapshot and creation time. It remains scoped
+by user, organization, domain and target. It contains no authority snapshot;
+every retry is reauthorized by the server.
 
 The shared layer owns:
 
@@ -111,6 +111,33 @@ is no timer, polling loop, service-worker write or automatic retry. A definitive
 4xx rejection other than timeout/throttling retires only the pending operation
 metadata and keeps the editable draft.
 
+Every manual attempt, including a retry after a failed IndexedDB transaction,
+performs a fresh CAS write and waits for that exact immutable operation before
+sending. A rejected storage promise no longer poisons later deliberate writes.
+The shared layer verifies that the operation ID and exact content in the
+snapshot being persisted still match the domain request. All three adapters use
+that check; none treats React state or a prior storage attempt as persistence
+evidence. Each attempt also captures the current actor/organization/domain/
+target generation and refuses to acknowledge a response after that authority
+scope changes.
+Pending resolution runs before live roster completeness, conflict and lifecycle
+validation. An explicit Resolve pending save action remains available while
+ordinary Save is disabled. The server still rechecks current authorization;
+revocation cannot disclose a receipt or erase the editable draft.
+
+Assessment score entry uses the same pending-operation lifecycle with its
+domain-owned sparse payload and score-register revision. Individual assignment
+review uses `assignment-marking` scoped to the assignment; instructor group-work
+review uses `assignment-group-marking` scoped to the protected group target
+while retaining the assignment marking revision boundary. This prevents an
+always-mounted bulk-review adapter from competing with a group-review adapter
+for one device key. One-submission saves, bulk marking and each group review
+remain one HTTP mutation. No background replay, polling,
+service-worker academic write or automatic network retry was added.
+Focused adapter regressions cover storage failure followed by deliberate retry
+and exact pending-operation restoration after reload for attendance, assessment
+scores and assignment marking.
+
 A receipt replay is historical evidence and is never applied as current session
 state. The session hook refreshes authoritative detail before updating the
 screen, so a late replay cannot regress a later correction or lifecycle change.
@@ -153,7 +180,9 @@ The request graph is unchanged:
 | --- | ---: | ---: |
 | Edit, persist, hydrate, reconcile | 0 | 0 |
 | Save attendance | 0 | 1 protected bulk request |
-| Save assessment scores | 0 | 1 existing bulk request |
+| Save assessment scores | 0 | 1 protected bulk request |
+| Save individual/simple-group assignment marking | 0 | 1 protected bulk-review request |
+| Save instructor group-work review | 0 | 1 protected group-review request |
 
 UTF-8 JSON measurements use synthetic version-1 envelopes with two dirty fields
 per row. They measure serialized input size, not IndexedDB allocation, browser
@@ -191,8 +220,9 @@ migrations are forward-only.
 The shared draft layer still does not provide offline login, guaranteed
 cold-start workspace access, background replay, permanent storage or cross-device
 draft synchronization. Attendance now prevents a stale protected write at the
-server and recognizes accepted retries for the published receipt horizon, but
-assessment-score drafts do not yet adopt that server revision/receipt contract.
+server and recognizes accepted retries for the published receipt horizon.
+Assessment-score and individual/group-assignment drafts use the same server
+revision/receipt contract.
 The service worker continues to bypass API writes. IndexedDB remains same-origin
 local storage and hard browser-data deletion can remove unresolved operation
 metadata. If the user has lost both local metadata and the response, they must

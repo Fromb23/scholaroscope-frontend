@@ -184,6 +184,7 @@ export interface Assessment {
   objective_snapshot: AssessmentObjectiveSnapshot;
   participation_mode: AssessmentParticipationMode;
   status: AssessmentStatus;
+  score_revision?: number;
   status_display: string;
   scores_count: number;
   entered_score_evidence_count?: number;
@@ -423,6 +424,8 @@ export function isLearnerAssessmentDetail(
 
 export interface BulkScoreData {
   assessment: number;
+  operation_id?: string;
+  expected_revision?: number;
   scores: {
     student_id: number;
     score?: number | null;
@@ -436,6 +439,16 @@ export interface BulkScoreData {
 
 export interface BulkScoreResponse {
   detail: string;
+  score_revision?: number;
+  changed_score_ids?: number[];
+  mutation?: {
+    operation_id: string;
+    replayed: boolean;
+    accepted_revision: number;
+    current_revision: number;
+    response_is_current: boolean;
+    receipt_guaranteed_until: string;
+  };
   scores: AssessmentScore[];
 }
 
