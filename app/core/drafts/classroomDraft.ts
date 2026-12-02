@@ -4,7 +4,11 @@ export const CLASSROOM_DRAFT_SCHEMA_VERSION = 1;
 export const CLASSROOM_DRAFT_LIMIT_PER_USER = 50;
 export const CLASSROOM_DRAFT_WRITE_DELAY_MS = 200;
 
-export type ClassroomDraftDomain = 'attendance' | 'assessment-scores';
+export type ClassroomDraftDomain =
+  | 'attendance'
+  | 'assessment-scores'
+  | 'assignment-marking'
+  | 'assignment-group-marking';
 
 export interface ClassroomDraftScope {
   userId: number;
@@ -83,13 +87,36 @@ export function classroomDraftKey(scope: ClassroomDraftScope): string {
   return [scope.userId, scope.organizationId, scope.domain, scope.recordId].join(':');
 }
 
+export function assertExactPendingOperation(
+  snapshot: ClassroomDraftSnapshot,
+  operationId: string,
+  content: unknown,
+): PendingMutationOperation {
+  const pending = snapshot.payload.pendingOperation;
+  if (
+    !pending
+    || pending.operationId !== operationId
+    || JSON.stringify(pending.content) !== JSON.stringify(content)
+  ) {
+    throw new DraftStorageUnavailableError(
+      'The pending classroom operation changed before it could be protected.'
+    );
+  }
+  return pending;
+}
+
 export function isClassroomDraftScope(value: unknown): value is ClassroomDraftScope {
   if (!value || typeof value !== 'object') return false;
   const scope = value as Partial<ClassroomDraftScope>;
   return Number.isInteger(scope.userId)
     && Number.isInteger(scope.organizationId)
     && Number.isInteger(scope.recordId)
-    && (scope.domain === 'attendance' || scope.domain === 'assessment-scores');
+    && (
+      scope.domain === 'attendance'
+      || scope.domain === 'assessment-scores'
+      || scope.domain === 'assignment-marking'
+      || scope.domain === 'assignment-group-marking'
+    );
 }
 
 export function isDraftFieldChange(value: unknown): value is DraftFieldChange {
@@ -509,6 +536,58 @@ export function useClassroomDraft({ scope, enabled, workspaceGeneration, validat
     setLocalRevision(nextRevision);
   }, []);
 
+  const recordStorageFailure = useCallback((error: unknown) => {
+    if (error instanceof DraftStorageConflictError) setStorageState('conflict');
+    else if (error instanceof DraftStorageLimitError) setStorageState('limit-reached');
+    else setStorageState('unavailable');
+    setStorageMessage(error instanceof Error ? error.message : 'Local draft protection failed.');
+  }, []);
+
+  const persistSnapshot = useCallback(async (snapshot: ClassroomDraftSnapshot, timeoutMs = 2000) => {
+    if (!enabled || !scope || !scopeKey || !hydratedRef.current || scopeRef.current !== authorityKey) {
+      throw new DraftStorageConflictError('The workspace changed before this save was protected.');
+    }
+    const requestedAuthorityKey = authorityKey;
+    setStorageState('saving');
+    const write = operationRef.current.catch(() => undefined).then(async () => {
+      if (scopeRef.current !== requestedAuthorityKey) {
+        throw new DraftStorageConflictError('The workspace changed before this save was protected.');
+      }
+      const envelope: ClassroomDraftEnvelope = {
+        schemaVersion: CLASSROOM_DRAFT_SCHEMA_VERSION,
+        key: scopeKey,
+        scope,
+        storageRevision: storageRevisionRef.current,
+        localRevision: snapshot.localRevision,
+        updatedAt: new Date().toISOString(),
+        payload: clone(snapshot.payload),
+      };
+      storageRevisionRef.current = await storageDriver.save(
+        envelope, storageRevisionRef.current, fenceRef.current,
+      );
+      if (scopeRef.current !== requestedAuthorityKey) {
+        throw new DraftStorageConflictError('The workspace changed before this save was protected.');
+      }
+      persistedRevisionRef.current = Math.max(persistedRevisionRef.current, snapshot.localRevision);
+      setPersistedRevision((current) => Math.max(current, snapshot.localRevision));
+      setStorageState('saved');
+      setStorageMessage(null);
+    });
+    operationRef.current = write.catch(() => undefined);
+    try {
+      await Promise.race([
+        write,
+        new Promise<never>((_, reject) => globalThis.setTimeout(
+          () => reject(new DraftStorageUnavailableError('The save could not be protected on this device in time. Try again.')),
+          timeoutMs,
+        )),
+      ]);
+    } catch (error) {
+      if (scopeRef.current === requestedAuthorityKey) recordStorageFailure(error);
+      throw error;
+    }
+  }, [authorityKey, enabled, recordStorageFailure, scope, scopeKey]);
+
   useEffect(() => {
     if (!enabled || !scope || !scopeKey || !hydratedRef.current || localRevision <= persistedRevision) return;
     const requestedScopeKey = scopeKey;
@@ -517,7 +596,7 @@ export function useClassroomDraft({ scope, enabled, workspaceGeneration, validat
     const scheduledPayload = clone(payload);
     setStorageState('saving');
     const timer = globalThis.setTimeout(() => {
-      operationRef.current = operationRef.current.then(async () => {
+      const write = operationRef.current.catch(() => undefined).then(async () => {
         if (scopeRef.current !== requestedAuthorityKey) return;
         if (!draftHasChanges(scheduledPayload)) {
           await storageDriver.remove(scope, storageRevisionRef.current, fenceRef.current);
@@ -542,16 +621,14 @@ export function useClassroomDraft({ scope, enabled, workspaceGeneration, validat
         setPersistedRevision((current) => Math.max(current, scheduledRevision));
         persistedRevisionRef.current = Math.max(persistedRevisionRef.current, scheduledRevision);
         setStorageState('saved');
-      }).catch((error: unknown) => {
+      });
+      operationRef.current = write.catch((error: unknown) => {
         if (scopeRef.current !== requestedAuthorityKey) return;
-        if (error instanceof DraftStorageConflictError) setStorageState('conflict');
-        else if (error instanceof DraftStorageLimitError) setStorageState('limit-reached');
-        else setStorageState('unavailable');
-        setStorageMessage(error instanceof Error ? error.message : 'Local draft protection failed.');
+        recordStorageFailure(error);
       });
     }, CLASSROOM_DRAFT_WRITE_DELAY_MS);
     return () => globalThis.clearTimeout(timer);
-  }, [authorityKey, enabled, localRevision, payload, persistedRevision, scope, scopeKey]);
+  }, [authorityKey, enabled, localRevision, payload, persistedRevision, recordStorageFailure, scope, scopeKey]);
 
   const hasChanges = draftHasChanges(payload);
   const hasConflicts = useMemo(() => Object.values(payload.rows).some((fields) => (
@@ -591,6 +668,16 @@ export function useClassroomDraft({ scope, enabled, workspaceGeneration, validat
     payload: clone(payloadRef.current),
   }), []);
 
+  const captureAuthority = useCallback(() => scopeRef.current, []);
+
+  const assertCurrentAuthority = useCallback((capturedAuthority: string | null) => {
+    if (!capturedAuthority || scopeRef.current !== capturedAuthority) {
+      throw new DraftStorageConflictError(
+        'The workspace changed while this save was in flight. Refresh the current workspace before continuing.'
+      );
+    }
+  }, []);
+
   const waitUntilPersisted = useCallback(async (revision: number, timeoutMs = 2000) => {
     const startedAt = Date.now();
     while (persistedRevisionRef.current < revision) {
@@ -620,7 +707,10 @@ export function useClassroomDraft({ scope, enabled, workspaceGeneration, validat
     payload,
     updatePayload,
     snapshot,
+    captureAuthority,
+    assertCurrentAuthority,
     waitUntilPersisted,
+    persistSnapshot,
     acknowledge,
     discard,
     keepLocal,

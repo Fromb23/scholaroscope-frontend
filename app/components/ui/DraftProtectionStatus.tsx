@@ -36,7 +36,7 @@ export function DraftProtectionStatus({
   const label = storageConflict
     ? 'A newer device draft exists in another tab. Reload this page to review it; this tab cannot overwrite it.'
     : hasPendingOperation
-    ? 'An earlier attendance save has an uncertain outcome. Use Save again to confirm that exact save before starting another.'
+    ? 'An earlier classroom save has an uncertain outcome. Resolve that exact save before starting another.'
     : hasConflicts
     ? 'Draft needs attention before it can overwrite changed school records.'
     : unavailable

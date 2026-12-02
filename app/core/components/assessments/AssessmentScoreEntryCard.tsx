@@ -23,8 +23,10 @@ interface AssessmentScoreEntryCardProps {
         message: string | null;
         hasChanges: boolean;
         hasConflicts: boolean;
+        hasPendingOperation: boolean;
         discard: () => void;
         keepLocal: () => void;
+        resolvePendingOperation: () => Promise<void>;
     };
     loading: boolean;
     readOnly: boolean;
@@ -89,6 +91,11 @@ export function AssessmentScoreEntryCard({
                         )}
                     </div>
                     <div className="flex shrink-0 flex-wrap gap-2">
+                        {draftProtection.hasPendingOperation && (
+                            <Button size="sm" variant="secondary" onClick={() => { void draftProtection.resolvePendingOperation(); }} disabled={saving}>
+                                {saving ? 'Resolving…' : 'Resolve pending save'}
+                            </Button>
+                        )}
                         {!readOnly && canSave && (
                             <Button size="sm" onClick={onSave} disabled={saving}>
                                 <Save className="h-4 w-4 sm:mr-1.5" />

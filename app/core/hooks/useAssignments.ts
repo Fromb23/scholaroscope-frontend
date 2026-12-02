@@ -11,8 +11,14 @@ import {
 import { lessonPlanAPI } from '@/app/core/api/lessonPlans';
 import { sessionAPI } from '@/app/core/api/sessions';
 import { useInstructorCohortAccess } from '@/app/core/hooks/useInstructorCohortAccess';
+import { useAuth } from '@/app/context/AuthContext';
+import {
+    acknowledgeDraft,
+    assertExactPendingOperation,
+    useClassroomDraft,
+} from '@/app/core/drafts/classroomDraft';
 import { assignmentKeys, dashboardKeys } from '@/app/core/lib/queryKeys';
-import { getStableClientMutationId } from '@/app/core/lib/clientMutationId';
+import { createClientMutationId, getStableClientMutationId } from '@/app/core/lib/clientMutationId';
 import { withOperationalScope } from '@/app/core/lib/academicScope';
 import { emitLessonPlanDataChanged } from '@/app/core/lib/lessonPlanEvents';
 import { emitSessionDataChanged } from '@/app/core/lib/sessionEvents';
@@ -644,13 +650,99 @@ export function useAssignmentGroupWorkReview(groupId: number | null, options?: U
     };
 }
 
-export function useSaveAssignmentGroupWorkReview() {
+export function useSaveAssignmentGroupWorkReview(
+    assignmentId: number | null,
+    groupId: number | null,
+    markingRevision: number | null,
+) {
     const queryClient = useQueryClient();
-    return useMutation({
-        mutationFn: ({ groupId, data }: { groupId: number; data: AssignmentGroupWorkReviewPayload }) =>
-            assignmentGroupAPI.saveWorkReview(groupId, data),
+    const { user, activeOrg, workspaceGeneration } = useAuth();
+    const protection = useClassroomDraft({
+        scope: user?.id && activeOrg?.id && assignmentId && groupId
+            ? { userId: user.id, organizationId: activeOrg.id, domain: 'assignment-group-marking', recordId: groupId }
+            : null,
+        enabled: Boolean(user?.id && activeOrg?.id && assignmentId && groupId),
+        workspaceGeneration,
+        validate: (payload) => {
+            const pending = payload.pendingOperation;
+            if (!pending) return true;
+            const content = pending.content as {
+                assignmentId?: unknown;
+                groupId?: unknown;
+                data?: AssignmentGroupWorkReviewPayload;
+            };
+            return content.assignmentId === assignmentId
+                && content.groupId === groupId
+                && content.data?.operation_id === pending.operationId
+                && content.data?.expected_revision === pending.expectedRevision;
+        },
+    });
+    const mutation = useMutation({
+        mutationFn: async ({ groupId, data }: { groupId: number; data: AssignmentGroupWorkReviewPayload }) => {
+            const capturedAuthority = protection.captureAuthority();
+            const existing = protection.payload.pendingOperation;
+            const submitted = existing?.submittedDraft ?? protection.snapshot();
+            const stored = existing?.content as {
+                assignmentId: number;
+                groupId: number;
+                data: AssignmentGroupWorkReviewPayload;
+            } | undefined;
+            const exact = stored ?? {
+                assignmentId: assignmentId!,
+                groupId,
+                data: {
+                    ...data,
+                    operation_id: createClientMutationId('assignment-group-work-review'),
+                    expected_revision: markingRevision ?? 0,
+                },
+            };
+            if (!existing) {
+                protection.updatePayload((current) => ({
+                    ...current,
+                    pendingOperation: {
+                        operationId: exact.data.operation_id!,
+                        expectedRevision: exact.data.expected_revision!,
+                        content: exact,
+                        submittedDraft: submitted,
+                        createdAt: new Date().toISOString(),
+                    },
+                }));
+            }
+            try {
+                const protectedSnapshot = protection.snapshot();
+                assertExactPendingOperation(protectedSnapshot, exact.data.operation_id!, exact);
+                await protection.persistSnapshot(protectedSnapshot);
+                const result = await assignmentGroupAPI.saveWorkReview(exact.groupId, exact.data);
+                protection.assertCurrentAuthority(capturedAuthority);
+                protection.updatePayload((current) => {
+                    const acknowledged = acknowledgeDraft(current, submitted.payload);
+                    if (acknowledged.pendingOperation?.operationId !== exact.data.operation_id) return acknowledged;
+                    const next = { ...acknowledged };
+                    delete next.pendingOperation;
+                    return next;
+                });
+                return result;
+            } catch (error) {
+                const apiError = error as ApiError;
+                const responseStatus = apiError.response?.status;
+                const definitive = typeof responseStatus === 'number'
+                    && responseStatus >= 400 && responseStatus < 500
+                    && ![408, 425, 429].includes(responseStatus);
+                if (definitive) {
+                    protection.updatePayload((current) => {
+                        if (current.pendingOperation?.operationId !== exact.data.operation_id) return current;
+                        const next = { ...current };
+                        delete next.pendingOperation;
+                        return next;
+                    });
+                }
+                throw error;
+            }
+        },
         onSuccess: async (result, variables) => {
-            queryClient.setQueryData(assignmentKeys.groupWorkReview(variables.groupId), result);
+            if (result.mutation?.response_is_current !== false) {
+                queryClient.setQueryData(assignmentKeys.groupWorkReview(variables.groupId), result);
+            }
             await invalidateAssignmentGroupDependencies(
                 queryClient,
                 result.group.assignment,
@@ -659,6 +751,16 @@ export function useSaveAssignmentGroupWorkReview() {
             );
         },
     });
+    const pending = protection.payload.pendingOperation?.content as {
+        assignmentId: number;
+        groupId: number;
+        data: AssignmentGroupWorkReviewPayload;
+    } | undefined;
+    return {
+        ...mutation,
+        hasPendingOperation: Boolean(pending),
+        resolvePendingOperation: async () => pending ? mutation.mutateAsync(pending) : null,
+    };
 }
 
 export function useAssignmentEvaluations(
@@ -1509,10 +1611,26 @@ export function useCreateAssignmentEvaluation() {
     });
 }
 
-export function useAssignmentBulkReview() {
+export function useAssignmentBulkReview(assignmentId: number | null, markingRevision: number | null) {
     const queryClient = useQueryClient();
+    const { user, activeOrg, workspaceGeneration } = useAuth();
+    const protectionScopeAssignmentId = assignmentId;
+    const protection = useClassroomDraft({
+        scope: user?.id && activeOrg?.id && assignmentId
+            ? { userId: user.id, organizationId: activeOrg.id, domain: 'assignment-marking', recordId: assignmentId }
+            : null,
+        enabled: Boolean(user?.id && activeOrg?.id && assignmentId),
+        workspaceGeneration,
+        validate: (payload) => {
+            const pending = payload.pendingOperation;
+            if (!pending) return true;
+            const content = pending.content as { assignmentId?: unknown; data?: { expected_revision?: unknown } };
+            return content.assignmentId === assignmentId
+                && content.data?.expected_revision === pending.expectedRevision;
+        },
+    });
 
-    return useMutation({
+    const mutation = useMutation({
         mutationFn: async ({
             assignmentId,
             data,
@@ -1521,21 +1639,85 @@ export function useAssignmentBulkReview() {
             data: AssignmentBulkReviewPayload;
         }): Promise<AssignmentBulkReviewResponse> => {
             try {
-                return await assignmentsAPI.bulkReview(assignmentId, {
-                    ...data,
-                    clientMutationId: getStableClientMutationId(
-                        { assignmentId, ...data },
-                        'assignment-bulk-review'
-                    ),
+                if (assignmentId !== protectionScopeAssignmentId) {
+                    throw new Error('The assignment changed before this marking save could start.');
+                }
+                const capturedAuthority = protection.captureAuthority();
+                const existing = protection.payload.pendingOperation;
+                const submitted = existing?.submittedDraft ?? protection.snapshot();
+                const content = existing?.content as { assignmentId: number; data: AssignmentBulkReviewPayload } | undefined;
+                const exact = content ?? {
+                    assignmentId,
+                    data: {
+                        ...data,
+                        expected_revision: markingRevision ?? data.expected_revision,
+                        operation_id: createClientMutationId('assignment-bulk-review'),
+                    },
+                };
+                if (!existing) {
+                    protection.updatePayload((current) => ({
+                        ...current,
+                        pendingOperation: {
+                            operationId: exact.data.operation_id!,
+                            expectedRevision: exact.data.expected_revision,
+                            content: exact,
+                            submittedDraft: submitted,
+                            createdAt: new Date().toISOString(),
+                        },
+                    }));
+                }
+                const protectedSnapshot = protection.snapshot();
+                assertExactPendingOperation(
+                    protectedSnapshot,
+                    exact.data.operation_id!,
+                    exact,
+                );
+                await protection.persistSnapshot(protectedSnapshot);
+                const response = await assignmentsAPI.bulkReview(exact.assignmentId, exact.data);
+                protection.assertCurrentAuthority(capturedAuthority);
+                protection.updatePayload((current) => {
+                    const acknowledged = acknowledgeDraft(current, submitted.payload);
+                    if (acknowledged.pendingOperation?.operationId !== exact.data.operation_id) return acknowledged;
+                    const next = { ...acknowledged };
+                    delete next.pendingOperation;
+                    return next;
                 });
+                return response;
             } catch (err) {
-                throw new Error(resolveErrorMessage(err as ApiError, 'Failed to apply bulk assignment review.'));
+                const apiError = err as ApiError;
+                const status = apiError.response?.status;
+                const definitive = typeof status === 'number'
+                    && status >= 400 && status < 500 && ![408, 425, 429].includes(status);
+                if (definitive) {
+                    const operationId = protection.snapshot().payload.pendingOperation?.operationId;
+                    if (operationId) {
+                        protection.updatePayload((current) => {
+                            if (current.pendingOperation?.operationId !== operationId) return current;
+                            const next = { ...current };
+                            delete next.pendingOperation;
+                            return next;
+                        });
+                    }
+                }
+                throw apiError;
             }
         },
         onSuccess: async (_, variables) => {
             await invalidateAssignmentDependencies(queryClient, variables.assignmentId);
         },
     });
+    const pending = protection.payload.pendingOperation?.content as {
+        assignmentId: number;
+        data: AssignmentBulkReviewPayload;
+    } | undefined;
+    return {
+        ...mutation,
+        hasPendingOperation: Boolean(pending),
+        resolvePendingOperation: async () => {
+            if (!pending) return null;
+            return mutation.mutateAsync(pending);
+        },
+    };
 }
 
 export function useUpdateAssignmentEvaluation() {

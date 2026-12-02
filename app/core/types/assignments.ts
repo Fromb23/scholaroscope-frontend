@@ -87,6 +87,7 @@ export interface AssignmentLifecycleState {
     stage: AssignmentLifecycleStage;
     teacher_stage_label: string;
     status: AssignmentStatus;
+    marking_revision?: number;
     next_action: AssignmentLifecycleNextAction;
     next_action_label: string;
     next_action_description: string;
@@ -184,6 +185,7 @@ export interface Assignment {
     starts_at: string | null;
     due_at: string | null;
     status: AssignmentStatus;
+    marking_revision?: number;
     delivery_mode: AssignmentDeliveryMode;
     group_workflow_mode?: AssignmentGroupWorkflowMode;
     evaluation_type: AssignmentEvaluationType;
@@ -841,6 +843,8 @@ export interface AssignmentGroupEvaluationUpdatePayload {
 }
 
 export interface AssignmentGroupWorkReviewPayload extends ClientMutationFields {
+    operation_id?: string;
+    expected_revision?: number;
     action: 'SAVE_DRAFT' | 'COMPLETE';
     evaluation_type?: AssignmentEvaluationType;
     numeric_score?: number | null;
@@ -861,9 +865,13 @@ export interface AssignmentGroupWorkReviewResult {
     submitted_group_work: AssignmentGroupSubmission | null;
     evaluation: AssignmentGroupEvaluation | null;
     created_compatibility_record: boolean;
+    marking_revision?: number;
+    mutation?: AssignmentBulkReviewResponse['mutation'];
 }
 
 export interface AssignmentBulkReviewPayload extends ClientMutationFields {
+    operation_id?: string;
+    expected_revision: number;
     submission_ids?: number[];
     group_submission_ids?: number[];
     evaluation_type: AssignmentEvaluationType;
@@ -879,6 +887,15 @@ export interface AssignmentBulkReviewResponse {
     delivery_mode: AssignmentDeliveryMode;
     affected_count: number;
     evaluations: Array<AssignmentEvaluation | AssignmentGroupEvaluation>;
+    marking_revision: number;
+    mutation: {
+        operation_id: string;
+        replayed: boolean;
+        accepted_revision: number;
+        current_revision: number;
+        response_is_current: boolean;
+        receipt_guaranteed_until: string;
+    };
 }
 
 export interface AssignmentGroupEvaluationFilters {

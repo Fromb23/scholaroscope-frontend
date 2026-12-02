@@ -39,7 +39,11 @@ export function AssignmentGroupReviewForm({
   assignment, group, evaluation = null, rubricLevels = [], onSaved, onSaveAndNext,
   pending = false, readOnly = false,
 }: Props) {
-  const mutation = useSaveAssignmentGroupWorkReview();
+  const mutation = useSaveAssignmentGroupWorkReview(
+    assignment.id,
+    group.id,
+    assignment.marking_revision ?? 0,
+  );
   const [numericScore, setNumericScore] = useState('');
   const [rubricLevel, setRubricLevel] = useState('');
   const [competencyState, setCompetencyState] = useState('');
@@ -148,6 +152,14 @@ export function AssignmentGroupReviewForm({
   return (
     <section className="space-y-4 rounded-lg border theme-border p-4" aria-labelledby="group-review-heading">
       <h3 id="group-review-heading" tabIndex={-1} className="scroll-mt-28 text-base font-semibold theme-text">Review group work</h3>
+      {mutation.hasPendingOperation ? (
+        <div className="flex items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          <span>An earlier group review has an uncertain outcome. Resolve that exact save before continuing.</span>
+          <Button type="button" size="sm" variant="secondary" disabled={saving} onClick={() => { void mutation.resolvePendingOperation(); }}>
+            {saving ? 'Resolving…' : 'Resolve pending save'}
+          </Button>
+        </div>
+      ) : null}
       {assignment.evaluation_type === 'NUMERIC' ? (
         <Input ref={(node) => { fieldRefs.current.numeric_score = node; }} id="group-review-numeric-score" label="Numeric score" type="number" min="0" max={assignment.total_marks ?? undefined} value={numericScore} error={fieldErrors.numeric_score} onChange={(event) => { setNumericScore(event.target.value); clearFieldError('numeric_score'); }} {...common} />
       ) : null}

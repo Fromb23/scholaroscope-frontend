@@ -268,7 +268,7 @@ export default function CohortAssignmentDetailPage() {
   const archiveMutation = useArchiveAssignment();
   const reopenLearnerWorkMutation = useReopenLearnerWork();
   const restoreToReviewMutation = useRestoreAssignmentToReview();
-  const bulkReviewMutation = useAssignmentBulkReview();
+  const bulkReviewMutation = useAssignmentBulkReview(assignment?.id ?? null, assignment?.marking_revision ?? null);
   const deleteMutation = useDeleteAssignment();
   const restoreEvidenceMutation = useRestoreAssignmentEvidence();
   const deleteRecordMutation = useDeleteAssignmentRecord();
@@ -944,6 +944,7 @@ export default function CohortAssignmentDetailPage() {
     const payload: AssignmentBulkReviewPayload = {
       submission_ids: pendingIds,
       evaluation_type: assignment.evaluation_type,
+      expected_revision: assignment.marking_revision ?? 0,
     };
     if (assignment.evaluation_type === 'NUMERIC') {
       const score = window.prompt(`Numeric score for ${pendingIds.length} pending response(s):`);
@@ -1578,6 +1579,7 @@ export default function CohortAssignmentDetailPage() {
             </div>
 
             <AssignmentReviewForm
+              reviewMutation={bulkReviewMutation}
               assignment={assignment}
               submission={selectedReviewSubmission}
               evaluation={selectedReviewEvaluation}
@@ -1672,6 +1674,7 @@ export default function CohortAssignmentDetailPage() {
               </p>
             </div>
             <AssignmentReviewForm
+              reviewMutation={bulkReviewMutation}
               assignment={assignment}
               submission={selectedReviewSubmission}
               evaluation={selectedReviewEvaluation}

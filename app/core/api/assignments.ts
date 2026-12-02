@@ -473,7 +473,7 @@ export const assignmentGroupAPI = {
     ): Promise<AssignmentGroupWorkReviewResult> => {
         const response = await apiClient.post<AssignmentGroupWorkReviewResult>(
             `${ASSIGNMENT_GROUPS_BASE}/${groupId}/review-group-work/`,
-            withClientMutationId(data, 'assignment-group-work-review')
+            data
         );
         return response.data;
     },
