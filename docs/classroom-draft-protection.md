@@ -1,5 +1,13 @@
 # Classroom draft protection
 
+Project evaluation commands persist the exact definition, task, group roster,
+participant and learner lifecycle versions alongside the scores and operation
+ID. A conflict leaves editor input intact while project queries refresh; the
+next deliberate save constructs a new command from the refreshed context.
+Receipt replay still reports historical evidence and is followed by a live
+refresh. The backend migration for task and participant revisions must be
+applied before this client is deployed.
+
 The shared classroom draft foundation protects attendance, assessment-score
 input, and assignment marking on the current device. All three adopted saves
 use the backend shared mutation-consistency contract. MySQL and authorized

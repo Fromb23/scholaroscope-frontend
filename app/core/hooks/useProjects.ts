@@ -278,14 +278,14 @@ export function useProjectResourceMutations(deploymentId: number) {
       if (command === 'create') return projectsAPI.createEvaluation(payload as ProjectProtectedCommand & { expected_revision: number });
       if (command === 'save') return projectsAPI.saveEvaluationDraft(Number(evaluation), payload as ProjectProtectedCommand & {
         scores: Array<{ criterion: number; awarded_marks: string; feedback?: string }>;
-        evidence_ids: number[]; expected_revision: number;
+        evidence_ids: number[]; expected_revision: number; expected_context: Record<string, unknown>;
       });
       if (command === 'group-save') return projectsAPI.applyGroupEvaluationDraft(payload as ProjectProtectedCommand & {
         expected_revisions: Record<string, number>;
         expected_group_set_revision: number;
       });
-      if (command === 'amend') return projectsAPI.amendEvaluation(Number(evaluation), String(reason ?? ''), content.operation_id, Number(content.expected_revision));
-      if (command === 'finalize') return projectsAPI.finalizeEvaluation(Number(evaluation), content.operation_id, Number(content.expected_revision));
+      if (command === 'amend') return projectsAPI.amendEvaluation(Number(evaluation), String(reason ?? ''), content.operation_id, Number(content.expected_revision), content.expected_context as Record<string, unknown>);
+      if (command === 'finalize') return projectsAPI.finalizeEvaluation(Number(evaluation), content.operation_id, Number(content.expected_revision), content.expected_context as Record<string, unknown>);
       throw new Error('Unsupported protected project evaluation command.');
     },
   });
@@ -370,16 +370,17 @@ export function useProjectResourceMutations(deploymentId: number) {
       ...options,
     }),
     saveEvaluationDraft: useMutation({
-      mutationFn: ({ evaluation, scores, teacher_feedback, evidence_ids, expected_revision }: {
+      mutationFn: ({ evaluation, scores, teacher_feedback, evidence_ids, expected_revision, expected_context }: {
         evaluation: number;
         scores: Array<{ criterion: number; awarded_marks: string; feedback?: string }>;
         teacher_feedback?: string;
         evidence_ids: number[];
         expected_revision: number;
+        expected_context: Record<string, unknown>;
       }) => protectedEvaluation.submit((operationId) => ({
         command: 'save', deployment: deploymentId, evaluation,
         scores, teacher_feedback, evidence_ids,
-        operation_id: operationId, expected_revision,
+        operation_id: operationId, expected_revision, expected_context,
       })) as Promise<ProjectTaskEvaluation>,
       ...options,
     }),
@@ -393,18 +394,18 @@ export function useProjectResourceMutations(deploymentId: number) {
       ...options,
     }),
     amendEvaluation: useMutation({
-      mutationFn: ({ evaluation, reason, expected_revision }: { evaluation: number; reason: string; expected_revision: number }) =>
+      mutationFn: ({ evaluation, reason, expected_revision, expected_context }: { evaluation: number; reason: string; expected_revision: number; expected_context: Record<string, unknown> }) =>
         protectedEvaluation.submit((operationId) => ({
           command: 'amend', deployment: deploymentId, evaluation, reason,
-          operation_id: operationId, expected_revision,
+          operation_id: operationId, expected_revision, expected_context,
         })) as Promise<ProjectTaskEvaluation>,
       ...options,
     }),
     finalizeEvaluation: useMutation({
-      mutationFn: ({ evaluation, expected_revision }: { evaluation: number; expected_revision: number }) =>
+      mutationFn: ({ evaluation, expected_revision, expected_context }: { evaluation: number; expected_revision: number; expected_context: Record<string, unknown> }) =>
         protectedEvaluation.submit((operationId) => ({
           command: 'finalize', deployment: deploymentId, evaluation,
-          operation_id: operationId, expected_revision,
+          operation_id: operationId, expected_revision, expected_context,
         })) as Promise<ProjectTaskEvaluation>,
       ...options,
     }),

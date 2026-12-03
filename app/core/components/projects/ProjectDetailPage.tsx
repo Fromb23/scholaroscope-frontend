@@ -602,6 +602,13 @@ export function ProjectDetailPage() {
                   ) : project.authority.can_finalize && item.status !== 'FINALIZED' ? (
                     <Button size="sm" onClick={() => resources.finalizeEvaluation.mutate({
                       evaluation: item.id, expected_revision: item.revision,
+                      expected_context: {
+                        definition_version_id: project.definition_version,
+                        task_revision: project.task_executions?.find((row) => row.task === item.task)?.configuration_revision ?? -1,
+                        group_set_revision: currentGroups[0]?.group_set_revision ?? null,
+                        participant_revision: (related.participants.data ?? []).find((row) => row.id === item.participant)?.eligibility_revision ?? -1,
+                        learner_lifecycle_version: (related.participants.data ?? []).find((row) => row.id === item.participant)?.learner_lifecycle_version ?? -1,
+                      },
                     })}>
                       Finalize
                     </Button>
@@ -879,6 +886,18 @@ export function ProjectDetailPage() {
             }
             onCancel={closeTaskAction}
             onSubmit={async (payloads) => {
+              const contextFor = (taskId: number, participantId: number, groupRevision: number | null = currentGroups[0]?.group_set_revision ?? null) => {
+                const execution = project.task_executions?.find((row) => row.task === taskId);
+                const participant = (related.participants.data ?? []).find((row) => row.id === participantId);
+                if (!execution || !participant) throw new Error('Refresh the project evaluation context before saving.');
+                return {
+                  definition_version_id: project.definition_version,
+                  task_revision: execution.configuration_revision,
+                  group_set_revision: groupRevision,
+                  participant_revision: participant.eligibility_revision,
+                  learner_lifecycle_version: participant.learner_lifecycle_version,
+                };
+              };
               const savedGroups = new Set<number>();
               for (const payload of payloads) {
                 const { criterion_scores: scores, evidence_ids, ...evaluationPayload } = payload;
@@ -902,21 +921,44 @@ export function ProjectDetailPage() {
                           )?.revision ?? 0,
                         ]),
                     ),
+                    expected_contexts: Object.fromEntries(
+                      payloads
+                        .filter((row) => row.source_group === payload.source_group)
+                        .map((row) => [
+                          String(row.participant),
+                          contextFor(row.task, row.participant,
+                            currentGroups.find((group) => group.id === payload.source_group)?.group_set_revision ?? null),
+                        ]),
+                    ),
                   });
                   continue;
                 }
                 const evaluation = (related.evaluations.data ?? []).find(
                   (item) => item.task === payload.task && item.participant === payload.participant,
-                ) ?? await resources.createEvaluation.mutateAsync(evaluationPayload);
+                ) ?? await resources.createEvaluation.mutateAsync({
+                  ...evaluationPayload,
+                  expected_context: contextFor(payload.task, payload.participant),
+                });
                 await resources.saveEvaluationDraft.mutateAsync({
                   evaluation: evaluation.id, scores, teacher_feedback: payload.teacher_feedback,
                   evidence_ids, expected_revision: evaluation.revision,
+                  expected_context: contextFor(payload.task, payload.participant),
                 });
               }
             }}
             onFinalize={async (evaluation) => {
+              const execution = project.task_executions?.find((row) => row.task === evaluation.task);
+              const participant = (related.participants.data ?? []).find((row) => row.id === evaluation.participant);
+              if (!execution || !participant) throw new Error('Refresh the project evaluation context before finalizing.');
               await resources.finalizeEvaluation.mutateAsync({
                 evaluation: evaluation.id, expected_revision: evaluation.revision,
+                expected_context: {
+                  definition_version_id: project.definition_version,
+                  task_revision: execution.configuration_revision,
+                  group_set_revision: currentGroups[0]?.group_set_revision ?? null,
+                  participant_revision: participant.eligibility_revision,
+                  learner_lifecycle_version: participant.learner_lifecycle_version,
+                },
               });
             }}
           />

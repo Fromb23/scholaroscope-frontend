@@ -199,11 +199,11 @@ export const projectsAPI = {
   ) =>
     (await apiClient.post(`/project-task-evaluations/${evaluation}/criterion-scores/`, payload))
       .data,
-  finalizeEvaluation: async (evaluation: number, operationId: string, expectedRevision: number) =>
+  finalizeEvaluation: async (evaluation: number, operationId: string, expectedRevision: number, expectedContext: Record<string, unknown>) =>
     (
       await apiClient.post<ProjectTaskEvaluation>(
         `/project-task-evaluations/${evaluation}/finalize/`,
-        { operation_id: operationId, expected_revision: expectedRevision },
+        { operation_id: operationId, expected_revision: expectedRevision, expected_context: expectedContext },
       )
     ).data,
   saveEvaluationDraft: async (
@@ -214,6 +214,7 @@ export const projectsAPI = {
       evidence_ids: number[];
       operation_id: string;
       expected_revision: number;
+      expected_context: Record<string, unknown>;
     },
   ) =>
     (
@@ -233,11 +234,11 @@ export const projectsAPI = {
         payload,
       )
     ).data,
-  amendEvaluation: async (evaluation: number, reason: string, operationId: string, expectedRevision: number) =>
+  amendEvaluation: async (evaluation: number, reason: string, operationId: string, expectedRevision: number, expectedContext: Record<string, unknown>) =>
     (
       await apiClient.post<ProjectTaskEvaluation>(
         `/project-task-evaluations/${evaluation}/amend/`,
-        { reason, operation_id: operationId, expected_revision: expectedRevision },
+        { reason, operation_id: operationId, expected_revision: expectedRevision, expected_context: expectedContext },
       )
     ).data,
   classObservations: async (deployment: number) =>
