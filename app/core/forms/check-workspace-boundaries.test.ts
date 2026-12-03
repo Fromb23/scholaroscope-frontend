@@ -34,7 +34,7 @@ const baselineEntry = {
   reason: 'Existing test fixture debt.',
   owner: 'frontend-test',
   priority: 'P0',
-  removeBy: '2026-08-31',
+  removeBy: new Date(Date.now() + 86_400_000).toISOString().slice(0, 10),
 };
 
 describe('workspace boundary checker', () => {

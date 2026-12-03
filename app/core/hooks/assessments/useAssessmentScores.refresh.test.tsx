@@ -50,7 +50,7 @@ describe('assessment score authoritative mutation boundary', () => {
       renderer = create(createElement(QueryClientProvider, { client: queryClient }, createElement(Consumer)));
       await Promise.resolve();
     });
-    await expect(latest!.bulkEntry({ assessment: 4, scores: [{ student_id: 2, score: 18 }] })).resolves.toEqual(authoritative);
+    await expect(latest!.bulkEntry({ assessment: 4, scores: [{ student_id: 2, score: 18 }] })).resolves.toEqual({ scores: authoritative });
     await act(async () => renderer.unmount());
   });
 });

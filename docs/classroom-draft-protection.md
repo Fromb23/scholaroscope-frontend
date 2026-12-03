@@ -311,3 +311,19 @@ The focused subject roster run passed three source assertions and reported
 one pre-existing stale governance helper assertion. Typecheck, changed-file
 lint and the production build passed. The architecture command still stops
 at the settings import from the timetable plugin.
+
+### Continued frontend verification (2026-12-04)
+
+The full frontend suite passes 1,460 tests across 285 files with two workers.
+Typecheck, lint and the production build pass. Accepted new assessment score
+saves apply the returned score revision and score rows without another detail
+or score-list request. Historical pending-operation recovery and definitive
+revision conflicts still refresh live state before reconciliation. Assessment
+creation displays a persistent foreground error beside its submit action.
+
+The settings-to-timetable import check has been addressed by the plugin
+registration path. The architecture chain now reaches the error-copy gate,
+which fails on expired baseline entries and existing error presentation
+findings. No baseline date was extended. The synthetic checker test fixtures
+use a relative future date to exercise count-growth behavior without changing
+the product baseline.

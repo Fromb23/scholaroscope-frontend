@@ -69,7 +69,7 @@ describe('cohort management projection boundary', () => {
     const hookSource = source('app/core/hooks/useAcademic.ts');
 
     expect(hookSource).toContain('subjectTeachingProjectionBoundary');
-    expect(hookSource).toContain('filterByTeachingProjection(allSubjects, allowedSubjectIds, subjectTeachingProjectionBoundary)');
+    expect(hookSource).toMatch(/filterByTeachingProjection\(\s*allSubjects,\s*allowedSubjectIds,\s*subjectTeachingProjectionBoundary,/);
     expect(hookSource).not.toContain('instructorAccess.hasTeachingProjection\n          ? allSubjects.filter');
   });
 

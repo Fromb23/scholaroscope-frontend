@@ -103,6 +103,7 @@ export function useAssessmentDetailPage() {
         reopening,
         deleting,
         refetch,
+        applyScoreRevision,
         activateAssessment,
         finalizeAssessment,
         reopenAssessment,
@@ -603,7 +604,7 @@ export function useAssessmentDetailPage() {
             const protectedSnapshot = draftProtection.snapshot();
             assertExactPendingOperation(protectedSnapshot, content.operation_id, content);
             await draftProtection.persistSnapshot(protectedSnapshot);
-            await bulkEntry(content);
+            const accepted = await bulkEntry(content);
             draftProtection.assertCurrentAuthority(capturedAuthority);
             updateProtectedDraft((current) => {
                 const acknowledged = acknowledgeDraft(current, submitted.payload);
@@ -611,7 +612,7 @@ export function useAssessmentDetailPage() {
                 if (next.pendingOperation?.operationId === content.operation_id) delete next.pendingOperation;
                 return next;
             });
-            await Promise.allSettled([refetch(), refetchScores()]);
+            applyScoreRevision(accepted.score_revision ?? accepted.mutation?.accepted_revision);
             setSaveSuccess('Saved to school records.');
         } catch (error) {
             const apiError = error as ApiError;

@@ -23,6 +23,7 @@ import {
   RubricScale,
   RubricScaleDetail,
   BulkScoreData,
+  BulkScoreResponse,
   StudentScoresResponse,
   AssessmentReviewSummary,
 } from '../types/assessment';
@@ -226,6 +227,11 @@ export const useAssessmentDetail = (assessmentId: number | null) => {
 
   useEffect(() => { void fetchAssessment(); }, [fetchAssessment]);
 
+  const applyScoreRevision = (revision: number | undefined) => {
+    if (revision === undefined) return;
+    setAssessment(previous => previous ? { ...previous, score_revision: revision } : null);
+  };
+
   const activateAssessment = async (): Promise<void> => {
     if (!assessmentId) return;
     const updated = await assessmentAPI.activate(assessmentId);
@@ -274,6 +280,7 @@ export const useAssessmentDetail = (assessmentId: number | null) => {
     assessment, loading, error,
     finalizing, reopening, deleting,
     refetch: fetchAssessment,
+    applyScoreRevision,
     activateAssessment,
     finalizeAssessment,
     reopenAssessment,
@@ -361,7 +368,7 @@ export const useAssessmentScores = (params?: {
     return updated;
   };
 
-  const bulkEntry = async (data: BulkScoreData): Promise<AssessmentScore[]> => {
+  const bulkEntry = async (data: BulkScoreData): Promise<BulkScoreResponse> => {
     const result = await assessmentScoreAPI.bulkEntry(data);
     if (result.mutation?.response_is_current !== false) {
       const updatedById = new Map(result.scores.map(score => [score.id, score]));
@@ -370,7 +377,7 @@ export const useAssessmentScores = (params?: {
     void queryClient.invalidateQueries({ queryKey: dashboardKeys.all }).catch(() => {
       console.warn('Scores were saved, but dependent dashboard data could not be refreshed.');
     });
-    return result.scores;
+    return result;
   };
 
   return {
