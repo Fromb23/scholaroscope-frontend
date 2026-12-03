@@ -891,6 +891,9 @@ export function FineArtsLearnerWorksheetPanel({
                                                             className="theme-input theme-focus-ring w-full rounded-lg px-4 py-3 text-sm"
                                                         />
                                                     </label>
+                                                    {uploadMutation.pendingOperation ? (
+                                                        <p className="text-sm theme-muted">Reselect {uploadMutation.pendingOperation.name} to resolve the pending upload.</p>
+                                                    ) : null}
                                                     {pendingFiles.length > 0 ? (
                                                         <div className="space-y-2 rounded-lg border p-3 theme-border theme-surface-muted">
                                                             {pendingFiles.map((file) => (

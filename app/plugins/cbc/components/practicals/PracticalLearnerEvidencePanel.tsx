@@ -491,6 +491,9 @@ export function PracticalLearnerEvidencePanel({
                                     disabled={!canRecord}
                                     className="block w-full text-sm"
                                 />
+                                {uploadMutation.pendingOperation ? (
+                                    <p className="text-sm theme-muted">Reselect {uploadMutation.pendingOperation.name} to resolve the pending upload.</p>
+                                ) : null}
                                 {pendingFiles.length > 0 ? (
                                     <div className="space-y-1 text-xs theme-muted">
                                         {pendingFiles.map((file) => (

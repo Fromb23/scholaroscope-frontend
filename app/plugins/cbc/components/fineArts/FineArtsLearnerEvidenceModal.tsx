@@ -291,6 +291,9 @@ export function FineArtsLearnerEvidenceModal({
                             <p className="text-sm theme-muted">
                                 Upload portfolio pages, sketches, artwork photos, PDFs, or allowed videos.
                             </p>
+                            {uploadMutation.pendingOperation ? (
+                                <p className="text-sm theme-muted">Reselect {uploadMutation.pendingOperation.name} to resolve the pending upload.</p>
+                            ) : null}
                         </div>
                         <Badge variant="default">{cell?.attachment_count ?? 0} uploaded</Badge>
                     </div>
