@@ -16,6 +16,7 @@ export type ClassroomDraftDomain =
   | 'cbc-evidence'
   | 'cbc-follow-up'
   | 'learner-transition'
+  | 'learner-admission'
   | 'learner-subject-membership';
 
 export interface ClassroomDraftScope {
@@ -134,6 +135,7 @@ export function isClassroomDraftScope(value: unknown): value is ClassroomDraftSc
       || scope.domain === 'cbc-evidence'
       || scope.domain === 'cbc-follow-up'
       || scope.domain === 'learner-transition'
+      || scope.domain === 'learner-admission'
       || scope.domain === 'learner-subject-membership'
     );
 }

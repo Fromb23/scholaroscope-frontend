@@ -135,7 +135,7 @@ export const learnersAPI = {
   },
 
   // Create new student
-  createStudent: async (studentData: StudentFormData) => {
+  createStudent: async (studentData: StudentFormData & { operation_id: string; expected_revision: 0 }) => {
     const { data } = await apiClient.post<Student>('/students/', studentData);
     return data;
   },

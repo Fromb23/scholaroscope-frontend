@@ -1,5 +1,12 @@
 # Classroom draft protection
 
+Learner admission now persists its operation ID and complete bounded form
+content through the protected command adapter before the request. If the HTTP
+result is uncertain, the create screen offers an explicit retry of that exact
+admission even after reload; changed form values cannot replace the pending
+operation. The server rechecks current admission authority before returning a
+historical receipt.
+
 Project evaluation commands persist the exact definition, task, group roster,
 participant and learner lifecycle versions alongside the scores and operation
 ID. A conflict leaves editor input intact while project queries refresh; the

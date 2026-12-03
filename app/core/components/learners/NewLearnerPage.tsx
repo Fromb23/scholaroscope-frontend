@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { ArrowLeft, CheckCircle2, ChevronRight, Save } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { learnersAPI } from '@/app/core/api/learners';
+import { useStudentAdmission } from '@/app/core/hooks/useStudents';
 import { useCohortDetail, useCohorts } from '@/app/core/hooks/useAcademic';
 import { useAuth } from '@/app/context/AuthContext';
 import { Card } from '@/app/components/ui/Card';
@@ -140,6 +140,7 @@ export default function NewStudentPage() {
     });
     const { cohort: createdCohort, loading: createdCohortLoading } = useCohortDetail(createdLearner?.cohortId ?? null);
     const quickActionSubjects = createdCohort?.subjects ?? [];
+    const admission = useStudentAdmission();
 
     const setFormField = (field: LearnerCreateField, value: string) => {
         setFormData((current) => ({ ...current, [field]: value }));
@@ -156,7 +157,9 @@ export default function NewStudentPage() {
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setError(null);
-        const validationErrors = validateLearnerCreateForm(formData);
+        const validationErrors = admission.hasPendingOperation
+            ? {}
+            : validateLearnerCreateForm(formData);
         setFieldErrors(validationErrors);
         if (hasFormFieldErrors(validationErrors)) {
             focusFirstError(validationErrors);
@@ -165,7 +168,7 @@ export default function NewStudentPage() {
         setLoading(true);
 
         try {
-            const studentData = {
+            const studentData = admission.pendingOperation ?? {
                 admission_number: formData.admission_number,
                 first_name: formData.first_name,
                 middle_name: formData.middle_name || undefined,
@@ -178,9 +181,9 @@ export default function NewStudentPage() {
                 cohort_subject_ids: requestedCohortSubjectId ? [requestedCohortSubjectId] : undefined,
             };
 
-            const createdStudent = await learnersAPI.createStudent(studentData);
+            const createdStudent = await admission.createStudent(studentData);
             const learnerName = createdStudent.full_name?.trim()
-                || `${formData.first_name} ${formData.last_name}`.trim();
+                || `${studentData.first_name} ${studentData.last_name}`.trim();
 
             if (navigation.successHref) {
                 router.push(navigation.successHref);
@@ -454,7 +457,7 @@ export default function NewStudentPage() {
                     <div className="flex gap-4 pt-4 border-t">
                         <Button type="submit" disabled={loading}>
                             <Save className="mr-2 h-4 w-4" />
-                            {loading ? 'Creating...' : 'Create Learner'}
+                            {loading ? 'Creating...' : admission.hasPendingOperation ? 'Check prior admission' : 'Create Learner'}
                         </Button>
                         <Link href={navigation.cancelHref}>
                             <Button type="button" variant="ghost">

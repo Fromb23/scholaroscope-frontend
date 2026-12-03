@@ -7,6 +7,7 @@ import {
   LearnerLifecyclePayload,
   Student,
   StudentDetailResponse,
+  StudentFormData,
   StudentStats,
   TransferFormData,
 } from '../types/student';
@@ -20,6 +21,25 @@ type LearnerTransitionCommand = {
   expected_revision: number;
   [key: string]: unknown;
 };
+
+type LearnerAdmissionCommand = StudentFormData & {
+  operation_id: string;
+  expected_revision: 0;
+};
+
+export function useStudentAdmission() {
+  const command = useProtectedCommand<LearnerAdmissionCommand, Student>({
+    domain: 'learner-admission',
+    recordId: 'new',
+    execute: (content) => learnersAPI.createStudent(content),
+  });
+  return {
+    ...command,
+    createStudent: (data: StudentFormData) => command.submit((operation_id) => ({
+      ...data, operation_id, expected_revision: 0,
+    })),
+  };
+}
 
 // ── useStudents ───────────────────────────────────────────────────────────
 
