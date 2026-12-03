@@ -30,7 +30,7 @@ export default function LearnerUnenrollWorkflow() {
   const canManagePlacement = Boolean(capabilities.authorization?.permission_keys?.includes('learners.manage_placement') || capabilities.can_manage_learner_placement);
   const detail = isManagementStudentDetail(student) ? student : null;
   const enrollment = detail?.enrollments.find((row) => row.is_active && row.cohort === cohortId) ?? null;
-  if (loading) return <LoadingSpinner />;
+  if (loading) return <LoadingSpinner message="Loading learner enrollment" />;
   if (!canManagePlacement) return <ErrorBanner message="Administrator configuration error: the placement-management permission is missing." onDismiss={() => undefined} />;
   if (!detail || !enrollment) return <div className="space-y-3">
     <ErrorBanner message="The selected active cohort placement was not found." onDismiss={() => undefined} />

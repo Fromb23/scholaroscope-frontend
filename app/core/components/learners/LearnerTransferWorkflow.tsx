@@ -100,7 +100,7 @@ export default function LearnerTransferWorkflow() {
     }
   };
 
-  if (loading) return <LoadingSpinner />;
+  if (loading) return <LoadingSpinner message="Loading learner transfer options" />;
   if (!canManagePlacement) {
     return <ErrorBanner message="Administrator configuration error: the placement-management permission is missing." onDismiss={() => undefined} />;
   }
@@ -196,7 +196,7 @@ export default function LearnerTransferWorkflow() {
       <div className="flex justify-between">
         <Button variant="secondary" disabled={step === 0 || busy} onClick={() => setStep((value) => Math.max(0, value - 1))}><ArrowLeft className="h-4 w-4" />Back</Button>
         {step === 0 ? <Button onClick={() => setStep(1)}>Choose destination<ArrowRight className="h-4 w-4" /></Button> : null}
-        {step === 1 ? <Button disabled={!destinationId || busy} onClick={() => void loadPreview()}>{busy ? 'Loading...' : 'Preview impact'}<ArrowRight className="h-4 w-4" /></Button> : null}
+        {step === 1 ? <Button disabled={!destinationId || busy} onClick={() => void loadPreview()}>{busy ? 'Loading transfer impact...' : 'Preview impact'}<ArrowRight className="h-4 w-4" /></Button> : null}
         {step === 2 ? <Button onClick={() => void loadPreview(3)}>Continue<ArrowRight className="h-4 w-4" /></Button> : null}
         {step === 3 ? <Button disabled={!effectiveFrom || !reason.trim()} onClick={() => setStep(4)}>Review<ArrowRight className="h-4 w-4" /></Button> : null}
         {step === 4 ? <Button disabled={busy} onClick={submit}>{busy ? 'Transferring...' : 'Confirm transfer'}</Button> : null}

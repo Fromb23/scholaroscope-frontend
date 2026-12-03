@@ -81,7 +81,7 @@ export function ProjectCatchUpReview({
           Close
         </Button>
       </div>
-      {workflow.review.isLoading ? <LoadingSpinner /> : null}
+      {workflow.review.isLoading ? <LoadingSpinner message="Loading project catch-up review" /> : null}
       {workflow.review.error ? (
         <AppErrorBanner
           error={resolveAppError(workflow.review.error, {

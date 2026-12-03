@@ -198,7 +198,7 @@ export function TimetableLandingPage() {
     if (canWorkspace && !canOwn) router.replace('/timetable/workspace');
   }, [canOwn, canWorkspace, loading, router]);
 
-  if (loading) return <LoadingSpinner />;
+  if (loading) return <LoadingSpinner message="Loading timetable access" />;
   if (!canOwn && !canWorkspace) {
     return (
       <StateCard
@@ -253,7 +253,7 @@ export function MyTimetablePage({ printable = false }: { printable?: boolean }) 
       />
     );
   }
-  if (timetable.isLoading) return <LoadingSpinner />;
+  if (timetable.isLoading) return <LoadingSpinner message="Loading workspace timetable" />;
   if (timetable.isError) {
     return (
       <StateCard
@@ -405,7 +405,7 @@ export function WorkspaceTimetablePage({ printable = false }: { printable?: bool
       />
     );
   }
-  if (timetable.isLoading || statusQuery.isLoading) return <LoadingSpinner />;
+  if (timetable.isLoading || statusQuery.isLoading) return <LoadingSpinner message="Loading timetable management" />;
   if (timetable.isError) {
     return (
       <StateCard
