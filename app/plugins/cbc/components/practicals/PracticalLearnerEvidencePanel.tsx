@@ -200,7 +200,10 @@ export function PracticalLearnerEvidencePanel({
 
         setActionError(null);
         try {
-            const recorded = await recordMutation.mutateAsync({
+            const recorded = uploadMutation.pendingOperation
+                ? { id: uploadMutation.pendingOperation.evidenceId,
+                    updated_at: uploadMutation.pendingOperation.expected_version }
+                : await recordMutation.mutateAsync({
                 learner_id: selectedLearner.learner_id,
                 evidence_type: selectedEvidenceType,
                 status,
@@ -210,8 +213,10 @@ export function PracticalLearnerEvidencePanel({
             });
 
             for (const file of pendingFiles) {
+                if (!recorded.updated_at) throw new Error('Refresh the evidence version before uploading.');
                 await uploadMutation.mutateAsync({
                     evidenceId: recorded.id,
+                    expectedVersion: recorded.updated_at,
                     file,
                     caption: attachmentCaption,
                 });

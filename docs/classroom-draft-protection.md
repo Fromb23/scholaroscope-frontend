@@ -7,6 +7,12 @@ admission even after reload; changed form values cannot replace the pending
 operation. The server rechecks current admission authority before returning a
 historical receipt.
 
+CBC practical attachment commands persist only operation metadata, the file
+name and size, its SHA-256 digest, owner, caption, and expected evidence
+version. The file itself stays outside IndexedDB. An uncertain upload requires
+the user to reselect the same file; the client checks its digest before
+reusing the pending operation, and the server reauthorizes and checks it again.
+
 Project evaluation commands persist the exact definition, task, group roster,
 participant and learner lifecycle versions alongside the scores and operation
 ID. A conflict leaves editor input intact while project queries refresh; the

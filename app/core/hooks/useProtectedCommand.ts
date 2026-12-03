@@ -123,6 +123,9 @@ export function useProtectedCommand<
   const pending = protection.payload.pendingOperation?.content as TContent | undefined;
   return {
     submit,
+    currentPendingOperation: () => (
+      protection.snapshot().payload.pendingOperation?.content as TContent | undefined
+    ) ?? null,
     hasPendingOperation: Boolean(pending),
     pendingOperation: pending ?? null,
     resolvePendingOperation: () => pending
