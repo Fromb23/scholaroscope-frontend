@@ -265,7 +265,9 @@ the user has made no newer edits.
 The recheck flag displays alongside the affected follow-up. The available
 backend commands provide no dedicated reopen or recheck acknowledgment.
 Practical attachment upload continues through its current multipart workflow
-and has no durable pending file transfer in this adapter.
+and has no durable pending file transfer in this adapter. Persisted command
+metadata does not preserve file bytes. If the binary is unavailable after a
+reload, the teacher must select the file again before an upload can resume.
 
 The focused CBC, shared draft and protected-command test run passed 85 tests.
 It includes lost-response and reload tests for both follow-up operations and
