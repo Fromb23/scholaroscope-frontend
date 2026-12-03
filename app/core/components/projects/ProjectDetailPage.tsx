@@ -889,6 +889,9 @@ export function ProjectDetailPage() {
                     deployment: project.id, task: payload.task, group: payload.source_group,
                     observed_at: payload.observed_at, teacher_feedback: payload.teacher_feedback,
                     scores, evidence_ids,
+                    expected_group_set_revision: currentGroups.find(
+                      (group) => group.id === payload.source_group,
+                    )?.group_set_revision ?? 0,
                     expected_revisions: Object.fromEntries(
                       payloads
                         .filter((row) => row.source_group === payload.source_group)

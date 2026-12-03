@@ -280,7 +280,10 @@ export function useProjectResourceMutations(deploymentId: number) {
         scores: Array<{ criterion: number; awarded_marks: string; feedback?: string }>;
         evidence_ids: number[]; expected_revision: number;
       });
-      if (command === 'group-save') return projectsAPI.applyGroupEvaluationDraft(payload as ProjectProtectedCommand & { expected_revisions: Record<string, number> });
+      if (command === 'group-save') return projectsAPI.applyGroupEvaluationDraft(payload as ProjectProtectedCommand & {
+        expected_revisions: Record<string, number>;
+        expected_group_set_revision: number;
+      });
       if (command === 'amend') return projectsAPI.amendEvaluation(Number(evaluation), String(reason ?? ''), content.operation_id, Number(content.expected_revision));
       if (command === 'finalize') return projectsAPI.finalizeEvaluation(Number(evaluation), content.operation_id, Number(content.expected_revision));
       throw new Error('Unsupported protected project evaluation command.');

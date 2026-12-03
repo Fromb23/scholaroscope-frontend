@@ -222,7 +222,11 @@ export const projectsAPI = {
         payload,
       )
     ).data,
-  applyGroupEvaluationDraft: async (payload: Record<string, unknown> & { operation_id: string; expected_revisions: Record<string, number> }) =>
+  applyGroupEvaluationDraft: async (payload: Record<string, unknown> & {
+    operation_id: string;
+    expected_revisions: Record<string, number>;
+    expected_group_set_revision: number;
+  }) =>
     (
       await apiClient.post<{ evaluations: ProjectTaskEvaluation[] }>(
         '/project-task-evaluations/apply-group-draft/',
