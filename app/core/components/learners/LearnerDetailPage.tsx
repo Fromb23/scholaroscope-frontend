@@ -220,7 +220,6 @@ export default function LearnerDetailPage() {
 
     const managementStudent = isManagementStudentDetail(student) ? student : null;
     const canEdit = !!user && Boolean(managementStudent) && hasCapability(null, 'EDIT_LEARNER', capabilities);
-    const canManage = !!user && Boolean(managementStudent) && hasCapability(null, 'MANAGE_ENROLLMENT', capabilities);
     const canManagePlacement = !!user && Boolean(managementStudent) && Boolean(
         capabilities.authorization?.permission_keys?.includes('learners.manage_placement')
         || capabilities.can_manage_learner_placement
