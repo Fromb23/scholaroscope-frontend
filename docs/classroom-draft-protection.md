@@ -1,5 +1,14 @@
 # Classroom draft protection
 
+Current Phase 1 recovery uses one persisted pending command per scoped target.
+Admission retries preserve the accepted learner identity, and practical upload
+retries retain digest and metadata while requiring the user to reselect the
+original binary after reload. Server authorization and current workspace scope
+are checked on every attempt and replay; a historical response is followed by
+an authoritative refresh. The frontend error-copy architecture gate still has
+unresolved findings and expired migration entries, so this documentation does
+not claim verification or deployment completion.
+
 Learner admission now persists its operation ID and complete bounded form
 content through the protected command adapter before the request. If the HTTP
 result is uncertain, the create screen offers an explicit retry of that exact
