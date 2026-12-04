@@ -247,6 +247,8 @@ export interface AcademicYearTransitionRequest {
   cohort_plans?: YearTransitionCohortRequest[];
   intake_cohorts?: YearTransitionIntakeRequest[];
   plan_digest?: string;
+  operation_id?: string;
+  expected_revision?: string;
 }
 
 export interface AcademicYearTransitionLearnerPlan {

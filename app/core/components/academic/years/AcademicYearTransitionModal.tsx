@@ -7,6 +7,7 @@ import { AppErrorBanner } from '@/app/components/ui/errors';
 import Modal from '@/app/components/ui/Modal';
 import { resolveAcademicSetupError, type AppError } from '@/app/core/errors';
 import { useAcademicYearTransition, useCohorts, useSubjects } from '@/app/core/hooks/useAcademic';
+import { useProtectedCommand } from '@/app/core/hooks/useProtectedCommand';
 import {
   renderCohortRolloverConfiguration,
   type CohortRolloverConfigurationValue,
@@ -188,6 +189,14 @@ export function AcademicYearTransitionModal({
   >({});
   const initialReviewStarted = useRef(false);
   const transition = useAcademicYearTransition(destinationYear.id);
+  const protectedTransition = useProtectedCommand<
+    AcademicYearTransitionRequest & { operation_id: string; expected_revision: string },
+    AcademicYearTransitionResult
+  >({
+    domain: 'academic-year-transition',
+    recordId: destinationYear.id,
+    execute: (command) => transition.executeTransition(command),
+  });
   const { subjects: curriculumSubjects, loading: subjectsLoading } = useSubjects(
     destinationYear.curriculum ?? undefined,
   );
@@ -424,11 +433,21 @@ export function AcademicYearTransitionModal({
 
   const confirm = async () => {
     if (!preview || !reviewIsCurrent || !preview.ready || !finalConfirmed) return;
+    if (protectedTransition.hasPendingOperation) {
+      setError(resolveAcademicSetupError(
+        { message: 'Recover the pending transition before confirming a changed plan.' },
+        { action: 'submit', entityLabel: 'year transition' },
+      ));
+      return;
+    }
     setError(null);
     try {
-      setResult(
-        await transition.executeTransition({ ...request, plan_digest: preview.plan_digest }),
-      );
+      setResult(await protectedTransition.submit((operation_id) => ({
+        ...request,
+        plan_digest: preview.plan_digest,
+        expected_revision: preview.plan_digest,
+        operation_id,
+      })));
     } catch (caught) {
       const persisted = await transition.reloadExistingTransitions();
       const recovered = persisted.data?.results.find(
@@ -457,6 +476,18 @@ export function AcademicYearTransitionModal({
     }
   };
 
+  const recoverPending = async () => {
+    setError(null);
+    try {
+      const recovered = await protectedTransition.resolvePendingOperation();
+      if (recovered) setResult(recovered);
+    } catch (caught) {
+      setError(resolveAcademicSetupError(
+        caught, { action: 'submit', entityLabel: 'year transition' },
+      ));
+    }
+  };
+
   const sourceYearName =
     sourceOptions.find((year) => year.id === request.source_academic_year_id)?.name ??
     'Source year';
@@ -471,7 +502,14 @@ export function AcademicYearTransitionModal({
     cohort.learner_decisions.map((row) => ({ ...row, source_cohort_id: cohort.source_cohort_id })),
   );
 
-  const footer = result ? (
+  const footer = protectedTransition.hasPendingOperation ? (
+    <div className="flex w-full items-center justify-between gap-3">
+      <span className="text-sm text-gray-600">A transition command is pending recovery.</span>
+      <Button onClick={recoverPending} disabled={busy || protectedTransition.storageState === 'loading'}>
+        Recover pending transition
+      </Button>
+    </div>
+  ) : result ? (
     <div className="flex w-full flex-wrap items-center justify-between gap-3">
       <span className="text-sm text-gray-600">
         Transition result: {result.status.toLowerCase()}

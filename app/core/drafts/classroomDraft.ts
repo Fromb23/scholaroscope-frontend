@@ -18,7 +18,8 @@ export type ClassroomDraftDomain =
   | 'cbc-follow-up'
   | 'learner-transition'
   | 'learner-admission'
-  | 'learner-subject-membership';
+  | 'learner-subject-membership'
+  | 'academic-year-transition';
 
 export interface ClassroomDraftScope {
   userId: number;
@@ -44,7 +45,7 @@ export interface ClassroomDraftPayload {
 
 export interface PendingMutationOperation {
   operationId: string;
-  expectedRevision: number | Record<string, number>;
+  expectedRevision: number | string | Record<string, number | string>;
   content: unknown;
   submittedDraft: {
     localRevision: number;
@@ -139,6 +140,7 @@ export function isClassroomDraftScope(value: unknown): value is ClassroomDraftSc
       || scope.domain === 'learner-transition'
       || scope.domain === 'learner-admission'
       || scope.domain === 'learner-subject-membership'
+      || scope.domain === 'academic-year-transition'
     );
 }
 

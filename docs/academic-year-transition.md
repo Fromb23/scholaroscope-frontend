@@ -12,9 +12,12 @@ When execution is unavailable, the backend reason is shown next to the action.
 
 Opening the modal always retrieves destination-scoped persisted transitions.
 Completed items remain results, retryable items may resume, and stale or other
-non-retryable items require a new preview and confirmation. After an uncertain
-execution response, the client retrieves persisted results for the reviewed
-digest before offering another execution.
+non-retryable items require a new preview and confirmation. The execute command
+is persisted under the actor, organization, and destination year before
+submission. It includes an operation ID and the reviewed digest as its expected
+revision. After an uncertain response, the client offers explicit recovery of
+that exact command. Editing a plan does not repurpose its pending operation ID.
+An accepted transition may still have unfinished or blocked items.
 
 The modal is a three-step bulk-defaults-and-exceptions workflow:
 
