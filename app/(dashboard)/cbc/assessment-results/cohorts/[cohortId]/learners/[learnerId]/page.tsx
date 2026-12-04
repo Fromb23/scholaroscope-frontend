@@ -1,5 +1,5 @@
-import { CBCAssessmentReportLearnerPage } from '@/app/plugins/cbc/pages/CBCAssessmentReportLearnerPage';
+import { PluginRouteRenderer } from '@/app/plugins/PluginRouteRenderer';
 
 export default function Page() {
-    return <CBCAssessmentReportLearnerPage />;
+    return <PluginRouteRenderer routeKey="cbc.assessmentReport.learner" />;
 }

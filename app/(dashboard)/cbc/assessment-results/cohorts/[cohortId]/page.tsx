@@ -1,5 +1,5 @@
-import { CBCAssessmentReportCohortPage } from '@/app/plugins/cbc/pages/CBCAssessmentReportCohortPage';
+import { PluginRouteRenderer } from '@/app/plugins/PluginRouteRenderer';
 
 export default function Page() {
-    return <CBCAssessmentReportCohortPage />;
+    return <PluginRouteRenderer routeKey="cbc.assessmentReport.cohort" />;
 }
