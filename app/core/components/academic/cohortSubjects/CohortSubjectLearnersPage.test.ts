@@ -27,7 +27,7 @@ describe('cohort subject learner links', () => {
   });
 
   it('shows instructor-to-admin learner requests only when workspace governance supports them', () => {
-    expect(source).toContain('supportsInternalRequests');
+    expect(source).toContain('shouldShowInternalRequestActions(capabilities)');
     expect(source).toContain('instructorView && showInternalRequestActions');
     expect(source).toContain('Ask admin to add learner');
   });

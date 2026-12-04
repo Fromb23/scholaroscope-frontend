@@ -58,11 +58,15 @@ export const cbcMusicPracticalsAPI = {
         payload: {
             file: File;
             caption?: string;
+            operation_id: string;
+            expected_version: string;
             onUploadProgress?: (percent: number) => void;
         },
     ): Promise<MusicPracticalEvidenceAttachment> => {
         const formData = new FormData();
         formData.append('file', payload.file);
+        formData.append('operation_id', payload.operation_id);
+        formData.append('expected_version', payload.expected_version);
         if (payload.caption) {
             formData.append('caption', payload.caption);
         }

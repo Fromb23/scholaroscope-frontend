@@ -2813,24 +2813,32 @@ export function SessionDetailPage() {
                             </div>
                         </Card>
 
-                        {requiresClosureReflection && canAdvanceTeachingWorkflow ? (
-                            <div id="lesson-reflection-section">
-                                <LessonReflectionCard
-                                    sessionId={session.id}
-                                    source="SESSION_COMPLETION"
-                                    metadata={{
-                                        confirmed_outcome_ids: confirmedTaughtOutcomes.map((outcome) => outcome.outcome_id),
-                                        confirmed_outcome_count: confirmedTaughtOutcomes.length,
-                                    }}
-                                    title="Add lesson reflection"
-                                    description="Add the lesson reflection required before this lesson record can be closed."
-                                    onSaved={() => {
-                                        void handleReflectionSaved();
-                                    }}
-                                />
-                            </div>
-                        ) : null}
                     </div>
+                </div>
+            ) : null}
+
+            {canAdvanceTeachingWorkflow ? (
+                <div id="lesson-reflection-section">
+                    <LessonReflectionCard
+                        key={session.id}
+                        sessionId={session.id}
+                        revision={session.reflection_revision ?? 0}
+                        editable={!isHistorical && requiresClosureReflection && currentWorkflowStep === 'complete'}
+                        source="SESSION_COMPLETION"
+                        metadata={{
+                            confirmed_outcome_ids: confirmedTaughtOutcomes.map((outcome) => outcome.outcome_id),
+                            confirmed_outcome_count: confirmedTaughtOutcomes.length,
+                        }}
+                        title="Add lesson reflection"
+                        description="Add the lesson reflection required before this lesson record can be closed."
+                        onSaved={(response) => {
+                            if (response.mutation.replayed) {
+                                void refetch();
+                                return;
+                            }
+                            void handleReflectionSaved();
+                        }}
+                    />
                 </div>
             ) : null}
 

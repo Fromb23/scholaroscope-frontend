@@ -59,6 +59,7 @@ export interface LearningOutcome {
   level: string;
   evidence_count: number;
   created_at: string;
+  revision: number;
 }
 
 export interface CbcLessonPlanOutcomeOption {
@@ -113,6 +114,7 @@ export type EvaluationType = 'NUMERIC' | 'RUBRIC' | 'DESCRIPTIVE' | 'COMPETENCY'
 
 export interface EvidenceRecord {
   id: number;
+  revision: number;
   student: number;
   student_name: string;
   student_admission: string;
@@ -254,16 +256,6 @@ export interface OutcomeProgress {
   updated_at: string;
 }
 
-export interface OutcomeProgressUpdateData {
-  mastery_level: MasteryLevel;
-  last_evaluated_at?: string | null;
-}
-
-export interface BulkOutcomeProgressData {
-  student: number;
-  updates: Array<{ learning_outcome: number; mastery_level: MasteryLevel }>;
-}
-
 // ============================================================================
 // Summary shapes
 // ============================================================================
@@ -376,6 +368,7 @@ export interface TeachingSession {
   outcome_links_count?: number;
   subject_id: number | null;
   cohort_level: string | null;
+  attendance_revision: number;
 }
 
 export interface TeachingSessionSummary {

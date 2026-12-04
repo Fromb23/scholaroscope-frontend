@@ -34,7 +34,7 @@ const baselineEntry = {
   reason: 'Existing duplicate error fixture debt.',
   owner: 'frontend-test',
   priority: 'P0',
-  removeBy: '2026-08-31',
+  removeBy: new Date(Date.now() + 86_400_000).toISOString().slice(0, 10),
 };
 
 describe('error placement checker', () => {
@@ -73,7 +73,7 @@ describe('error placement checker', () => {
 
       const result = runChecker(root);
 
-      expect(result.ok).toBe(true);
+      expect(result.ok, result.stderr).toBe(true);
       expect(result.stdout).toContain('Error placement guard passed');
     } finally {
       rmSync(root, { recursive: true, force: true });

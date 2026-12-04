@@ -16,7 +16,8 @@ describe('learner transfer workflow', () => {
   it('previews impact, requires explicit optional choices, and submits idempotently', () => {
     expect(source).toContain('learnersAPI.previewTransfer');
     expect(source).toContain('optional_subject_ids: selectedOptional');
-    expect(source).toContain('idempotency_key: idempotencyKey');
+    expect(source).toContain('await transfer({');
+    expect(source).toContain('resolvePendingLifecycle');
     expect(source).toContain('parseAppDestination');
   });
 });

@@ -9,6 +9,7 @@ import type {
 } from '@/app/core/types/session';
 import { cbcMusicPracticalsAPI } from '@/app/plugins/cbc/api/musicPracticals';
 import { cbcKeys } from '@/app/plugins/cbc/lib/queryKeys';
+import { usePracticalUploadCommand } from './usePracticalUploadCommand';
 
 export function useSessionMusicPractical(
     sessionId: number | null,
@@ -72,20 +73,23 @@ export function useRecordMusicPracticalLearnerEvidence(sessionId: number) {
 
 export function useUploadMusicPracticalLearnerEvidenceAttachment(sessionId: number) {
     const queryClient = useQueryClient();
+    const protectedUpload = usePracticalUploadCommand(
+        'music', sessionId,
+        (content, file, onUploadProgress) => cbcMusicPracticalsAPI.uploadMusicPracticalLearnerEvidenceAttachment(
+            sessionId, content.evidenceId,
+            { file, caption: content.caption, operation_id: content.operation_id,
+              expected_version: content.expected_version, onUploadProgress },
+        ),
+    );
 
-    return useMutation({
+    const mutation = useMutation({
         mutationFn: (payload: {
             evidenceId: number;
             file: File;
+            expectedVersion: string;
             caption?: string;
             onUploadProgress?: (percent: number) => void;
-        }) => (
-            cbcMusicPracticalsAPI.uploadMusicPracticalLearnerEvidenceAttachment(
-                sessionId,
-                payload.evidenceId,
-                payload,
-            )
-        ),
+        }) => protectedUpload.upload(payload),
         onSuccess: async () => {
             await Promise.all([
                 queryClient.invalidateQueries({ queryKey: cbcKeys.practicals.profile(sessionId) }),
@@ -95,4 +99,5 @@ export function useUploadMusicPracticalLearnerEvidenceAttachment(sessionId: numb
             emitSessionDataChanged({ reason: 'music_practical_attachment_uploaded', sessionId });
         },
     });
+    return Object.assign(mutation, { pendingOperation: protectedUpload.pendingOperation });
 }

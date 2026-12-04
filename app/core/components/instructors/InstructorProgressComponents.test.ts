@@ -216,16 +216,16 @@ describe('Instructor progress session workflow rows', () => {
     expect(progressPageSource).not.toContain('groupedLessonPlans');
     expect(progressPageSource).not.toContain('expandedLessonPlanTerms');
     expect(progressPageSource).not.toContain('getInstructorLessonPlans');
-    expect(progressPageSource).toContain('<h2 className="text-lg font-semibold text-gray-900">Sessions</h2>');
-    expect(progressPageSource).toContain('<h2 className="text-lg font-semibold text-gray-900">Schemes of Work</h2>');
+    expect(progressPageSource).toContain('<h2 className="text-lg font-semibold text-gray-900">Current term sessions</h2>');
+    expect(progressPageSource).toContain('<h2 className="text-lg font-semibold text-gray-900">Current term schemes of work</h2>');
     expect(progressPageSource).toContain('Workspace access is restricted');
     expect(progressPageSource).toContain('Historical assignments, sessions, schemes, and reports remain available');
   });
 
   it('uses the real Sessions card as the sessions hash target', () => {
     const sessionsCardIndex = progressPageSource.indexOf('<Card id="sessions">');
-    const sessionsHeadingIndex = progressPageSource.indexOf('>Sessions</h2>', sessionsCardIndex);
-    const attendanceHeadingIndex = progressPageSource.indexOf('Attendance Overview');
+    const sessionsHeadingIndex = progressPageSource.indexOf('>Current term sessions</h2>', sessionsCardIndex);
+    const attendanceHeadingIndex = progressPageSource.indexOf('Attendance during the current term');
 
     expect(sessionsCardIndex).toBeGreaterThan(-1);
     expect(sessionsHeadingIndex).toBeGreaterThan(sessionsCardIndex);
@@ -243,16 +243,13 @@ describe('Instructor progress session workflow rows', () => {
     expect(progressPageSource).toContain("searchParams.get('source') !== 'lesson-plan-review'");
   });
 
-  it('passes full progress-page returnTo and review scope into grouped sessions', () => {
+  it('passes full progress-page returnTo into current term grouped sessions', () => {
     expect(progressPageSource).toContain("return `${pathname}${query ? `?${query}` : ''}#sessions`");
     expect(progressPageSource).toContain('returnTo={progressReturnTo}');
-    expect(progressPageSource).toContain('planningReviewScope={planningReviewScope}');
-    expect(progressPageSource).toContain('review_start_date');
-    expect(progressPageSource).toContain('review_end_date');
-    expect(progressPageSource).toContain('Clear inherited scope');
+    expect(progressPageSource).toContain('planningReviewScope={undefined}');
     expect(progressPageSource).toContain('buildSchemeDetailHref(scheme.id, progressReturnTo)');
     expect(progressPageSource).toContain('buildRelatedLessonsHref({');
     expect(progressPageSource).toContain('cohortSubjectId: scheme.cohort_subject_id');
-    expect(progressPageSource).toContain('termId: scheme.term?.id ?? activeScope.termId');
+    expect(progressPageSource).toContain('termId: scheme.term?.id');
   });
 });

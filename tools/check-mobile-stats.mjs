@@ -175,9 +175,9 @@ const namedPages = [
   {
     path: 'app/core/components/admin/instructors/InstructorProgressPage.tsx',
     decisions: [
-      ['Total Sessions', 'hide'],
-      ['This Month', 'compact'],
-      ['Avg Attendance', 'compact'],
+      ['Current Term Sessions', 'hide'],
+      ['This Month (Current Term)', 'compact'],
+      ['Current Term Attendance', 'compact'],
       ['Cohorts', 'hide'],
     ],
   },

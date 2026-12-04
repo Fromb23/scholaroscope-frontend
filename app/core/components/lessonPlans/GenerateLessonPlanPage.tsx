@@ -52,6 +52,7 @@ import {
     useCreateLessonPlan,
     useGenerateLessonPlan,
     useLessonGapSuggestions,
+    useLessonFollowUpSelections,
     useLessonPlanCurriculumContext,
 } from '@/app/core/hooks/useLessonPlans';
 import type { ApiError } from '@/app/core/types/errors';
@@ -92,6 +93,7 @@ export function GenerateLessonPlanPage() {
     const [theme, setTheme] = useState('');
     const [plannedOutcomes, setPlannedOutcomes] = useState<PlannedOutcome[]>([]);
     const [referencePages, setReferencePages] = useState<ReferencePageInput[]>([]);
+    const followUpSelection = useLessonFollowUpSelections();
     const [selectedFollowUpIds, setSelectedFollowUpIds] = useState<number[]>([]);
     const [fieldErrors, setFieldErrors] = useState<FormFieldErrors<LessonPlanGenerationField>>({});
     const [useAi, setUseAi] = useState(true);
@@ -179,6 +181,7 @@ export function GenerateLessonPlanPage() {
         suggestions: gapSuggestions,
         loading: gapSuggestionsLoading,
         error: gapSuggestionsError,
+        reload: reloadGapSuggestions,
     } = useLessonGapSuggestions({
         cohortSubjectId: selectedCohortSubjectId,
         subStrandId: selectedSubStrandId,
@@ -305,6 +308,7 @@ export function GenerateLessonPlanPage() {
     }, [aiGenerationAvailability]);
 
     const submitButtonDisabled = submitting
+        || followUpSelection.hasPendingOperation
         || curriculumLoading
         || academicContextLoading
         || Boolean(selectedCohortSubjectId && (!selectedTermId || academicContext?.allows_new_teaching === false))
@@ -364,7 +368,23 @@ export function GenerateLessonPlanPage() {
         return lessonPlan;
     };
 
+    const resolveFollowUpSelection = async () => {
+        if (submitting || !followUpSelection.hasPendingOperation) return;
+        setSubmittingError(null);
+        setAsyncGenerating(true);
+        try {
+            const accepted = await followUpSelection.resolvePendingOperation();
+            if (accepted) router.push(`/lesson-plans/${accepted.lessonPlanId}`);
+        } catch (error) {
+            if ((error as ApiError)?.response?.status === 409) reloadGapSuggestions();
+            setSubmittingError(resolveErrorMessage(error as ApiError, 'Unable to resolve the pending follow-up selection.'));
+        } finally {
+            setAsyncGenerating(false);
+        }
+    };
+
     const submitGeneration = async (requestedUseAi: boolean) => {
+        if (followUpSelection.hasPendingOperation) return;
         setSubmittingError(null);
         setGenerationStatus(null);
         clearCreateError();
@@ -439,7 +459,20 @@ export function GenerateLessonPlanPage() {
                 reference_pages: validatedReferences.payload,
             });
 
-            await lessonPlanAPI.saveFollowUpSelections(lessonPlan.id, selectedFollowUpIds);
+            if (selectedFollowUpIds.length > 0 || lessonPlan.follow_up_selections?.length > 0) {
+                const revisions = Object.assign(
+                    {}, ...gapSuggestions.map((suggestion) => suggestion.follow_up_revisions),
+                ) as Record<string, number>;
+                await followUpSelection.submit((operationId) => ({
+                    lessonPlanId: lessonPlan.id,
+                    operation_id: operationId,
+                    expected_revision: lessonPlan.follow_up_selection_revision ?? 0,
+                    follow_up_ids: selectedFollowUpIds,
+                    follow_up_revisions: Object.fromEntries(
+                        selectedFollowUpIds.map((id) => [id, revisions[id]]),
+                    ),
+                }));
+            }
 
             generationControllerRef.current?.abort();
             const generationController = new AbortController();
@@ -484,6 +517,7 @@ export function GenerateLessonPlanPage() {
             );
         } catch (submitError) {
             if (submitError instanceof Error && submitError.name === 'AbortError') return;
+            if ((submitError as ApiError)?.response?.status === 409) reloadGapSuggestions();
             const message = submitError instanceof Error
                 ? submitError.message
                 : 'We could not generate the lesson plan.';
@@ -502,6 +536,20 @@ export function GenerateLessonPlanPage() {
         event.preventDefault();
         await submitGeneration(useAi && aiGenerationAvailable);
     };
+
+    if (followUpSelection.hasPendingOperation) {
+        return (
+            <Card>
+                <div className="space-y-3 p-4">
+                    <p>Resolve the pending follow-up selection before preparing a lesson.</p>
+                    {submittingError ? <p role="alert">{submittingError}</p> : null}
+                    <Button type="button" disabled={submitting} onClick={() => void resolveFollowUpSelection()}>
+                        Resolve pending follow-up selection
+                    </Button>
+                </div>
+            </Card>
+        );
+    }
 
     if (assignmentsLoading) {
         return <LoadingSpinner message="Loading teaching assignments..." fullScreen={false} />;

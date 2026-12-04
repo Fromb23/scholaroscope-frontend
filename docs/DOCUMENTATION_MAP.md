@@ -41,3 +41,7 @@ git diff --check
 Run broader checks when the changed contract or architecture requires them.
 Performance work records HTTP counts, payload size, synchronous and total work,
 cache behaviour and result equivalence rather than reporting latency alone.
+
+
+For Phase 1 protected commands, see `classroom-draft-protection.md` and the
+backend `docs/mutation-consistency.md` coverage matrix.

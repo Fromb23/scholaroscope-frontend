@@ -50,11 +50,7 @@ import {
     PluginManagementContract, SubjectSelection, CurriculumTopicEntry, CurriculumSubtopicEntry,
 } from '@/app/core/types/plugins';
 import { pluginModalSlots } from '@/app/core/registry/pluginModalSlots';
-import {
-    canManageTimetable,
-    canViewOwnTimetable,
-    canViewWorkspaceTimetable,
-} from '@/app/plugins/timetable/lib/access';
+import { getPluginSettingsAction } from '@/app/core/registry/pluginSettingsActions';
 
 // ── Helpers ───────────────────────────────────────────────────────────────
 
@@ -324,18 +320,7 @@ function getTimetableAction(
         return null;
     }
 
-    if (canManageTimetable(capabilities) || canViewWorkspaceTimetable(capabilities)) {
-        return {
-            href: '/timetable/workspace',
-            label: canManageTimetable(capabilities) ? 'Manage timetable' : 'Open workspace timetable',
-        };
-    }
-
-    if (canViewOwnTimetable(capabilities)) {
-        return { href: '/timetable/my', label: 'Open my timetable' };
-    }
-
-    return null;
+    return getPluginSettingsAction(plugin.key, capabilities);
 }
 
 // ── FeedbackBanner ────────────────────────────────────────────────────────

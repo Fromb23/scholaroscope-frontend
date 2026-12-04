@@ -26,6 +26,8 @@ import type {
     LessonPlanUpdatePayload,
     MarkUsedPayload,
     ReviewLessonPlanPayload,
+    SaveLessonFollowUpSelectionsPayload,
+    SaveLessonFollowUpSelectionsResponse,
     ScheduleLessonPayload,
     ScheduleLessonResponse,
 } from '@/app/core/types/lessonPlans';
@@ -128,11 +130,11 @@ export const lessonPlanAPI = {
 
     saveFollowUpSelections: async (
         id: number,
-        followUpIds: number[],
-    ): Promise<{ follow_up_selections: LessonPlan['follow_up_selections'] }> => {
-        const response = await apiClient.post<{ follow_up_selections: LessonPlan['follow_up_selections'] }>(
+        payload: SaveLessonFollowUpSelectionsPayload,
+    ): Promise<SaveLessonFollowUpSelectionsResponse> => {
+        const response = await apiClient.post<SaveLessonFollowUpSelectionsResponse>(
             `${LESSON_PLANS_BASE_PATH}/${id}/follow-up-selections/`,
-            { follow_up_ids: followUpIds },
+            payload,
         );
         return response.data;
     },

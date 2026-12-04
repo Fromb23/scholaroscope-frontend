@@ -19,6 +19,7 @@ const routerPush = vi.hoisted(() => vi.fn());
 const routerRefresh = vi.hoisted(() => vi.fn());
 
 vi.mock('next/navigation', () => ({
+  usePathname: () => '/projects',
   useRouter: () => ({
     replace: routerReplace,
     push: routerPush,

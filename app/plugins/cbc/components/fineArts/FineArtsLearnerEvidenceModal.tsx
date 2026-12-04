@@ -92,6 +92,7 @@ export function FineArtsLearnerEvidenceModal({
     const [pendingFiles, setPendingFiles] = useState<File[]>([]);
     const [uploadProgress, setUploadProgress] = useState<Record<string, number>>({});
     const [persistedEvidenceId, setPersistedEvidenceId] = useState<number | null>(null);
+    const [persistedEvidenceVersion, setPersistedEvidenceVersion] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
 
     useEffect(() => {
@@ -106,6 +107,7 @@ export function FineArtsLearnerEvidenceModal({
         setPendingFiles([]);
         setUploadProgress({});
         setPersistedEvidenceId(cell?.id ?? null);
+        setPersistedEvidenceVersion(cell?.updated_at ?? null);
         setError(null);
     }, [cell, isOpen]);
 
@@ -135,6 +137,7 @@ export function FineArtsLearnerEvidenceModal({
                 outcome_ids: requiresOutcomeLinks ? selectedOutcomeIds : [],
             });
             setPersistedEvidenceId(result.id ?? null);
+            setPersistedEvidenceVersion(result.updated_at ?? null);
             await onStateChange?.();
         } catch (mutationError) {
             setError(resolveErrorMessage(mutationError as ApiError, 'We could not save learner evidence.'));
@@ -142,7 +145,7 @@ export function FineArtsLearnerEvidenceModal({
     };
 
     const handleUpload = async () => {
-        if (!persistedEvidenceId) {
+        if (!persistedEvidenceId || !persistedEvidenceVersion) {
             setError('Save learner evidence before uploading files.');
             return;
         }
@@ -156,6 +159,7 @@ export function FineArtsLearnerEvidenceModal({
             for (const file of pendingFiles) {
                 await uploadMutation.mutateAsync({
                     evidenceId: persistedEvidenceId,
+                    expectedVersion: persistedEvidenceVersion,
                     file,
                     caption: uploadCaption,
                     onUploadProgress: (percent) => {
@@ -287,6 +291,9 @@ export function FineArtsLearnerEvidenceModal({
                             <p className="text-sm theme-muted">
                                 Upload portfolio pages, sketches, artwork photos, PDFs, or allowed videos.
                             </p>
+                            {uploadMutation.pendingOperation ? (
+                                <p className="text-sm theme-muted">Reselect {uploadMutation.pendingOperation.name} to resolve the pending upload.</p>
+                            ) : null}
                         </div>
                         <Badge variant="default">{cell?.attachment_count ?? 0} uploaded</Badge>
                     </div>

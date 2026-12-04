@@ -264,6 +264,7 @@ export interface ProjectDeployment {
     submitted_at: string | null;
     finalized_at: string | null;
     group_set_revision: number | null;
+    configuration_revision: number;
     eligible_group_ids: number[];
     authority: {
       can_activate: boolean;
@@ -353,6 +354,8 @@ export interface ProjectMissingStream {
 
 export interface ProjectParticipant {
   id: number;
+  eligibility_revision: number;
+  learner_lifecycle_version: number;
   deployment: number;
   learner: number;
   learner_name: string;
@@ -374,6 +377,13 @@ export interface ProjectParticipant {
   catch_up_assessment?: number | null;
   catch_up_evidence_ids?: number[];
   catch_up_provenance?: Record<string, unknown>;
+}
+export interface ProjectEvaluationContext {
+  definition_version_id: number;
+  task_revision: number;
+  group_set_revision: number | null;
+  participant_revision: number;
+  learner_lifecycle_version: number;
 }
 
 export type ProjectCatchUpDisposition =
@@ -521,6 +531,7 @@ export interface ProjectTaskEvaluation {
   project_total: string;
   created_at: string;
   updated_at: string;
+  revision: number;
 }
 export interface ProjectResultSummary {
   participant: number;
@@ -568,6 +579,7 @@ export interface ProjectClassObservation {
   } | null;
   created_at: string;
   updated_at: string;
+  revision: number;
 }
 export interface ProjectImportJob {
   id: number;

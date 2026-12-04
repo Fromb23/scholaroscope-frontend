@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { lessonPlanAPI } from '@/app/core/api/lessonPlans';
+import { useProtectedCommand } from '@/app/core/hooks/useProtectedCommand';
 import { emitLessonPlanDataChanged, subscribeToLessonPlanDataChanged } from '@/app/core/lib/lessonPlanEvents';
 import { emitSessionDataChanged } from '@/app/core/lib/sessionEvents';
 import { withOperationalScope } from '@/app/core/lib/academicScope';
@@ -23,9 +24,23 @@ import type {
     LessonPlanUpdatePayload,
     MarkUsedPayload,
     ReviewLessonPlanPayload,
+    SaveLessonFollowUpSelectionsPayload,
     ScheduleLessonPayload,
     ScheduleLessonResponse,
 } from '@/app/core/types/lessonPlans';
+
+export function useLessonFollowUpSelections() {
+    return useProtectedCommand({
+        domain: 'lesson-follow-up-selections',
+        recordId: 'lesson-generation',
+        execute: async ({ lessonPlanId, ...payload }: SaveLessonFollowUpSelectionsPayload & {
+            lessonPlanId: number;
+        }) => {
+            const result = await lessonPlanAPI.saveFollowUpSelections(lessonPlanId, payload);
+            return { lessonPlanId, ...result };
+        },
+    });
+}
 
 export function useLessonGapSuggestions(args: {
     cohortSubjectId: number | null;
@@ -36,6 +51,7 @@ export function useLessonGapSuggestions(args: {
     const [suggestions, setSuggestions] = useState<LessonGapSuggestion[]>([]);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [reloadKey, setReloadKey] = useState(0);
     const outcomeKey = args.outcomeIds.join(',');
 
     useEffect(() => {
@@ -63,9 +79,9 @@ export function useLessonGapSuggestions(args: {
             if (active) setLoading(false);
         });
         return () => { active = false; };
-    }, [cohortSubjectId, subStrandId, outcomeKey]);
+    }, [cohortSubjectId, subStrandId, outcomeKey, reloadKey]);
 
-    return { suggestions, loading, error };
+    return { suggestions, loading, error, reload: () => setReloadKey((current) => current + 1) };
 }
 
 function unwrapList<T>(data: T[] | PaginatedResponse<T>): T[] {

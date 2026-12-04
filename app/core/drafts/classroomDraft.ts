@@ -8,13 +8,23 @@ export type ClassroomDraftDomain =
   | 'attendance'
   | 'assessment-scores'
   | 'assignment-marking'
-  | 'assignment-group-marking';
+  | 'assignment-group-marking'
+  | 'project-evaluation'
+  | 'project-observation'
+  | 'lesson-reflection'
+  | 'lesson-follow-up-selections'
+  | 'cbc-evidence'
+  | 'cbc-practical-upload'
+  | 'cbc-follow-up'
+  | 'learner-transition'
+  | 'learner-admission'
+  | 'learner-subject-membership';
 
 export interface ClassroomDraftScope {
   userId: number;
   organizationId: number;
   domain: ClassroomDraftDomain;
-  recordId: number;
+  recordId: number | string;
 }
 
 export interface DraftFieldChange {
@@ -34,7 +44,7 @@ export interface ClassroomDraftPayload {
 
 export interface PendingMutationOperation {
   operationId: string;
-  expectedRevision: number;
+  expectedRevision: number | Record<string, number>;
   content: unknown;
   submittedDraft: {
     localRevision: number;
@@ -110,12 +120,25 @@ export function isClassroomDraftScope(value: unknown): value is ClassroomDraftSc
   const scope = value as Partial<ClassroomDraftScope>;
   return Number.isInteger(scope.userId)
     && Number.isInteger(scope.organizationId)
-    && Number.isInteger(scope.recordId)
+    && (
+      Number.isInteger(scope.recordId)
+      || (typeof scope.recordId === 'string' && scope.recordId.length > 0 && scope.recordId.length <= 160)
+    )
     && (
       scope.domain === 'attendance'
       || scope.domain === 'assessment-scores'
       || scope.domain === 'assignment-marking'
       || scope.domain === 'assignment-group-marking'
+      || scope.domain === 'project-evaluation'
+      || scope.domain === 'project-observation'
+      || scope.domain === 'lesson-reflection'
+      || scope.domain === 'lesson-follow-up-selections'
+      || scope.domain === 'cbc-evidence'
+      || scope.domain === 'cbc-practical-upload'
+      || scope.domain === 'cbc-follow-up'
+      || scope.domain === 'learner-transition'
+      || scope.domain === 'learner-admission'
+      || scope.domain === 'learner-subject-membership'
     );
 }
 
@@ -141,7 +164,15 @@ export function isClassroomDraftPayload(value: unknown): value is ClassroomDraft
     pending !== null
     && typeof pending === 'object'
     && typeof pending.operationId === 'string'
-    && Number.isInteger(pending.expectedRevision)
+    && (
+      Number.isInteger(pending.expectedRevision)
+      || (
+        pending.expectedRevision !== null
+        && typeof pending.expectedRevision === 'object'
+        && !Array.isArray(pending.expectedRevision)
+        && Object.values(pending.expectedRevision).every(Number.isInteger)
+      )
+    )
     && typeof pending.createdAt === 'string'
     && pending.submittedDraft !== null
     && typeof pending.submittedDraft === 'object'

@@ -7,11 +7,39 @@ import {
   LearnerLifecyclePayload,
   Student,
   StudentDetailResponse,
+  StudentFormData,
   StudentStats,
   TransferFormData,
 } from '../types/student';
 import { ApiError, resolveErrorMessage } from '../types/errors';
 import { academicKeys } from '@/app/core/lib/queryKeys';
+import { useProtectedCommand } from '@/app/core/hooks/useProtectedCommand';
+
+type LearnerTransitionCommand = {
+  command: 'status' | 'enroll' | 'reenroll' | 'transfer' | 'unenroll' | 'withdraw' | 'graduate' | 'archive';
+  operation_id: string;
+  expected_revision: number;
+  [key: string]: unknown;
+};
+
+type LearnerAdmissionCommand = StudentFormData & {
+  operation_id: string;
+  expected_revision: 0;
+};
+
+export function useStudentAdmission() {
+  const command = useProtectedCommand<LearnerAdmissionCommand, Student>({
+    domain: 'learner-admission',
+    recordId: 'new',
+    execute: (content) => learnersAPI.createStudent(content),
+  });
+  return {
+    ...command,
+    createStudent: (data: StudentFormData) => command.submit((operation_id) => ({
+      ...data, operation_id, expected_revision: 0,
+    })),
+  };
+}
 
 // ── useStudents ───────────────────────────────────────────────────────────
 
@@ -151,6 +179,45 @@ export function useStudent(id: number) {
     enabled,
     staleTime: 30_000,
   });
+  const protectedLifecycle = useProtectedCommand<LearnerTransitionCommand, void>({
+    domain: 'learner-transition',
+    recordId: id,
+    enabled,
+    execute: async (content) => {
+      const { command, ...payload } = content;
+      if (command === 'status') {
+        await learnersAPI.updateStatus(
+          id, String(payload.status), content.operation_id, content.expected_revision,
+          Boolean(payload.deactivate_enrollments), String(payload.notes ?? ''),
+        );
+        return;
+      }
+      if (command === 'enroll') {
+        await learnersAPI.enrollStudent(id, payload as unknown as EnrollmentFormData & { operation_id: string; expected_revision: number });
+        return;
+      }
+      if (command === 'reenroll') {
+        await learnersAPI.reenrollStudent(id, payload as unknown as EnrollmentFormData & { operation_id: string; expected_revision: number });
+        return;
+      }
+      if (command === 'transfer') {
+        await learnersAPI.transferStudent(id, payload as unknown as TransferFormData);
+        return;
+      }
+      if (command === 'unenroll') {
+        await learnersAPI.unenrollStudent(id, Number(payload.cohort_id), payload as unknown as {
+          end_reason: string; effective_to: string; reason: string; notes?: string;
+          operation_id: string; expected_revision: number;
+        });
+        return;
+      }
+      const lifecycle = payload as LearnerLifecyclePayload;
+      if (command === 'withdraw') { await learnersAPI.withdrawStudent(id, lifecycle); return; }
+      if (command === 'graduate') { await learnersAPI.graduateStudent(id, lifecycle); return; }
+      if (command === 'archive') { await learnersAPI.archiveStudent(id, lifecycle); return; }
+      throw new Error('Unsupported learner transition command.');
+    },
+  });
 
   const loadStudent = async () => {
     const result = await query.refetch();
@@ -196,19 +263,39 @@ export function useStudent(id: number) {
   };
 
   const updateStatus = (status: string, deactivateEnrollments: boolean, notes: string) =>
-    withAction(() => learnersAPI.updateStatus(id, status, deactivateEnrollments, notes));
+    withAction(() => protectedLifecycle.submit((operationId) => ({
+      command: 'status', status, deactivate_enrollments: deactivateEnrollments, notes,
+      operation_id: operationId, expected_revision: query.data?.lifecycle_version ?? 0,
+    })));
 
   const enroll = (data: EnrollmentFormData) =>
-    withAction(() => learnersAPI.enrollStudent(id, data));
+    withAction(() => protectedLifecycle.submit((operationId) => ({
+      command: 'enroll', ...data, operation_id: operationId,
+      expected_revision: query.data?.lifecycle_version ?? 0,
+    })));
 
   const reenroll = (data: EnrollmentFormData) =>
-    withAction(() => learnersAPI.reenrollStudent(id, data));
+    withAction(() => protectedLifecycle.submit((operationId) => ({
+      command: 'reenroll', ...data, operation_id: operationId,
+      expected_revision: query.data?.lifecycle_version ?? 0,
+    })));
 
-  const transfer = (data: TransferFormData) =>
-    withAction(() => learnersAPI.transferStudent(id, data));
+  const transfer = (data: Omit<TransferFormData, 'operation_id' | 'expected_revision'>) =>
+    withAction(() => protectedLifecycle.submit((operationId) => ({
+      command: 'transfer', ...data, operation_id: operationId,
+      expected_revision: query.data?.lifecycle_version ?? 0,
+    })));
 
-  const unenroll = (cohortId: number, data: { end_reason: string; effective_to: string; reason: string; notes: string; idempotency_key: string }) =>
-    withAction(() => learnersAPI.unenrollStudent(id, cohortId, data));
+  const unenroll = (cohortId: number, data: { end_reason: string; effective_to: string; reason: string; notes: string; idempotency_key?: string }) =>
+    withAction(() => protectedLifecycle.submit((operationId) => ({
+      command: 'unenroll', cohort_id: cohortId,
+      end_reason: data.end_reason,
+      effective_to: data.effective_to,
+      reason: data.reason,
+      notes: data.notes,
+      operation_id: operationId,
+      expected_revision: query.data?.lifecycle_version ?? 0,
+    })));
 
   const deleteStudent = () =>
     withAction(() => learnersAPI.deleteStudent(id), { refetch: false });
@@ -219,13 +306,22 @@ export function useStudent(id: number) {
   );
 
   const withdraw = (payload?: LearnerLifecyclePayload) =>
-    withAction(() => learnersAPI.withdrawStudent(id, payload));
+    withAction(() => protectedLifecycle.submit((operationId) => ({
+      command: 'withdraw', ...payload, operation_id: operationId,
+      expected_revision: payload?.expected_revision ?? query.data?.lifecycle_version ?? 0,
+    })));
 
   const graduate = (payload?: LearnerLifecyclePayload) =>
-    withAction(() => learnersAPI.graduateStudent(id, payload));
+    withAction(() => protectedLifecycle.submit((operationId) => ({
+      command: 'graduate', ...payload, operation_id: operationId,
+      expected_revision: payload?.expected_revision ?? query.data?.lifecycle_version ?? 0,
+    })));
 
   const archiveStudent = (payload?: LearnerLifecyclePayload) =>
-    withAction(() => learnersAPI.archiveStudent(id, payload));
+    withAction(() => protectedLifecycle.submit((operationId) => ({
+      command: 'archive', ...payload, operation_id: operationId,
+      expected_revision: payload?.expected_revision ?? query.data?.lifecycle_version ?? 0,
+    })));
 
   return {
     student: query.data ?? null,
@@ -235,6 +331,8 @@ export function useStudent(id: number) {
     reload: loadStudent,
     updateStatus, enroll, reenroll, transfer, unenroll, deleteStudent,
     checkDeleteEligibility, withdraw, graduate, archiveStudent,
+    hasPendingLifecycle: protectedLifecycle.hasPendingOperation,
+    resolvePendingLifecycle: protectedLifecycle.resolvePendingOperation,
   };
 }
 

@@ -135,7 +135,7 @@ export const learnersAPI = {
   },
 
   // Create new student
-  createStudent: async (studentData: StudentFormData) => {
+  createStudent: async (studentData: StudentFormData & { operation_id: string; expected_revision: 0 }) => {
     const { data } = await apiClient.post<Student>('/students/', studentData);
     return data;
   },
@@ -158,9 +158,7 @@ export const learnersAPI = {
 
   // Transfer student
   transferStudent: async (id: number, transferData: TransferFormData) => {
-    const { data } = await apiClient.post(`/students/${id}/transfer/`, transferData, {
-      headers: { 'Idempotency-Key': transferData.idempotency_key },
-    });
+    const { data } = await apiClient.post(`/students/${id}/transfer/`, transferData);
     return data;
   },
 
@@ -199,11 +197,13 @@ export const learnersAPI = {
   },
 
   // Update student status
-  updateStatus: async (id: number, status: string, deactivateEnrollments: boolean = false, notes?: string) => {
+  updateStatus: async (id: number, status: string, operationId: string, expectedRevision: number, deactivateEnrollments: boolean = false, notes?: string) => {
     const { data } = await apiClient.post(`/students/${id}/update_status/`, {
       status,
       deactivate_enrollments: deactivateEnrollments,
       notes,
+      operation_id: operationId,
+      expected_revision: expectedRevision,
     });
     return data;
   },
@@ -211,7 +211,7 @@ export const learnersAPI = {
   // Enroll student in a cohort
   enrollStudent: async (
     studentId: number,
-    data: EnrollmentFormData & { set_as_primary?: boolean }
+    data: EnrollmentFormData & { set_as_primary?: boolean; operation_id: string; expected_revision: number }
   ) => {
     const response = await apiClient.post(
       `/students/${studentId}/enroll/`,
@@ -221,7 +221,9 @@ export const learnersAPI = {
         effective_from: data.effective_from,
         start_reason: data.start_reason || 'INITIAL_ADMISSION',
         notes: data.notes || '',
-        set_as_primary: data.set_as_primary ?? true
+        set_as_primary: data.set_as_primary ?? true,
+        operation_id: data.operation_id,
+        expected_revision: data.expected_revision,
       }
     );
     return response.data;
@@ -229,7 +231,7 @@ export const learnersAPI = {
 
   reenrollStudent: async (
     studentId: number,
-    data: EnrollmentFormData
+    data: EnrollmentFormData & { operation_id: string; expected_revision: number }
   ) => {
     const response = await apiClient.post(
       `/students/${studentId}/reenroll/`,
@@ -239,7 +241,9 @@ export const learnersAPI = {
         effective_from: data.effective_from,
         start_reason: data.start_reason || 'RE_ENROLMENT',
         notes: data.notes || '',
-        set_as_primary: true
+        set_as_primary: true,
+        operation_id: data.operation_id,
+        expected_revision: data.expected_revision,
       }
     );
     return response.data;
@@ -254,7 +258,8 @@ export const learnersAPI = {
       effective_to: string;
       reason: string;
       notes?: string;
-      idempotency_key: string;
+      operation_id: string;
+      expected_revision: number;
     }
   ) => {
     const response = await apiClient.post(
@@ -264,10 +269,10 @@ export const learnersAPI = {
         end_reason: data.end_reason,
         effective_to: data.effective_to,
         reason: data.reason,
-        idempotency_key: data.idempotency_key,
+        operation_id: data.operation_id,
+        expected_revision: data.expected_revision,
         notes: data.notes || ''
       },
-      { headers: { 'Idempotency-Key': data.idempotency_key } },
     );
     return response.data;
   },

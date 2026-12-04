@@ -29,7 +29,9 @@ export default function LearnerTransferWorkflow() {
   const returnTo = parseAppDestination(searchParams.get('returnTo')) ?? `/learners/${learnerId}`;
   const fromCohort = Number(searchParams.get('fromCohort') ?? 0);
   const { capabilities } = useAuth();
-  const { student, loading } = useStudent(learnerId);
+  const {
+    student, loading, transfer, hasPendingLifecycle, resolvePendingLifecycle,
+  } = useStudent(learnerId);
   const [step, setStep] = useState(0);
   const [destinations, setDestinations] = useState<EligibleTransferCohort[]>([]);
   const [destinationId, setDestinationId] = useState<number | null>(null);
@@ -40,7 +42,6 @@ export default function LearnerTransferWorkflow() {
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [idempotencyKey] = useState(() => crypto.randomUUID());
 
   const canManagePlacement = Boolean(
     capabilities.authorization?.permission_keys?.includes('learners.manage_placement')
@@ -54,7 +55,6 @@ export default function LearnerTransferWorkflow() {
     () => destinations.find((row) => row.id === destinationId) ?? null,
     [destinationId, destinations],
   );
-
   useEffect(() => {
     if (!canManagePlacement) return;
     let active = true;
@@ -81,17 +81,16 @@ export default function LearnerTransferWorkflow() {
   };
 
   const submit = async () => {
-    if (!destinationId || !reason.trim()) return;
+    if (!destinationId || !reason.trim() || !managementStudent) return;
     setBusy(true);
     setError(null);
     try {
-      await learnersAPI.transferStudent(learnerId, {
+      await transfer({
         new_cohort: destinationId,
         effective_from: effectiveFrom,
         reason: reason.trim(),
         notes: notes.trim(),
         optional_subject_ids: selectedOptional,
-        idempotency_key: idempotencyKey,
       });
       router.replace(returnTo);
     } catch (cause) {
@@ -101,12 +100,15 @@ export default function LearnerTransferWorkflow() {
     }
   };
 
-  if (loading) return <LoadingSpinner />;
+  if (loading) return <LoadingSpinner message="Loading learner transfer options" />;
   if (!canManagePlacement) {
     return <ErrorBanner message="Administrator configuration error: the placement-management permission is missing." onDismiss={() => undefined} />;
   }
   if (!managementStudent || !current) {
-    return <ErrorBanner message="This learner has no active primary placement to transfer." onDismiss={() => undefined} />;
+    return <div className="space-y-3">
+      <ErrorBanner message="This learner has no active primary placement to transfer." onDismiss={() => undefined} />
+      {hasPendingLifecycle ? <Button onClick={() => void resolvePendingLifecycle()}>Resolve pending transfer</Button> : null}
+    </div>;
   }
 
   return (
@@ -126,6 +128,9 @@ export default function LearnerTransferWorkflow() {
         ))}
       </ol>
       {error ? <ErrorBanner message={error} onDismiss={() => setError(null)} /> : null}
+      {hasPendingLifecycle ? (
+        <Card><div className="flex items-center justify-between gap-3"><p className="text-sm">A previously submitted transfer still needs resolution.</p><Button disabled={busy} onClick={() => void resolvePendingLifecycle()}>Resolve pending transfer</Button></div></Card>
+      ) : null}
 
       <Card>
         {step === 0 ? (
@@ -191,7 +196,7 @@ export default function LearnerTransferWorkflow() {
       <div className="flex justify-between">
         <Button variant="secondary" disabled={step === 0 || busy} onClick={() => setStep((value) => Math.max(0, value - 1))}><ArrowLeft className="h-4 w-4" />Back</Button>
         {step === 0 ? <Button onClick={() => setStep(1)}>Choose destination<ArrowRight className="h-4 w-4" /></Button> : null}
-        {step === 1 ? <Button disabled={!destinationId || busy} onClick={() => void loadPreview()}>{busy ? 'Loading...' : 'Preview impact'}<ArrowRight className="h-4 w-4" /></Button> : null}
+        {step === 1 ? <Button disabled={!destinationId || busy} onClick={() => void loadPreview()}>{busy ? 'Loading transfer impact...' : 'Preview impact'}<ArrowRight className="h-4 w-4" /></Button> : null}
         {step === 2 ? <Button onClick={() => void loadPreview(3)}>Continue<ArrowRight className="h-4 w-4" /></Button> : null}
         {step === 3 ? <Button disabled={!effectiveFrom || !reason.trim()} onClick={() => setStep(4)}>Review<ArrowRight className="h-4 w-4" /></Button> : null}
         {step === 4 ? <Button disabled={busy} onClick={submit}>{busy ? 'Transferring...' : 'Confirm transfer'}</Button> : null}

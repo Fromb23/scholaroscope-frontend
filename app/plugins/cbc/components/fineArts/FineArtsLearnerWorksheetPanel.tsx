@@ -409,7 +409,7 @@ export function FineArtsLearnerWorksheetPanel({
         await onRetry();
     };
 
-    const uploadFilesForEvidence = async (evidenceId: number) => {
+    const uploadFilesForEvidence = async (evidenceId: number, expectedVersion: string) => {
         if (pendingFiles.length === 0) {
             return;
         }
@@ -417,6 +417,7 @@ export function FineArtsLearnerWorksheetPanel({
         for (const file of pendingFiles) {
             await uploadMutation.mutateAsync({
                 evidenceId,
+                expectedVersion,
                 file,
                 caption: uploadCaption,
                 onUploadProgress: (percent) => {
@@ -447,7 +448,10 @@ export function FineArtsLearnerWorksheetPanel({
 
         try {
             setActionError(null);
-            const result = await recordMutation.mutateAsync({
+            const result = uploadMutation.pendingOperation
+              ? { id: uploadMutation.pendingOperation.evidenceId,
+                  updated_at: uploadMutation.pendingOperation.expected_version }
+              : await recordMutation.mutateAsync({
                 learner_id: selectedLearner.learner_id,
                 evidence_type: activeEvidenceType,
                 recorded: status !== 'NOT_STARTED' && status !== 'MISSING',
@@ -458,8 +462,8 @@ export function FineArtsLearnerWorksheetPanel({
                     : {}),
             });
             const savedEvidenceId = result.id ?? null;
-            if (savedEvidenceId && pendingFiles.length > 0) {
-                await uploadFilesForEvidence(savedEvidenceId);
+            if (savedEvidenceId && result.updated_at && pendingFiles.length > 0) {
+                await uploadFilesForEvidence(savedEvidenceId, result.updated_at);
             }
             await onStateChange?.();
             return {
@@ -887,6 +891,9 @@ export function FineArtsLearnerWorksheetPanel({
                                                             className="theme-input theme-focus-ring w-full rounded-lg px-4 py-3 text-sm"
                                                         />
                                                     </label>
+                                                    {uploadMutation.pendingOperation ? (
+                                                        <p className="text-sm theme-muted">Reselect {uploadMutation.pendingOperation.name} to resolve the pending upload.</p>
+                                                    ) : null}
                                                     {pendingFiles.length > 0 ? (
                                                         <div className="space-y-2 rounded-lg border p-3 theme-border theme-surface-muted">
                                                             {pendingFiles.map((file) => (

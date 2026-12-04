@@ -1,5 +1,35 @@
 # Classroom draft protection
 
+Current Phase 1 recovery uses one persisted pending command per scoped target.
+Admission retries preserve the accepted learner identity, and practical upload
+retries retain digest and metadata while requiring the user to reselect the
+original binary after reload. Server authorization and current workspace scope
+are checked on every attempt and replay; a historical response is followed by
+an authoritative refresh. The frontend error-copy architecture gate still has
+unresolved findings and expired migration entries, so this documentation does
+not claim verification or deployment completion.
+
+Learner admission now persists its operation ID and complete bounded form
+content through the protected command adapter before the request. If the HTTP
+result is uncertain, the create screen offers an explicit retry of that exact
+admission even after reload; changed form values cannot replace the pending
+operation. The server rechecks current admission authority before returning a
+historical receipt.
+
+CBC practical attachment commands persist only operation metadata, the file
+name and size, its SHA-256 digest, owner, caption, and expected evidence
+version. The file itself stays outside IndexedDB. An uncertain upload requires
+the user to reselect the same file; the client checks its digest before
+reusing the pending operation, and the server reauthorizes and checks it again.
+
+Project evaluation commands persist the exact definition, task, group roster,
+participant and learner lifecycle versions alongside the scores and operation
+ID. A conflict leaves editor input intact while project queries refresh; the
+next deliberate save constructs a new command from the refreshed context.
+Receipt replay still reports historical evidence and is followed by a live
+refresh. The backend migration for task and participant revisions must be
+applied before this client is deployed.
+
 The shared classroom draft foundation protects attendance, assessment-score
 input, and assignment marking on the current device. All three adopted saves
 use the backend shared mutation-consistency contract. MySQL and authorized
@@ -227,3 +257,82 @@ The service worker continues to bypass API writes. IndexedDB remains same-origin
 local storage and hard browser-data deletion can remove unresolved operation
 metadata. If the user has lost both local metadata and the response, they must
 refresh server state rather than invent or reuse an operation ID.
+
+
+## Phase 1 command recovery
+
+Project evaluation and class observation, lesson reflection, CBC evidence entry, learner placement,
+and class-subject membership reuse classroom draft persistence. The command
+adapter stores a scoped immutable request with its operation ID and expected
+revision or revision map. Resolution is explicit and confirms the exact
+snapshot is durable before each attempt. It checks workspace authority before
+dispatch and after the response. A rejected request from a previous workspace
+cannot clear the current workspace's pending operation.
+
+These command adapters preserve submitted content. Field-level reconciliation
+continues to belong to the register workflows that support it. For transitions,
+review live state before creating a competing command. The backend coverage matrix documents the remaining project configuration and
+alternate placement work. Lesson generation saves selected follow-ups through
+the command adapter before requesting generation. The pending action opens the
+existing lesson plan after recovery so the teacher can review it.
+
+The CBC class-performance page shares a pending command key for confirmation
+and source linking within a class subject and learning outcome. It offers the
+current lesson's evidence for the selected learner and the class subject's
+existing assignment or assessment list. Only the first page of paginated
+source results is shown. A confirmation saves both the selected follow-up
+revision and the version of the evidence that was reviewed.
+Resolve pending save is available independently of
+the selected row, source, closing evidence and follow-up status. The hook
+discards mutation response data and refreshes the live list after acceptance,
+including replay. If the refresh fails, the list exposes its own retry and
+blocks a new command until it reloads. A revision conflict leaves the
+selections intact and requires a successful refresh of follow-ups and lesson
+evidence before another attempt.
+When recovering after reload, the page restores the submitted selections if
+the user has made no newer edits.
+
+The recheck flag displays alongside the affected follow-up. The available
+backend commands provide no dedicated reopen or recheck acknowledgment.
+Practical attachment upload continues through its current multipart workflow
+and has no durable pending file transfer in this adapter. Persisted command
+metadata does not preserve file bytes. If the binary is unavailable after a
+reload, the teacher must select the file again before an upload can resume.
+
+The focused CBC, shared draft and protected-command test run passed 85 tests.
+It includes lost-response and reload tests for both follow-up operations and
+checks that a definitive conflict preserves the recovered or newer input. The
+broader frontend regression run passed 269 of 271 tests and reported two
+existing assessment source assertions, one for the workspace governance helper
+and one for score-save refetches. The architecture command reports the existing
+settings-to-timetable plugin import at its first check. Type checking, lint,
+and the production build passed.
+
+The class-subject roster exposes pending membership recovery even if its
+roster read fails. New enroll and remove actions wait for the earlier command
+to finish or be definitively rejected. Successful recovery refreshes the
+roster and affected learner queries. The cohort-level roster is read-only.
+The unused cohort-level bulk hooks and API adapters were removed when those
+backend actions began requiring operation IDs and learner revision maps.
+
+In this continuation, 96 regression tests across 18 frontend files passed.
+The focused subject roster run passed three source assertions and reported
+one pre-existing stale governance helper assertion. Typecheck, changed-file
+lint and the production build passed. The architecture command still stops
+at the settings import from the timetable plugin.
+
+### Continued frontend verification (2026-12-04)
+
+The full frontend suite passes 1,460 tests across 285 files with two workers.
+Typecheck, lint and the production build pass. Accepted new assessment score
+saves apply the returned score revision and score rows without another detail
+or score-list request. Historical pending-operation recovery and definitive
+revision conflicts still refresh live state before reconciliation. Assessment
+creation displays a persistent foreground error beside its submit action.
+
+The settings-to-timetable import check has been addressed by the plugin
+registration path. The architecture chain now reaches the error-copy gate,
+which fails on expired baseline entries and existing error presentation
+findings. No baseline date was extended. The synthetic checker test fixtures
+use a relative future date to exercise count-growth behavior without changing
+the product baseline.

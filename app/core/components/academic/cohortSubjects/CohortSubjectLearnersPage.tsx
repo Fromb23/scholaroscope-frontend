@@ -14,9 +14,11 @@ import {
     listCohortSubjects,
 } from '@/app/core/api/academic';
 import { useInstructorCohortAccess } from '@/app/core/hooks/useInstructorCohortAccess';
+import { useProtectedCommand } from '@/app/core/hooks/useProtectedCommand';
 import { academicKeys } from '@/app/core/lib/queryKeys';
 import { operatingContextHomeRoute } from '@/app/utils/routeAccess';
 import { Card } from '@/app/components/ui/Card';
+import { Button } from '@/app/components/ui/Button';
 import { LoadingSpinner } from '@/app/components/ui/LoadingSpinner';
 import { ErrorState } from '@/app/components/ui/ErrorState';
 import { ErrorBanner } from '@/app/components/ui/ErrorBanner';
@@ -53,6 +55,13 @@ interface ResultBannerState {
     tone: 'success' | 'error';
     message: string;
 }
+
+type SubjectMembershipCommand = {
+    action: 'enroll' | 'unenroll';
+    student_ids: number[];
+    expected_revisions: Record<string, number>;
+    operation_id: string;
+};
 
 function buildEnrollResultMessage(result: BulkSubjectEnrollResponse) {
     const base = `Enroll processed: ${result.processed}. Created ${result.created}, reactivated ${result.reactivated}, already active ${result.already_active}, rejected ${result.rejected}.`;
@@ -150,12 +159,35 @@ export default function CohortSubjectLearnersPage() {
         });
     }, [learnerData]);
 
+    const protectedMembership = useProtectedCommand({
+        domain: 'learner-subject-membership',
+        recordId: cohortSubjectId,
+        enabled: canManageLearners && isValidCohortSubjectId,
+        validateContent: (content) => (
+            (content.action === 'enroll' || content.action === 'unenroll')
+            && Array.isArray(content.student_ids)
+        ),
+        execute: async (content: SubjectMembershipCommand) => {
+            const studentIds = content.student_ids as number[];
+            const expected = content.expected_revisions as Record<string, number>;
+            const result = content.action === 'enroll'
+                ? await bulkEnrollCohortSubjectLearners(cohortSubjectId, studentIds, expected, content.operation_id)
+                : await bulkUnenrollCohortSubjectLearners(cohortSubjectId, studentIds, expected, content.operation_id);
+            return { action: content.action as 'enroll' | 'unenroll', studentIds, result };
+        },
+    });
+
     const enrollMutation = useMutation({
-        mutationFn: (studentIds: number[]) => bulkEnrollCohortSubjectLearners(cohortSubjectId, studentIds),
-        onSuccess: async (result) => {
-            const affectedStudentIds = Array.from(selectedAvailable);
-            setSelectedAvailable(new Set());
-            setResultBanner({ tone: 'success', message: buildEnrollResultMessage(result) });
+        mutationFn: (studentIds: number[]) => protectedMembership.submit((operationId) => ({
+            action: 'enroll',
+            student_ids: studentIds,
+            expected_revisions: Object.fromEntries(studentIds.map((studentId) => [
+                String(studentId), learnerData?.available.find((student) => student.id === studentId)?.lifecycle_version ?? 0,
+            ])),
+            operation_id: operationId,
+        })),
+        onSuccess: async ({ result, studentIds: affectedStudentIds }) => {
+            setResultBanner({ tone: 'success', message: buildEnrollResultMessage(result as BulkSubjectEnrollResponse) });
             await invalidateParticipationDependencies(affectedStudentIds);
         },
         onError: (error) => {
@@ -167,11 +199,16 @@ export default function CohortSubjectLearnersPage() {
     });
 
     const unenrollMutation = useMutation({
-        mutationFn: (studentIds: number[]) => bulkUnenrollCohortSubjectLearners(cohortSubjectId, studentIds),
-        onSuccess: async (result) => {
-            const affectedStudentIds = Array.from(selectedEnrolled);
-            setSelectedEnrolled(new Set());
-            setResultBanner({ tone: 'success', message: buildUnenrollResultMessage(result) });
+        mutationFn: (studentIds: number[]) => protectedMembership.submit((operationId) => ({
+            action: 'unenroll',
+            student_ids: studentIds,
+            expected_revisions: Object.fromEntries(studentIds.map((studentId) => [
+                String(studentId), learnerData?.enrolled.find((student) => student.id === studentId)?.lifecycle_version ?? 0,
+            ])),
+            operation_id: operationId,
+        })),
+        onSuccess: async ({ result, studentIds: affectedStudentIds }) => {
+            setResultBanner({ tone: 'success', message: buildUnenrollResultMessage(result as BulkSubjectUnenrollResponse) });
             await invalidateParticipationDependencies(affectedStudentIds);
         },
         onError: (error) => {
@@ -181,6 +218,37 @@ export default function CohortSubjectLearnersPage() {
             });
         },
     });
+
+    const resolvePendingMembership = useMutation({
+        mutationFn: protectedMembership.resolvePendingOperation,
+        onSuccess: async (accepted) => {
+            if (!accepted) return;
+            setResultBanner({
+                tone: 'success',
+                message: accepted.action === 'enroll'
+                    ? buildEnrollResultMessage(accepted.result as BulkSubjectEnrollResponse)
+                    : buildUnenrollResultMessage(accepted.result as BulkSubjectUnenrollResponse),
+            });
+            await invalidateParticipationDependencies(accepted.studentIds);
+        },
+        onError: (error) => {
+            setResultBanner({
+                tone: 'error',
+                message: resolveErrorMessage(error as ApiError, 'The pending subject membership change could not be resolved.'),
+            });
+        },
+    });
+    const requestInFlight = enrollMutation.isPending || unenrollMutation.isPending || resolvePendingMembership.isPending;
+    const pendingRecovery = protectedMembership.hasPendingOperation ? (
+        <Card>
+            <div className="flex items-center justify-between gap-3">
+                <p className="text-sm">A saved subject membership request still needs resolution.</p>
+                <Button disabled={requestInFlight} onClick={() => resolvePendingMembership.mutate()}>
+                    Resolve pending request
+                </Button>
+            </div>
+        </Card>
+    ) : null;
 
     if (!isValidCohortSubjectId) {
         return <ErrorState fullScreen={false} message="Invalid cohort subject." />;
@@ -200,13 +268,19 @@ export default function CohortSubjectLearnersPage() {
 
     if (learnersQuery.error || !learnerData) {
         return (
-            <ErrorState
-                fullScreen={false}
-                message={learnersQuery.error?.message ?? 'Failed to load cohort subject learners.'}
-                onRetry={() => {
-                    void learnersQuery.refetch();
-                }}
-            />
+            <>
+                {pendingRecovery}
+                {resultBanner?.tone === 'error' ? (
+                    <ErrorBanner message={resultBanner.message} onDismiss={() => setResultBanner(null)} />
+                ) : null}
+                <ErrorState
+                    fullScreen={false}
+                    message={learnersQuery.error?.message ?? 'Failed to load cohort subject learners.'}
+                    onRetry={() => {
+                        void learnersQuery.refetch();
+                    }}
+                />
+            </>
         );
     }
 
@@ -214,7 +288,7 @@ export default function CohortSubjectLearnersPage() {
     const subjectReturnTo = buildClassSubjectReturnTo(learnerData.cohort_id, cohortSubjectId);
     const cohortLabel = cohortSubject?.cohort_name || `Cohort #${learnerData.cohort_id}`;
     const subjectLabel = cohortSubject?.subject_name || learnerData.subject_name;
-    const isMutating = enrollMutation.isPending || unenrollMutation.isPending;
+    const isMutating = requestInFlight || protectedMembership.hasPendingOperation;
     const cohortStudentsHref = `/academic/cohorts/${learnerData.cohort_id}/students`;
     const createLearnerHref = buildLearnerCreateHref({
         cohortId: learnerData.cohort_id,
@@ -376,6 +450,8 @@ export default function CohortSubjectLearnersPage() {
                     </button>
                 </div>
             ) : null}
+
+            {pendingRecovery}
 
             {instructorView && showInternalRequestActions ? (
                 <Card>

@@ -80,7 +80,7 @@ describe('AssessmentDetailPage stage-oriented actions', () => {
   it('keeps ask-admin assessment flows behind backend workspace governance', () => {
     const source = detailSource();
 
-    expect(source).toContain('supportsInternalRequests');
+    expect(source).toContain('shouldShowInternalRequestActions(capabilities)');
     expect(source).toContain('showInternalRequestActions');
     expect(source).toContain('!isFinalized && !canScore && showInternalRequestActions');
     expect(source).toContain('isFinalized && !canReopen && showInternalRequestActions');

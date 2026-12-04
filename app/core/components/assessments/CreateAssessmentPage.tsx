@@ -12,7 +12,6 @@ import { CurriculumLifecycleNotice } from '@/app/core/components/curriculum/Curr
 import { Input } from '@/app/components/ui/Input';
 import { Select } from '@/app/components/ui/Select';
 import { ActionStateBanner } from '@/app/components/ui/actions';
-import { useToast } from '@/app/components/ui/toast/useToast';
 import { AssessmentPolicyPreviewCard } from '@/app/core/components/assessments/AssessmentPolicyPreviewCard';
 import { assessmentAPI } from '@/app/core/api/assessments';
 import { useCreateAssessmentForm, useRubricScales } from '@/app/core/hooks/useAssessments';
@@ -61,7 +60,6 @@ type InstructorSubjectOption = {
 export function CreateAssessmentPage() {
     const router = useRouter();
     const searchParams = useSearchParams();
-    const { showToast } = useToast();
     const { activeOperatingContext, capabilities, user } = useAuth();
     const { data: todayMode } = useAcademicTodayMode({ enabled: Boolean(user) });
     const instructorAccess = useInstructorCohortAccess();
@@ -81,6 +79,7 @@ export function CreateAssessmentPage() {
     const [policyGuidance, setPolicyGuidance] = useState<AcademicPolicyBrief | null>(null);
     const [policyGuidanceLoading, setPolicyGuidanceLoading] = useState(false);
     const [policyGuidanceError, setPolicyGuidanceError] = useState<string | null>(null);
+    const [saveError, setSaveError] = useState<string | null>(null);
     const [objectiveMode, setObjectiveMode] = useState<'curriculum' | 'custom'>('custom');
 
     const assignedSubjectOptions = useMemo<InstructorSubjectOption[]>(() => {
@@ -129,12 +128,7 @@ export function CreateAssessmentPage() {
     } = useCreateAssessmentForm({
         allowedCohortSubjectIds,
         enforceAssignedSubject: isTeachingActor,
-        onSubmitError: (message) => showToast({
-            severity: 'error',
-            title: 'Assessment not created',
-            message,
-            autoDismissMs: false,
-        }),
+        onSubmitError: (message) => setSaveError(message),
     });
 
     const { terms } = useTerms();
@@ -510,6 +504,7 @@ export function CreateAssessmentPage() {
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
+        setSaveError(null);
         if (!isSelectedCurriculumWritable) {
             return;
         }
@@ -1078,6 +1073,14 @@ export function CreateAssessmentPage() {
                         </div>
                     </div>
                 </Card>
+
+                {saveError ? (
+                    <ActionStateBanner
+                        variant="error"
+                        title="Assessment not created"
+                        message={saveError}
+                    />
+                ) : null}
 
                 {submitDisabledReason ? (
                     <ActionStateBanner

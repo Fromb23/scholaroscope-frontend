@@ -21,8 +21,8 @@ describe('new learner class-context save flow', () => {
     expect(source).not.toContain('href="/learners"');
   });
 
-  it('uses the existing subject enrollment API for subject-context creation', () => {
-    expect(source).toContain('bulkEnrollCohortSubjectLearners');
+  it('passes subject context through the atomic admission request', () => {
+    expect(source).toContain('cohort_subject_ids: requestedCohortSubjectId');
     expect(source).toContain('requestedCohortSubjectId');
     expect(source).not.toContain('freelance-only');
   });
@@ -44,6 +44,7 @@ describe('new learner class-context save flow', () => {
     expect(source).toContain('Cohort is required.');
     expect(source).toContain('First name is required.');
     expect(source).toContain('Last name is required.');
-    expect(source).toContain('learnersAPI.createStudent(studentData)');
+    expect(source).toContain('admission.createStudent(studentData)');
+    expect(source).toContain('admission.pendingOperation ??');
   });
 });

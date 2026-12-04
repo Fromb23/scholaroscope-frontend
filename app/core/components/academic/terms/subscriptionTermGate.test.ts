@@ -50,7 +50,7 @@ describe('terms subscription gate frontend behavior', () => {
     expect(types).toContain('can_delete_term: boolean');
     expect(types).toContain('configuration_locked_reason: string | null');
     expect(terms).toContain('term.configuration_actions.can_edit_term');
-    expect(terms).toContain('term.configuration_actions.can_delete_term');
+    expect(terms).toContain('term.deletion.eligible');
     expect(terms).toContain('termLockedReason(term)');
     expect(terms).toContain('Term configuration locked');
     expect(terms).toContain("aria-label={actionLockedReason ?? 'Term actions locked'}");

@@ -108,10 +108,12 @@ export async function getCohortSubjectLearners(
 export async function bulkEnrollCohortSubjectLearners(
   cohortSubjectId: number,
   studentIds: number[],
+  expectedRevisions: Record<string, number>,
+  operationId: string,
 ): Promise<BulkSubjectEnrollResponse> {
   const response = await apiClient.post<BulkSubjectEnrollResponse>(
     `${KERNEL_COHORT_SUBJECTS_BASE}/${cohortSubjectId}/learners/bulk-enroll/`,
-    { student_ids: studentIds },
+    { student_ids: studentIds, expected_revisions: expectedRevisions, operation_id: operationId },
   );
   return response.data;
 }
@@ -119,10 +121,12 @@ export async function bulkEnrollCohortSubjectLearners(
 export async function bulkUnenrollCohortSubjectLearners(
   cohortSubjectId: number,
   studentIds: number[],
+  expectedRevisions: Record<string, number>,
+  operationId: string,
 ): Promise<BulkSubjectUnenrollResponse> {
   const response = await apiClient.post<BulkSubjectUnenrollResponse>(
     `${KERNEL_COHORT_SUBJECTS_BASE}/${cohortSubjectId}/learners/bulk-unenroll/`,
-    { student_ids: studentIds },
+    { student_ids: studentIds, expected_revisions: expectedRevisions, operation_id: operationId },
   );
   return response.data;
 }
@@ -624,27 +628,6 @@ export const cohortAPI = {
   // Get students enrolled in cohort
   getEnrolledStudents: async (cohortId: number) => {
     const { data } = await apiClient.get(`/cohorts/${cohortId}/enrolled_students/`);
-    return data;
-  },
-  // Bulk enroll students
-  bulkEnrollStudents: async (
-    cohortId: number,
-    studentIds: number[],
-    enrollmentType: string = 'ELECTIVE',
-    notes?: string,
-  ) => {
-    const { data } = await apiClient.post(`/cohorts/${cohortId}/bulk_enroll_students/`, {
-      student_ids: studentIds,
-      enrollment_type: enrollmentType,
-      notes: notes || 'Bulk enrollment',
-    });
-    return data;
-  },
-  bulkUnenrollStudents: async (cohortId: number, studentIds: number[], notes?: string) => {
-    const { data } = await apiClient.post(`/cohorts/${cohortId}/bulk_unenroll_students/`, {
-      student_ids: studentIds,
-      notes: notes || 'Bulk unenrollment',
-    });
     return data;
   },
   rollover: async (

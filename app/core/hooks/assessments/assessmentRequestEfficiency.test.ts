@@ -27,7 +27,12 @@ describe('assessment request efficiency contract', () => {
       source.indexOf('return {', source.indexOf('const handleReopenAssessment')),
     );
 
-    expect(scoreSave).not.toContain('refetch()');
+    const acceptedNewSave = scoreSave.slice(
+      scoreSave.indexOf('const nonGradedStatuses'),
+      scoreSave.indexOf('} catch (error)', scoreSave.indexOf('const nonGradedStatuses')),
+    );
+    expect(acceptedNewSave).not.toContain('refetch()');
+    expect(scoreSave).toContain('await Promise.allSettled([refetch(), refetchScores()])');
     expect(reopen).not.toContain('refetch(),');
     expect(reopen).toContain('refetchScores()');
   });

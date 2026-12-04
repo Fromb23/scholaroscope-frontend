@@ -8,12 +8,13 @@ const source = () => readFileSync(
 );
 
 describe('CreateAssessmentPage foreground action state', () => {
-  it('uses toast for operation-level create errors without auto-scroll banners', () => {
+  it('keeps operation-level create errors visible beside the submit action', () => {
     const pageSource = source();
 
-    expect(pageSource).toContain('useToast');
     expect(pageSource).toContain('onSubmitError');
-    expect(pageSource).toContain('showToast({');
+    expect(pageSource).toContain('setSaveError(message)');
+    expect(pageSource).toContain('saveError ? (');
+    expect(pageSource).toContain('variant="error"');
     expect(pageSource).toContain('Assessment not created');
     expect(pageSource).not.toContain('useScrollIntoViewOnMessage(saveError)');
     expect(pageSource).not.toContain('ref={saveErrorRef}');

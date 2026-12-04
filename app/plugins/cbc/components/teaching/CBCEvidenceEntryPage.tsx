@@ -17,6 +17,7 @@ import { useAssistantPageContext } from '@/app/core/components/assistant/useAssi
 import { LearnerEvidenceRow } from '@/app/plugins/cbc/components/evidence/LearnerEvidenceRow';
 import { BulkClassModal } from '@/app/plugins/cbc/components/evidence/BulkClassModal';
 import { EvidenceSuccessBanner } from '@/app/plugins/cbc/components/evidence/EvidenceSuccessBanner';
+import { EvidenceFollowUps } from '@/app/plugins/cbc/components/evidence/EvidenceFollowUps';
 import {
     CBCNav,
     CBCBreadcrumb,
@@ -340,6 +341,14 @@ export function CBCEvidenceEntryPage() {
                 ]}
             />
             <CBCTeachingSessionNav sessionId={sessionId} active="outcomes" />
+            {page.session.cohort_subject > 0 && (
+                <EvidenceFollowUps
+                    cohortSubjectId={page.session.cohort_subject}
+                    outcomeId={learningOutcomeId}
+                    evidenceByStudent={page.evidenceByStudent}
+                    refreshEvidence={async () => (await page.refetchEvidence()).isSuccess}
+                />
+            )}
 
             {workflowNotice ? (
                 <ErrorBanner
@@ -513,6 +522,14 @@ export function CBCEvidenceEntryPage() {
                                     </div>
                                 ) : (
                                     <div className="space-y-6">
+                                        {page.hasPendingEvidence ? (
+                                            <Card>
+                                                <div className="flex items-center justify-between gap-3">
+                                                    <p className="text-sm">A saved evidence entry still needs resolution.</p>
+                                                    <Button onClick={() => void page.resolvePendingEvidence()}>Resolve pending entry</Button>
+                                                </div>
+                                            </Card>
+                                        ) : null}
                                         <div className="space-y-3">
                                             {page.eligibleWithoutEvidence.length > 0 ? (
                                                 <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -668,6 +685,7 @@ export function CBCEvidenceEntryPage() {
                     learningOutcomeId={learningOutcomeId}
                     learners={page.eligibleLearners}
                     observedAt={page.session.session_date}
+                    attendanceRevision={page.session.attendance_revision}
                     onClose={page.handleBulkClose}
                 />
             ) : null}

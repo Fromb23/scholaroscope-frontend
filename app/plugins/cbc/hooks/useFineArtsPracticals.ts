@@ -9,6 +9,7 @@ import type {
 } from '@/app/core/types/session';
 import { cbcFineArtsPracticalsAPI } from '@/app/plugins/cbc/api/fineArtsPracticals';
 import { cbcKeys } from '@/app/plugins/cbc/lib/queryKeys';
+import { usePracticalUploadCommand } from './usePracticalUploadCommand';
 
 export function useFineArtsCourseworkTasks(termNumber?: number) {
     return useQuery({
@@ -92,20 +93,23 @@ export function useRecordFineArtsLearnerEvidence(sessionId: number) {
 
 export function useUploadFineArtsLearnerEvidenceAttachment(sessionId: number) {
     const queryClient = useQueryClient();
+    const protectedUpload = usePracticalUploadCommand(
+        'fine-arts', sessionId,
+        (content, file, onUploadProgress) => cbcFineArtsPracticalsAPI.uploadFineArtsLearnerEvidenceAttachment(
+            sessionId, content.evidenceId,
+            { file, caption: content.caption, operation_id: content.operation_id,
+              expected_version: content.expected_version, onUploadProgress },
+        ),
+    );
 
-    return useMutation({
+    const mutation = useMutation({
         mutationFn: (payload: {
             evidenceId: number;
             file: File;
+            expectedVersion: string;
             caption?: string;
             onUploadProgress?: (percent: number) => void;
-        }) => (
-            cbcFineArtsPracticalsAPI.uploadFineArtsLearnerEvidenceAttachment(
-                sessionId,
-                payload.evidenceId,
-                payload,
-            )
-        ),
+        }) => protectedUpload.upload(payload),
         onSuccess: async () => {
             await Promise.all([
                 queryClient.invalidateQueries({ queryKey: cbcKeys.fineArtsPracticals.detail(sessionId) }),
@@ -114,4 +118,5 @@ export function useUploadFineArtsLearnerEvidenceAttachment(sessionId: number) {
             emitSessionDataChanged({ reason: 'fine_arts_learner_evidence_attachment_uploaded', sessionId });
         },
     });
+    return Object.assign(mutation, { pendingOperation: protectedUpload.pendingOperation });
 }

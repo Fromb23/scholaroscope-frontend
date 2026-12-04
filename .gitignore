@@ -12,6 +12,8 @@
 
 # testing
 /coverage
+/.vitest/
+/logs/
 
 # next.js
 /.next/
@@ -26,6 +28,8 @@
 
 # debug
 npm-debug.log*
+*.log
+*.log.[0-9]*
 yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
