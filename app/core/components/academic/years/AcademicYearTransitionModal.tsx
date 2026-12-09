@@ -335,6 +335,20 @@ export function AcademicYearTransitionModal({
     });
     return [...grouped.entries()];
   }, [sourceItems]);
+  const reviewIssues = useMemo(() => {
+    const issues = new Map<string, { code: string; message: string; cohortIds: number[]; names: string[] }>();
+    if (!reviewIsCurrent) return [];
+    sourceItems.forEach((item) => item.blocking_conflicts.forEach((conflict) => {
+      const key = `${conflict.code}:${conflict.message}`;
+      const issue = issues.get(key) ?? { code: conflict.code, message: conflict.message, cohortIds: [], names: [] };
+      if (item.source_cohort && !issue.cohortIds.includes(item.source_cohort.id)) {
+        issue.cohortIds.push(item.source_cohort.id);
+        issue.names.push(item.source_cohort.name);
+      }
+      issues.set(key, issue);
+    }));
+    return [...issues.values()];
+  }, [reviewIsCurrent, sourceItems]);
 
   const applyGroupDefault = (
     items: AcademicYearTransitionPlanItem[],
@@ -1564,24 +1578,24 @@ export function AcademicYearTransitionModal({
                 <h2 className="font-semibold text-gray-900">Items to review</h2>
                 {!reviewIsCurrent ? <p className="mt-2 text-sm text-amber-900">You changed the plan. Review changes to update the summary.</p> : null}
                 <div className="mt-2 space-y-2">
-                  {reviewIsCurrent ? sourceItems
-                    .flatMap((item) =>
-                      item.blocking_conflicts.map((conflict) => ({ item, conflict })),
-                    )
-                    .map(({ item, conflict }) => (
+                  {reviewIssues.map((issue) => (
                       <div
-                        key={`${item.item_key}-${conflict.code}`}
+                        key={`${issue.code}:${issue.message}`}
                         className="rounded-lg bg-amber-50 p-3 text-sm text-amber-950"
                       >
-                        <span className="font-medium">{item.source_cohort?.name}: </span>
-                        {conflict.message}
-                        {item.source_cohort?.id ? <button type="button" className="ml-2 underline" onClick={() => {
-                          const group = groups.find(([, members]) => members.some((member) => member.source_cohort?.id === item.source_cohort?.id));
+                        <span className="font-medium">{issue.names.join(', ')}: </span>
+                        {issue.message}
+                        {issue.cohortIds.length ? <button type="button" className="ml-2 underline" onClick={() => {
+                          const group = groups.find(([, members]) => members.some((member) => member.source_cohort?.id === issue.cohortIds[0]));
                           setStep('PROGRESSION');
-                          window.requestAnimationFrame(() => document.getElementById(`progression-default-${group?.[1][0]?.source_cohort?.id}`)?.focus());
-                        }}>Open progression controls</button> : null}
+                          window.requestAnimationFrame(() => {
+                            const control = document.getElementById(`progression-default-${group?.[1][0]?.source_cohort?.id}`);
+                            control?.scrollIntoView({ block: 'center' });
+                            control?.focus();
+                          });
+                        }}>Open affected controls</button> : null}
                       </div>
-                    )) : null}
+                    ))}
                   {reviewIsCurrent && preview?.summary.blocking_conflicts === 0 ? (
                     <p className="text-sm text-emerald-800">
                       No blocking curriculum, enrolment, staffing, or decision conflicts.
@@ -1726,9 +1740,7 @@ export function AcademicYearTransitionModal({
             <aside className="h-fit rounded-xl border border-gray-200 bg-white p-4 lg:sticky lg:top-0">
               <h2 className="font-semibold text-gray-900">Final confirmation</h2>
               <p className="mt-2 text-sm text-gray-600">
-                This fresh preview is bound to digest{' '}
-                <span className="font-mono text-xs">{preview.plan_digest.slice(0, 12)}…</span>.
-                Population or reviewed-state changes require another review.
+                This summary reflects the last reviewed plan. Review again if learner or school details change.
               </p>
               <label className="mt-4 flex items-start gap-2 text-sm text-gray-900">
                 <input
