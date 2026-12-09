@@ -188,6 +188,12 @@ export function AcademicYearTransitionModal({
     Record<string, CohortRolloverConfigurationValue>
   >({});
   const initialReviewStarted = useRef(false);
+  const reviewGeneration = useRef(0);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; reviewGeneration.current += 1; };
+  }, []);
   const transition = useAcademicYearTransition(destinationYear.id);
   const protectedTransition = useProtectedCommand<
     AcademicYearTransitionRequest & { operation_id: string; expected_revision: string },
@@ -224,6 +230,7 @@ export function AcademicYearTransitionModal({
   const markRequest = (
     updater: (current: AcademicYearTransitionRequest) => AcademicYearTransitionRequest,
   ) => {
+    reviewGeneration.current += 1;
     setRequest(updater);
     setReviewedRequest(null);
     setFinalConfirmed(false);
@@ -232,6 +239,8 @@ export function AcademicYearTransitionModal({
   };
 
   const review = async (nextStep?: Step) => {
+    const generation = ++reviewGeneration.current;
+    const reviewedKey = JSON.stringify(request);
     if (!request.source_academic_year_id) {
       setError(
         resolveAcademicSetupError(
@@ -244,11 +253,13 @@ export function AcademicYearTransitionModal({
     setError(null);
     try {
       const reviewed = await transition.previewTransition(request);
+      if (!mounted.current || generation !== reviewGeneration.current) return null;
       setPreview(reviewed);
-      setReviewedRequest(JSON.stringify(request));
+      setReviewedRequest(reviewedKey);
       if (nextStep) setStep(nextStep);
       return reviewed;
     } catch (caught) {
+      if (!mounted.current || generation !== reviewGeneration.current) return null;
       setError(
         resolveAcademicSetupError(caught, { action: 'review', entityLabel: 'year transition' }),
       );
@@ -743,7 +754,7 @@ export function AcademicYearTransitionModal({
                                 ? 'Terminal level'
                                 : first.destination?.level || 'Unresolved destination'}
                             </div>
-                            <p className="text-xs text-gray-600">
+                            {reviewIsCurrent ? <p className="text-xs text-gray-600">
                               {learnerCount} learner{learnerCount === 1 ? '' : 's'} ·{' '}
                               {
                                 items.filter(
@@ -751,7 +762,7 @@ export function AcademicYearTransitionModal({
                                 ).length
                               }{' '}
                               structure(s) proposed for carry
-                            </p>
+                            </p> : <p className="text-xs text-amber-900">Counts need review</p>}
                             {resolvedSummary ? (
                               <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-blue-900">
                                 <span>{resolvedSummary}</span>
@@ -775,6 +786,7 @@ export function AcademicYearTransitionModal({
                           </div>
                           <select
                             aria-label={`Default action for ${first.source_cohort?.level}`}
+                            id={`progression-default-${first.source_cohort?.id}`}
                             className="rounded-md border border-gray-300 px-2 py-2 text-sm"
                             value={currentDefault ?? ''}
                             onChange={(event) =>
@@ -796,9 +808,9 @@ export function AcademicYearTransitionModal({
                             <option value="EXCLUDE">Exclude</option>
                           </select>
                           <span
-                            className={`rounded px-2 py-1 text-center text-xs ${first.blocking_conflicts.length ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-900'}`}
+                            className={`rounded px-2 py-1 text-center text-xs ${!reviewIsCurrent || first.blocking_conflicts.length ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-900'}`}
                           >
-                            {first.blocking_conflicts.length
+                            {!reviewIsCurrent ? 'Review changes' : first.blocking_conflicts.length
                               ? `${first.blocking_conflicts.length} blocker(s)`
                               : 'Ready after review'}
                           </span>
@@ -1013,7 +1025,7 @@ export function AcademicYearTransitionModal({
                                             ),
                                           )}
                                         </ul>
-                                        <label className="mt-2 flex items-start gap-2">
+                                        {item.curriculum_preview.incompatible_subjects.some((subject) => subject.destination_identity?.status === 'POLICY_INCOMPLETE') ? <p className="mt-2 font-medium">Curriculum rule needs checking. Ask your curriculum administrator to review the subject policy before continuing.</p> : <label className="mt-2 flex items-start gap-2">
                                           <input
                                             type="checkbox"
                                             checked={Boolean(editable.confirm_subjects)}
@@ -1025,7 +1037,7 @@ export function AcademicYearTransitionModal({
                                             }
                                           />{' '}
                                           Confirm these reviewed subjects will not continue.
-                                        </label>
+                                        </label>}
                                       </div>
                                     ) : null}
                                     {item.curriculum_preview?.pending_registration_subjects?.length ? (
@@ -1283,7 +1295,7 @@ export function AcademicYearTransitionModal({
             </div>
             <aside className="h-fit rounded-xl border border-gray-200 bg-white p-4 lg:sticky lg:top-0">
               <h2 className="font-semibold text-gray-900">Progression summary</h2>
-              <dl className="mt-3 space-y-2 text-sm">
+              {!reviewIsCurrent ? <div className="mt-3 space-y-2 text-sm text-amber-900"><p>You changed the plan. Review changes to update the summary.</p><button type="button" className="rounded bg-blue-700 px-3 py-2 font-medium text-white" onClick={() => void review()} disabled={busy}>Review changes</button></div> : <dl className="mt-3 space-y-2 text-sm">
                 <div className="flex justify-between">
                   <dt>Learners in scope</dt>
                   <dd>{preview?.summary.learners.total ?? 0}</dd>
@@ -1304,7 +1316,7 @@ export function AcademicYearTransitionModal({
                   <dt>Blocking conflicts</dt>
                   <dd>{preview?.summary.blocking_conflicts ?? 0}</dd>
                 </div>
-              </dl>
+              </dl>}
               <p className="mt-4 text-xs text-gray-600">
                 Bulk actions affect only the named groups and never clear individual exceptions or
                 manual cohort configuration.
@@ -1549,9 +1561,10 @@ export function AcademicYearTransitionModal({
                   );
                 })}
               <section className="rounded-xl border border-gray-200 bg-white p-4">
-                <h2 className="font-semibold text-gray-900">Grouped blockers</h2>
+                <h2 className="font-semibold text-gray-900">Items to review</h2>
+                {!reviewIsCurrent ? <p className="mt-2 text-sm text-amber-900">You changed the plan. Review changes to update the summary.</p> : null}
                 <div className="mt-2 space-y-2">
-                  {sourceItems
+                  {reviewIsCurrent ? sourceItems
                     .flatMap((item) =>
                       item.blocking_conflicts.map((conflict) => ({ item, conflict })),
                     )
@@ -1562,9 +1575,14 @@ export function AcademicYearTransitionModal({
                       >
                         <span className="font-medium">{item.source_cohort?.name}: </span>
                         {conflict.message}
+                        {item.source_cohort?.id ? <button type="button" className="ml-2 underline" onClick={() => {
+                          const group = groups.find(([, members]) => members.some((member) => member.source_cohort?.id === item.source_cohort?.id));
+                          setStep('PROGRESSION');
+                          window.requestAnimationFrame(() => document.getElementById(`progression-default-${group?.[1][0]?.source_cohort?.id}`)?.focus());
+                        }}>Open progression controls</button> : null}
                       </div>
-                    ))}
-                  {preview?.summary.blocking_conflicts === 0 ? (
+                    )) : null}
+                  {reviewIsCurrent && preview?.summary.blocking_conflicts === 0 ? (
                     <p className="text-sm text-emerald-800">
                       No blocking curriculum, enrolment, staffing, or decision conflicts.
                     </p>
@@ -1574,7 +1592,7 @@ export function AcademicYearTransitionModal({
             </div>
             <aside className="h-fit rounded-xl border border-gray-200 bg-white p-4 lg:sticky lg:top-0">
               <h2 className="font-semibold text-gray-900">Teacher inheritance</h2>
-              <dl className="mt-3 space-y-2 text-sm">
+              {!reviewIsCurrent ? <p className="mt-2 text-sm text-amber-900">Summary needs review.</p> : <dl className="mt-3 space-y-2 text-sm">
                 <div className="flex justify-between">
                   <dt>Eligible proposed</dt>
                   <dd>{preview?.summary.teachers.proposed ?? 0}</dd>
@@ -1587,7 +1605,7 @@ export function AcademicYearTransitionModal({
                   <dt>Skipped / vacancies preserved</dt>
                   <dd>{preview?.summary.teachers.skipped ?? 0}</dd>
                 </div>
-              </dl>
+              </dl>}
               <p className="mt-3 text-xs text-gray-600">
                 Existing teachers, explicit vacancies/removals, memberships, responsibilities, and
                 roles are not replaced by defaults.
@@ -1666,7 +1684,7 @@ export function AcademicYearTransitionModal({
                       ) : null}
                       {item.curriculum_preview?.incompatible_subjects?.length ? (
                         <div className="mt-2 rounded-md bg-amber-50 p-2 text-sm text-amber-950">
-                          <p className="font-medium">Subjects omitted after curriculum review</p>
+                          <p className="font-medium">Subjects needing curriculum review</p>
                           <ul className="mt-1 list-disc pl-5">
                             {item.curriculum_preview.incompatible_subjects.map(
                               (subject, subjectIndex) => (

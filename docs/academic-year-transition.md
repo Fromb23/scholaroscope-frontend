@@ -44,6 +44,13 @@ group default. The initial preview contains counts rather than every learner
 identity, so opening the modal stays bounded. Editing, bulk application,
 learner review and preview do not mutate academic records.
 
+Any plan edit makes the last summary and blockers out of date. The administrator
+uses **Review changes** to obtain current backend counts. A response from an
+older review cannot replace a newer review or move the workflow after edits or
+unmount. Incomplete curriculum policy requires setup review and cannot be
+acknowledged as a subject omission. Subject registration readiness has its own
+acknowledgment and does not imply registration has been completed.
+
 ## Sustainability and request profile
 
 The verified gap was transfer and rendering of one editable control per learner;

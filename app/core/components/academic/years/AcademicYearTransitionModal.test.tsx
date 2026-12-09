@@ -332,6 +332,20 @@ describe('AcademicYearTransitionModal bulk defaults and exceptions', () => {
     await act(async () => renderer.unmount());
   });
 
+  it('marks counts stale after promotion until the selected default is reviewed', async () => {
+    const renderer = await renderModal();
+    await act(async () => button(renderer.root, 'Apply promotion to 5 eligible learners')!.props.onClick());
+    expect(button(renderer.root, 'Review changes')).toBeDefined();
+    expect(renderer.root.findAllByType('dd')).toHaveLength(0);
+    mocks.previewTransition.mockResolvedValueOnce(preview(true));
+    await act(async () => button(renderer.root, 'Review changes')!.props.onClick());
+    expect(mocks.previewTransition).toHaveBeenLastCalledWith(expect.objectContaining({
+      group_defaults: [{ source_cohort_ids: [10, 11], decision: 'PROMOTE' }],
+    }));
+    expect(renderer.root.findAllByType('dd')).not.toHaveLength(0);
+    await act(async () => renderer.unmount());
+  });
+
   it('shows unresolved subject names and actionable reasons separately from pending setup', async () => {
     const unresolved = preview(false);
     unresolved.items[0].curriculum_preview!.incompatible_subjects = [
