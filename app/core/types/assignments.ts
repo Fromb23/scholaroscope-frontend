@@ -186,6 +186,8 @@ export interface Assignment {
     due_at: string | null;
     status: AssignmentStatus;
     marking_revision?: number;
+    authoring_revision: number;
+    audience_revision: number;
     delivery_mode: AssignmentDeliveryMode;
     group_workflow_mode?: AssignmentGroupWorkflowMode;
     evaluation_type: AssignmentEvaluationType;
@@ -232,6 +234,8 @@ export interface Assignment {
 }
 
 export interface AssignmentCreatePayload extends ClientMutationFields {
+    operation_id?: string;
+    expected_revision?: number;
     cohort_subject: number;
     term: number;
     title: string;
@@ -347,6 +351,8 @@ export interface AssignmentTeachingTodayResponse {
 }
 
 export interface AssignmentUpdatePayload {
+    operation_id?: string;
+    expected_revision?: number;
     cohort_subject?: number;
     term?: number;
     title?: string;
@@ -418,13 +424,20 @@ export interface AssignmentRecipientCreatePayload {
     student: number;
 }
 
-export interface AssignmentRecipientSelectionPayload {
+export interface AssignmentAudienceCommand {
+    operation_id: string;
+    expected_revision: number;
+}
+
+export interface AssignmentRecipientSelectionPayload extends AssignmentAudienceCommand {
     recipient_mode: Exclude<AssignmentRecipientMode, 'none'>;
     student_ids?: number[];
     catch_up?: boolean;
 }
 
 export interface AssignmentPublishPayload extends ClientMutationFields {
+    operation_id?: string;
+    expected_revision?: number;
     recipient_mode?: Exclude<AssignmentRecipientMode, 'none'>;
     student_ids?: number[];
 }
@@ -655,13 +668,13 @@ export interface AssignmentGroupMember {
     left_at?: string | null;
 }
 
-export interface AssignmentGroupCreatePayload {
+export interface AssignmentGroupCreatePayload extends AssignmentAudienceCommand {
     name: string;
     notes?: string;
     student_ids?: number[];
 }
 
-export interface AssignmentGroupUpdatePayload {
+export interface AssignmentGroupUpdatePayload extends AssignmentAudienceCommand {
     name?: string;
     notes?: string;
 }
@@ -674,11 +687,11 @@ export interface AssignmentGroupCreateResponse {
     groups: AssignmentGroup[];
 }
 
-export interface AssignmentGroupMemberCreatePayload {
+export interface AssignmentGroupMemberCreatePayload extends AssignmentAudienceCommand {
     student_id: number;
 }
 
-export interface AssignmentGroupBulkMemberCreatePayload {
+export interface AssignmentGroupBulkMemberCreatePayload extends AssignmentAudienceCommand {
     student_ids: number[];
 }
 
@@ -688,16 +701,16 @@ export interface AssignmentGroupBulkMemberCreateResponse {
     group: AssignmentGroup;
 }
 
-export interface AssignmentGroupMemberParticipationPayload {
+export interface AssignmentGroupMemberParticipationPayload extends AssignmentAudienceCommand {
     participation_status: AssignmentGroupMemberParticipationStatus;
     participation_note?: string;
 }
 
-export interface AssignmentGroupMemberMovePayload {
+export interface AssignmentGroupMemberMovePayload extends AssignmentAudienceCommand {
     target_group_id: number;
 }
 
-export interface AssignmentAutoGenerateGroupsPayload {
+export interface AssignmentAutoGenerateGroupsPayload extends AssignmentAudienceCommand {
     mode: AssignmentAutoGenerateMode;
     group_count?: number;
     members_per_group?: number;
@@ -730,7 +743,8 @@ export interface AssignmentGroupReuseSource {
     created_from_session_date: string | null;
 }
 
-export interface AssignmentGroupCopyFromPayload {
+export interface AssignmentGroupCopyFromPayload extends AssignmentAudienceCommand {
+    expected_source_revision: number;
     source_assignment_id: number;
     replace_existing?: boolean;
 }

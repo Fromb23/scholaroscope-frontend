@@ -7,6 +7,7 @@ import type { GradePolicy } from '@/app/core/types/gradePolicy';
 function basePolicy(overrides: Partial<GradePolicy> = {}): GradePolicy {
   return {
     id: 1,
+    revision: 0,
     name: 'Generic policy',
     description: '',
     cohort_subject: null,

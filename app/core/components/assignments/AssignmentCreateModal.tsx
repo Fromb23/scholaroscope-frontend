@@ -24,6 +24,7 @@ import {
 } from '@/app/core/components/assignments/assignmentUtils';
 import { useCohortEnrolledStudents } from '@/app/core/hooks/useCohortStudents';
 import { useCreateAssignment, useUpdateAssignment } from '@/app/core/hooks/useAssignments';
+import { useProtectedCommand } from '@/app/core/hooks/useProtectedCommand';
 import { useRubricScales } from '@/app/core/hooks/useAssessments';
 import { useTerms } from '@/app/core/hooks/useAcademic';
 import { assignmentsAPI } from '@/app/core/api/assignments';
@@ -180,7 +181,21 @@ export function AssignmentCreateModal({
     const searchParams = useSearchParams();
     const { user, capabilities } = useAuth();
     const createMutation = useCreateAssignment();
+    const createCommand = useProtectedCommand<AssignmentCreatePayload & {
+        operation_id: string; expected_revision: number;
+    }, Assignment>({
+        domain: 'assignment-authoring-create',
+        recordId: assignment ? null : `new:${cohortId}:${linkedSessionId ?? 'none'}`,
+        enabled: isOpen,
+        execute: (command) => createMutation.mutateAsync(command),
+    });
     const updateMutation = useUpdateAssignment(assignment?.cohort_subject ?? null);
+    const authoringCommand = useProtectedCommand<AssignmentUpdatePayload & {
+        operation_id: string; expected_revision: number;
+    }, Assignment>({
+        domain: 'assignment-authoring', recordId: assignment?.id ?? null,
+        execute: (command) => updateMutation.mutateAsync({ id: assignment!.id, data: command }),
+    });
     const { rubricScales, loading: rubricScalesLoading } = useRubricScales(
         cohortCurriculumId ?? undefined
     );
@@ -610,10 +625,10 @@ export function AssignmentCreateModal({
                         }
                         : {}),
                 };
-                savedAssignment = await updateMutation.mutateAsync({
-                    id: assignment.id,
-                    data: payload,
-                });
+                savedAssignment = await authoringCommand.submit(operation_id => ({
+                    ...payload, operation_id,
+                    expected_revision: assignment.authoring_revision,
+                }));
             } else {
                 const payload: AssignmentCreatePayload = {
                     ...mutablePayload,
@@ -631,7 +646,10 @@ export function AssignmentCreateModal({
                         : undefined,
                     publish_now: publishNow,
                 };
-                savedAssignment = await createMutation.mutateAsync(payload);
+                savedAssignment = await createCommand.submit(operation_id => ({
+                    ...payload, operation_id, expected_revision: 0,
+                    clientMutationId: `assignment-create:${operation_id}`,
+                }));
             }
 
             onSaved?.(savedAssignment);
@@ -720,6 +738,30 @@ export function AssignmentCreateModal({
                         <InlineActionError error={formError} onDismiss={() => setFormError(null)} />
                     </div>
                 ) : null}
+                {authoringCommand.pendingOperation && (
+                    <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm">
+                        An assignment save is pending. Resolve its submitted values before another edit.
+                        <Button type="button" onClick={() => {
+                            void authoringCommand.resolvePendingOperation()
+                                .then((result) => { if (result) onSaved?.(result); })
+                                .catch((error) => setFormError(resolveAssignmentError(error, {
+                                    action: 'update', entityLabel: 'assignment', role: 'INSTRUCTOR',
+                                })));
+                        }}>Resolve pending save</Button>
+                    </div>
+                )}
+                {createCommand.pendingOperation && (
+                    <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm">
+                        An assignment creation is pending. Resolve the submitted task before creating another.
+                        <Button type="button" onClick={() => {
+                            void createCommand.resolvePendingOperation()
+                                .then((result) => { if (result) onSaved?.(result); })
+                                .catch((error) => setFormError(resolveAssignmentError(error, {
+                                    action: 'create', entityLabel: 'assignment', role: 'INSTRUCTOR',
+                                })));
+                        }}>Resolve pending creation</Button>
+                    </div>
+                )}
 
                 {sortedSubjects.length === 0 ? (
                     <div className="rounded-lg border border-yellow-200 bg-yellow-50 px-4 py-3 text-sm text-yellow-800">

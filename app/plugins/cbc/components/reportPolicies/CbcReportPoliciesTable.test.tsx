@@ -10,6 +10,7 @@ import type { CbcReportPolicy } from '@/app/plugins/cbc/types/reportPolicy';
 function basePolicy(overrides: Partial<CbcReportPolicy> = {}): CbcReportPolicy {
   return {
     id: 1,
+    revision: 0,
     name: 'CBC report policy',
     description: null,
     organization: 3,

@@ -1,5 +1,27 @@
 # Classroom draft protection
 
+CBC policy copies in the term setup screen persist one exact command per actor,
+organization and destination term. Reuse and apply-to-scope carry the source
+policy revision and a unique operation ID. An uncertain response leaves the
+command available for explicit recovery; another copy is disabled until that
+command is resolved. The backend still rechecks current policy authority and
+returns historical receipt evidence before the screen refreshes live policy
+state. This uses the existing classroom draft store and introduces no browser
+background replay.
+
+The CBC term policy plan uses a separate pending command for its term revision,
+selected policy IDs and status. A changed selection cannot reuse an unresolved
+operation ID; the term setup screen offers explicit recovery of the saved
+selection before another save.
+
+CBC official result publication now has an on-demand review on the result card.
+The review reads the backend's current computation and snapshot versions. The
+exact reviewed version set is persisted before submission. An uncertain
+response offers explicit recovery of that command; successful acceptance
+refreshes the current publication state. The UI reports the current snapshot
+identity and does not treat an accepted retry as a second publication. The
+server remains the authority for publication eligibility and corrections.
+
 Current Phase 1 recovery uses one persisted pending command per scoped target.
 Admission retries preserve the accepted learner identity, and practical upload
 retries retain digest and metadata while requiring the user to reselect the
@@ -336,3 +358,32 @@ which fails on expired baseline entries and existing error presentation
 findings. No baseline date was extended. The synthetic checker test fixtures
 use a relative future date to exercise count-growth behavior without changing
 the product baseline.
+
+### Phase 2 policy and assignment commands (2026-12-04)
+
+The grade-policy form uses `useProtectedCommand` with the `grade-policy`
+draft domain. It persists submitted values, operation ID and policy revision
+before the HTTP request. An uncertain response can be resolved after reload.
+Newer in-flight field edits remain in the form and the accepted revision
+becomes the base for the next save.
+
+The assignment create, edit and issue modals use separate
+`assignment-authoring-create`, `assignment-authoring` and
+`assignment-audience` draft domains. The create and issue commands include a stable
+legacy client mutation ID alongside its durable operation ID so reload retry
+has identical content. Each modal exposes explicit pending recovery. The
+backend returns authoring, audience and marking revisions independently.
+
+The CBC report-policy adapter carries policy revision for edits and an
+operation ID for creates. The policy form and term-plan section persist exact
+pending commands through shared protected-command draft storage. The term-plan
+section also protects policy reuse and scope application commands; those
+routes still need focused concurrent activation coverage.
+
+The CBC result view mounts an official publication panel. It obtains a
+server-authorized publication review before showing controls, persists the
+operation ID and reviewed source, assessment and snapshot versions before a
+request, and offers pending recovery after an uncertain response. After an
+accepted save or replay it refreshes current publication state instead of
+presenting a historical receipt as current. Publication is synchronous: a
+successful response identifies an official snapshot, not a background job.

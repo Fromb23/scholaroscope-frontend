@@ -99,6 +99,7 @@ export interface CbcPolicyBrief {
 
 export interface CbcReportPolicy {
     id: number;
+    revision: number;
     name: string;
     description?: string | null;
     organization: number;
@@ -163,6 +164,7 @@ export interface CbcReportPolicyApplyScopePayload {
 
 export interface CbcTermPolicyPlan {
     id: number;
+    revision: number;
     organization?: number;
     organization_id?: number;
     term?: number;

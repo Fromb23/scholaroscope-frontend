@@ -19,7 +19,8 @@ import {
     usesExpandedSessionScope,
 } from '@/app/core/components/assignments/assignmentUtils';
 import { useAssignmentEligibleLearners, usePublishAssignment } from '@/app/core/hooks/useAssignments';
-import type { Assignment } from '@/app/core/types/assignments';
+import { useProtectedCommand } from '@/app/core/hooks/useProtectedCommand';
+import type { Assignment, AssignmentPublishPayload, AssignmentPublishResponse } from '@/app/core/types/assignments';
 
 
 function makePublishValidationError(message: string): AppError {
@@ -48,6 +49,12 @@ export function AssignmentPublishModal({
 }: AssignmentPublishModalProps) {
     const learnersQuery = useAssignmentEligibleLearners(assignment.id, { source: 'all' });
     const publishMutation = usePublishAssignment();
+    const audienceCommand = useProtectedCommand<AssignmentPublishPayload & {
+        operation_id: string; expected_revision: number;
+    }, AssignmentPublishResponse>({
+        domain: 'assignment-audience', recordId: assignment.id, enabled: isOpen,
+        execute: (command) => publishMutation.mutateAsync({ assignmentId: assignment.id, data: command }),
+    });
     const isAlreadyIssued = assignment.status === 'PUBLISHED';
     const hasLinkedLesson = assignment.created_from_session != null;
     const hasExistingRecipients = assignment.recipients_count > 0;
@@ -148,10 +155,11 @@ export function AssignmentPublishModal({
                 };
             }
 
-            await publishMutation.mutateAsync({
-                assignmentId: assignment.id,
-                data: publishData,
-            });
+            await audienceCommand.submit(operation_id => ({
+                ...(publishData ?? {}), operation_id,
+                clientMutationId: `assignment-publish:${operation_id}`,
+                expected_revision: assignment.audience_revision,
+            }));
             onPublished?.();
             onClose();
         } catch (err) {
@@ -175,6 +183,18 @@ export function AssignmentPublishModal({
                 {formError ? (
                     <InlineActionError error={formError} onDismiss={() => setFormError(null)} />
                 ) : null}
+                {audienceCommand.pendingOperation && (
+                    <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm">
+                        An issue command is pending. Resolve the submitted audience before choosing a new one.
+                        <Button type="button" onClick={() => {
+                            void audienceCommand.resolvePendingOperation()
+                                .then((result) => { if (result) onPublished?.(); })
+                                .catch((error) => setFormError(resolveAssignmentError(error, {
+                                    action: 'publish', entityLabel: 'assignment', role: 'INSTRUCTOR',
+                                })));
+                        }}>Resolve pending issue</Button>
+                    </div>
+                )}
 
                 <div className="rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-600">
                     {assignment.delivery_mode === 'GROUP'

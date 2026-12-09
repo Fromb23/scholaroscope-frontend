@@ -1,7 +1,8 @@
 'use client';
 
 import type { FormEvent } from 'react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useProtectedCommand } from '@/app/core/hooks/useProtectedCommand';
 import { Button } from '@/app/components/ui/Button';
 import { ErrorBanner } from '@/app/components/ui/ErrorBanner';
 import { Input } from '@/app/components/ui/Input';
@@ -564,6 +565,17 @@ export function CbcReportPolicyFormModal({
         [authoringMode, defaultPolicy, editingPolicy, lockedCohortId, lockedCohortSubjectId, templatePolicy],
     );
     const [form, setForm] = useState<CbcPolicyFormState>(initialState);
+    const latestForm = useRef(form);
+    const acceptedRevision = useRef(editingPolicy?.revision ?? 0);
+    useEffect(() => { latestForm.current = form; }, [form]);
+    const policyCommand = useProtectedCommand<CbcReportPolicyPayload & {
+        operation_id: string; expected_revision: number;
+    }, CbcReportPolicy>({
+        domain: 'cbc-report-policy', recordId: editingPolicy?.id ?? 'new',
+        execute: (command) => editingPolicy
+            ? cbcReportPolicyAPI.update(editingPolicy.id, command)
+            : cbcReportPolicyAPI.create(command),
+    });
     const [showAdvancedReference, setShowAdvancedReference] = useState(
         authoringMode === 'INSTITUTION_GOVERNANCE' && Boolean(initialState.subject_profile),
     );
@@ -938,11 +950,16 @@ export function CbcReportPolicyFormModal({
         try {
             const payload = buildCbcReportPolicyPayload(form, authoringMode, editingPolicy);
 
-            const saved = editingPolicy
-                ? await cbcReportPolicyAPI.update(editingPolicy.id, payload)
-                : await cbcReportPolicyAPI.create(payload);
-
-            onSuccess(saved);
+            const submittedForm = form;
+            const saved = await policyCommand.submit(operation_id => ({
+                ...payload, operation_id, expected_revision: acceptedRevision.current,
+            }));
+            acceptedRevision.current = saved.revision;
+            if (latestForm.current === submittedForm) {
+                onSuccess(saved);
+            } else {
+                setSaveError('The submitted policy was saved. Review your newer edits before saving again.');
+            }
         } catch (error) {
             const mappedErrors = mapCbcReportPolicyApiErrors(error as ApiError, authoringMode);
             setErrors(mappedErrors.fieldErrors);
@@ -970,6 +987,21 @@ export function CbcReportPolicyFormModal({
         >
             <form onSubmit={handleSubmit} className="max-h-[70vh] space-y-5 overflow-y-auto pr-1">
                 {saveError && <ErrorBanner message={saveError} onDismiss={() => setSaveError(null)} />}
+                {policyCommand.pendingOperation && (
+                    <div className="rounded border border-amber-300 bg-amber-50 p-3 text-sm">
+                        A report policy save is pending. Resolve its submitted values before another edit.
+                        <Button type="button" onClick={() => {
+                            void policyCommand.resolvePendingOperation()
+                                .then((result) => {
+                                    if (result) {
+                                        acceptedRevision.current = result.revision;
+                                        setSaveError('The pending save was resolved. Review current policy values.');
+                                    }
+                                })
+                                .catch((error) => setSaveError(resolveErrorMessage(error as ApiError, 'Could not resolve the pending policy save.')));
+                        }}>Resolve pending save</Button>
+                    </div>
+                )}
 
                 <div ref={summaryRef}>
                     <FormValidationSummary

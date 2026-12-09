@@ -11,7 +11,7 @@ import {
 } from '@/app/core/drafts/classroomDraft';
 import { ApiError } from '@/app/core/types/errors';
 
-type ExpectedRevision = number | Record<string, number>;
+type ExpectedRevision = number | string | Record<string, number | string>;
 
 export type ProtectedCommandContent = {
   operation_id: string;

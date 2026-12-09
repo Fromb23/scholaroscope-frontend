@@ -34,6 +34,16 @@ vi.mock('@/app/core/hooks/useAcademic', () => ({
   }),
 }));
 
+vi.mock('@/app/core/hooks/useProtectedCommand', () => ({
+  useProtectedCommand: () => ({
+    submit: (createCommand: (operationId: string) => unknown) =>
+      mocks.executeTransition(createCommand('test-operation-id')),
+    resolvePendingOperation: vi.fn(),
+    hasPendingOperation: false,
+    storageState: 'idle',
+  }),
+}));
+
 vi.mock('@/app/core/registry/cohortRolloverConfiguration', () => ({
   renderCohortRolloverConfiguration: () => null,
 }));
@@ -417,6 +427,12 @@ describe('AcademicYearTransitionModal bulk defaults and exceptions', () => {
       )!;
     await act(async () => finalConfirmation.props.onChange({ target: { checked: true } }));
     expect(button(renderer.root, 'Execute year transition')!.props.disabled).toBe(false);
+    await act(async () => button(renderer.root, 'Execute year transition')!.props.onClick());
+    expect(mocks.executeTransition).toHaveBeenCalledWith(expect.objectContaining({
+      operation_id: 'test-operation-id',
+      expected_revision: 'reviewed-digest',
+      plan_digest: 'reviewed-digest',
+    }));
     await act(async () => renderer.unmount());
   });
 });

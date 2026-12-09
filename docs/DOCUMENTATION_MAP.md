@@ -11,11 +11,11 @@ without loading unrelated domain policy.
 | Domain | Frontend starting points | Backend authority |
 | --- | --- | --- |
 | Identity, authentication and workspace authority | `frontend-workspace-state.md`, `platform-boundary.md`, `session-navigation-security.md` | `../../schoolscope/server/docs/PLATFORM_AUTHENTICATION.md`, `../../schoolscope/server/docs/WORKSPACE_AUTHORIZATION.md` |
-| Academic setup and learner lifecycle | `academic-year-transition.md`, `../README.md`, affected academic API/hooks/components | `../../schoolscope/server/docs/term-setup-configuration-lock.md`, `../../schoolscope/server/docs/learner-lifecycle-events.md` |
+| Academic setup and learner lifecycle | `academic-year-transition.md`, `../README.md`, affected academic API/hooks/components | `../../schoolscope/server/docs/term-setup-configuration-lock.md`, `../../schoolscope/server/docs/learner-lifecycle-events.md`, `../../schoolscope/server/docs/mutation-consistency.md` for protected transition acceptance |
 | Curriculum extension architecture | `plugin-ui-boundaries.md`, affected plugin registry/surface | `../../schoolscope/server/PLUGIN_PROTOCOL.md`; curriculum-specific docs only when applicable |
 | Lesson preparation and schemes of work | affected lesson/scheme API, hooks and components | owning backend services and invariant tests |
 | Sessions and attendance | `session-navigation-security.md`, `classroom-draft-protection.md`, affected session/attendance hooks | `../../schoolscope/server/docs/mutation-consistency.md`, `../../schoolscope/server/docs/attendance-risk-semantics.md`, `../../schoolscope/server/docs/event-scheduler-consistency.md` |
-| Assignments and assessments | `classroom-draft-protection.md`, affected typed API, hooks, action surfaces and tests | owning backend services; CBC report policy only when applicable |
+| Assignments and assessments | `classroom-draft-protection.md`, affected typed API, hooks, action surfaces and tests | owning backend services and `../../schoolscope/server/docs/mutation-consistency.md`; CBC report policy only when applicable |
 | Projects | `projects-institutional-registration.md`, project API/hooks/types/components | `../../schoolscope/server/docs/projects-architecture.md`, `../../schoolscope/server/docs/projects-reporting-infrastructure.md` |
 | Evidence and academic projections | project/report hooks and curriculum extension surface | `../../schoolscope/server/docs/EVENT_SYSTEM.md`, applicable curriculum projection document |
 | Reporting | `REPORTING_ENGINE_LAW.md`, `reporting-engine-route-map.md`, `desire-paths.md` | canonical reporting services and `../../schoolscope/server/docs/projects-reporting-infrastructure.md` |

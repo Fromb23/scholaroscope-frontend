@@ -25,6 +25,7 @@ import { emitSessionDataChanged } from '@/app/core/lib/sessionEvents';
 import type { PaginatedResponse } from '@/app/core/types/api';
 import type {
     Assignment,
+    AssignmentAudienceCommand,
     AssignmentAutoGenerateGroupsPayload,
     AssignmentAutoGenerateGroupsResponse,
     AssignmentBulkReviewPayload,
@@ -1293,12 +1294,14 @@ export function useDeleteAssignmentGroup() {
         mutationFn: async ({
             assignmentId,
             groupId,
+            command,
         }: {
             assignmentId: number;
             groupId: number;
+            command: AssignmentAudienceCommand;
         }) => {
             try {
-                await assignmentGroupAPI.delete(groupId);
+                await assignmentGroupAPI.delete(groupId, command);
                 return { assignmentId, groupId };
             } catch (err) {
                 throw new Error(resolveErrorMessage(err as ApiError, 'Failed to delete assignment group.'));
@@ -1368,13 +1371,15 @@ export function useRemoveAssignmentGroupMember() {
             assignmentId,
             groupId,
             studentId,
+            command,
         }: {
             assignmentId: number;
             groupId: number;
             studentId: number;
+            command: AssignmentAudienceCommand;
         }) => {
             try {
-                await assignmentGroupAPI.removeMember(groupId, studentId);
+                await assignmentGroupAPI.removeMember(groupId, studentId, command);
                 return { assignmentId, groupId };
             } catch (err) {
                 throw new Error(resolveErrorMessage(err as ApiError, 'Failed to remove learner from group.'));

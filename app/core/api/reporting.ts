@@ -1180,6 +1180,30 @@ export const learnerReportingAPI = {
 };
 
 export const cbcReportingAPI = {
+  getPublicationReview: async (termSubjectResultId: number): Promise<{
+    result_id: number;
+    versions: {
+      source_computed_at: string | null;
+      assessment_computed_at: string | null;
+      current_snapshot_id: number | null;
+    };
+  }> => {
+    const response = await apiClient.get(`/cbc/term-subject-results/${termSubjectResultId}/publication/`);
+    return response.data;
+  },
+
+  publishSubjectResult: async (termSubjectResultId: number, command: {
+    operation_id: string;
+    expected_versions: {
+      source_computed_at: string | null;
+      assessment_computed_at: string | null;
+      current_snapshot_id: number | null;
+    };
+  }): Promise<{ snapshot_id: number; published_at: string; is_current: boolean; result_id: number }> => {
+    const response = await apiClient.post(`/cbc/term-subject-results/${termSubjectResultId}/publication/`, command);
+    return response.data;
+  },
+
   updateSubjectReportReview: async (
     termSubjectResultId: number,
     payload: {

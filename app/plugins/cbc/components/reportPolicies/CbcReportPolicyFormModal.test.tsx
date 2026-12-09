@@ -3,6 +3,14 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 
+vi.mock('@/app/core/hooks/useProtectedCommand', () => ({
+  useProtectedCommand: () => ({
+    hasPendingOperation: false,
+    pendingOperation: null,
+    storageState: 'idle',
+  }),
+}));
+
 import {
   buildCbcReportPolicyPayload,
   CbcReportPolicyFormModal,

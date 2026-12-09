@@ -120,6 +120,8 @@ export function PolicyFormModal({
         updateGradingBand,
         toggleRequiredComponent,
         submit,
+        pendingCommand,
+        recoverPendingCommand,
         dismissError,
     } = useCreatePolicyForm(onSuccess, editingPolicy, { templatePolicy, validateScope });
     const {
@@ -164,6 +166,12 @@ export function PolicyFormModal({
         >
             <form onSubmit={handleSubmit} className="max-h-[70vh] space-y-5 overflow-y-auto pr-1">
                 {saveError && <ErrorBanner message={saveError} onDismiss={dismissError} />}
+                {pendingCommand && (
+                    <div className="rounded border border-amber-300 bg-amber-50 p-3 text-sm">
+                        A policy save is pending. Resolve the submitted values before changing this policy again.
+                        <Button type="button" onClick={() => void recoverPendingCommand()}>Resolve pending save</Button>
+                    </div>
+                )}
 
                 <div ref={summaryRef}>
                     <FormValidationSummary
