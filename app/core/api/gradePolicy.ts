@@ -28,12 +28,12 @@ export const gradePolicyAPI = {
         return data;
     },
 
-    create: async (payload: GradePolicyPayload): Promise<GradePolicy> => {
+    create: async (payload: GradePolicyPayload & { operation_id: string; expected_revision: 0 }): Promise<GradePolicy> => {
         const { data } = await apiClient.post<GradePolicy>('/reporting/grade-policies/', payload);
         return data;
     },
 
-    update: async (id: number, payload: Partial<GradePolicyPayload>): Promise<GradePolicy> => {
+    update: async (id: number, payload: Partial<GradePolicyPayload> & { operation_id: string; expected_revision: number }): Promise<GradePolicy> => {
         const { data } = await apiClient.patch<GradePolicy>(
             `/reporting/grade-policies/${id}/`, payload
         );

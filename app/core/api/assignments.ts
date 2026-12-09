@@ -3,6 +3,7 @@ import { withClientMutationId } from '@/app/core/lib/clientMutationId';
 import { withOperationalScope } from '@/app/core/lib/academicScope';
 import type {
     Assignment,
+    AssignmentAudienceCommand,
     AssignmentBulkReviewPayload,
     AssignmentBulkReviewResponse,
     AssignmentCreatePayload,
@@ -391,8 +392,8 @@ export const assignmentGroupAPI = {
         return response.data;
     },
 
-    delete: async (id: number): Promise<void> => {
-        await apiClient.delete(`${ASSIGNMENT_GROUPS_BASE}/${id}/`);
+    delete: async (id: number, command: AssignmentAudienceCommand): Promise<void> => {
+        await apiClient.delete(`${ASSIGNMENT_GROUPS_BASE}/${id}/`, { data: command });
     },
 
     addMember: async (groupId: number, data: AssignmentGroupMemberCreatePayload): Promise<AssignmentGroup> => {
@@ -414,8 +415,8 @@ export const assignmentGroupAPI = {
         return response.data;
     },
 
-    removeMember: async (groupId: number, studentId: number): Promise<void> => {
-        await apiClient.delete(`${ASSIGNMENT_GROUPS_BASE}/${groupId}/members/${studentId}/`);
+    removeMember: async (groupId: number, studentId: number, command: AssignmentAudienceCommand): Promise<void> => {
+        await apiClient.delete(`${ASSIGNMENT_GROUPS_BASE}/${groupId}/members/${studentId}/`, { data: command });
     },
 
     updateMemberParticipation: async (

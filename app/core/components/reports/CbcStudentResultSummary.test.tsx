@@ -2,7 +2,19 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('@/app/core/hooks/useProtectedCommand', () => ({
+  useProtectedCommand: () => ({
+    hasPendingOperation: false,
+    pendingOperation: null,
+    storageState: 'idle',
+  }),
+}));
+
+vi.mock('@/app/context/AuthContext', () => ({
+  useAuth: () => ({ activeOrg: null, workspaceGeneration: 1 }),
+}));
 
 import { CbcStudentResultSummary } from './CbcStudentResultSummary';
 import type { CbcStudentSection } from '@/app/core/types/reporting';

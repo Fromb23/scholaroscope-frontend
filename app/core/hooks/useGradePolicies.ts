@@ -1,6 +1,6 @@
 // app/core/hooks/useGradePolicies.ts
 
-import { useCallback, useState, useEffect } from 'react';
+import { useCallback, useState, useEffect, useRef } from 'react';
 import { gradePolicyAPI } from '@/app/core/api/gradePolicy';
 import {
     GradePolicy,
@@ -12,6 +12,7 @@ import {
 } from '@/app/core/types/gradePolicy';
 import { ApiError, resolveErrorMessage } from '@/app/core/types/errors';
 import { hasFormFieldErrors } from '@/app/core/forms';
+import { useProtectedCommand } from '@/app/core/hooks/useProtectedCommand';
 
 // ── useGradePolicies ──────────────────────────────────────────────────────
 
@@ -61,7 +62,9 @@ export function useGradePolicies(
     ]);
 
     const createPolicy = async (payload: GradePolicyPayload): Promise<GradePolicy> => {
-        const created = await gradePolicyAPI.create(payload);
+        const created = await gradePolicyAPI.create({
+            ...payload, operation_id: crypto.randomUUID(), expected_revision: 0,
+        });
         setPolicies(prev => [created, ...prev]);
         return created;
     };
@@ -70,7 +73,10 @@ export function useGradePolicies(
         id: number,
         payload: Partial<GradePolicyPayload>
     ): Promise<GradePolicy> => {
-        const updated = await gradePolicyAPI.update(id, payload);
+        const current = policies.find(policy => policy.id === id) ?? await gradePolicyAPI.getById(id);
+        const updated = await gradePolicyAPI.update(id, {
+            ...payload, expected_revision: current.revision, operation_id: crypto.randomUUID(),
+        });
         setPolicies(prev => prev.map(p => p.id === id ? updated : p));
         return updated;
     };
@@ -173,6 +179,14 @@ export function useCreatePolicyForm(
         validateScope?: (form: PolicyFormState) => string | null;
     },
 ) {
+    const policyCommand = useProtectedCommand<Partial<GradePolicyPayload> & {
+        operation_id: string; expected_revision: number;
+    }, GradePolicy>({
+        domain: 'grade-policy', recordId: editingPolicy?.id ?? 'new',
+        execute: (command) => editingPolicy
+            ? gradePolicyAPI.update(editingPolicy.id, command)
+            : gradePolicyAPI.create({ ...command, expected_revision: 0 } as GradePolicyPayload & { operation_id: string; expected_revision: 0 }),
+    });
     const [form, setForm] = useState<PolicyFormState>(
         editingPolicy
             ? policyToForm(editingPolicy)
@@ -180,6 +194,8 @@ export function useCreatePolicyForm(
                 ? templatePolicyToForm(options.templatePolicy)
                 : DEFAULT_FORM
     );
+    const latestForm = useRef(form);
+    const acceptedRevision = useRef(editingPolicy?.revision ?? 0);
     const [errors, setErrors] = useState<FormErrors>({});
     const [saving, setSaving] = useState(false);
     const [saveError, setSaveError] = useState<string | null>(null);
@@ -187,7 +203,11 @@ export function useCreatePolicyForm(
     const setField = <K extends keyof PolicyFormState>(
         field: K, value: PolicyFormState[K]
     ) => {
-        setForm(prev => ({ ...prev, [field]: value }));
+        setForm(prev => {
+            const next = { ...prev, [field]: value };
+            latestForm.current = next;
+            return next;
+        });
         if (field in errors) {
             setErrors(prev => { const e = { ...prev }; delete e[field as string]; return e; });
         }
@@ -297,13 +317,16 @@ export function useCreatePolicyForm(
                 is_default: form.is_default,
             };
 
-            let result: GradePolicy;
-            if (editingPolicy) {
-                result = await gradePolicyAPI.update(editingPolicy.id, payload);
+            const submittedForm = form;
+            const result = await policyCommand.submit(operation_id => ({
+                ...payload, operation_id, expected_revision: acceptedRevision.current,
+            }));
+            acceptedRevision.current = result.revision;
+            if (latestForm.current === submittedForm) {
+                onSuccess(result);
             } else {
-                result = await gradePolicyAPI.create(payload);
+                setSaveError('The submitted policy version was saved. Review your newer edits before saving again.');
             }
-            onSuccess(result);
             return {};
         } catch (err) {
             setSaveError(resolveErrorMessage(err as ApiError, 'Failed to save policy'));
@@ -314,13 +337,13 @@ export function useCreatePolicyForm(
     };
 
     const reset = () => {
-        setForm(
-            editingPolicy
+        const next = editingPolicy
                 ? policyToForm(editingPolicy)
                 : options?.templatePolicy
                     ? templatePolicyToForm(options.templatePolicy)
-                    : DEFAULT_FORM
-        );
+                    : DEFAULT_FORM;
+        latestForm.current = next;
+        setForm(next);
         setErrors({});
         setSaveError(null);
     };
@@ -332,6 +355,18 @@ export function useCreatePolicyForm(
         addGradingBand, removeGradingBand, updateGradingBand,
         toggleRequiredComponent,
         submit, reset,
+        pendingCommand: policyCommand.pendingOperation,
+        recoverPendingCommand: async () => {
+            try {
+                const result = await policyCommand.resolvePendingOperation();
+                if (result) {
+                    acceptedRevision.current = result.revision;
+                    setSaveError('The pending policy save was resolved. Review the current policy before another edit.');
+                }
+            } catch (error) {
+                setSaveError(resolveErrorMessage(error as ApiError, 'Could not resolve the pending policy save.'));
+            }
+        },
         dismissError: () => setSaveError(null),
     };
 }

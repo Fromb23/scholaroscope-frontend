@@ -29,13 +29,18 @@ export const cbcReportPolicyAPI = {
         return data;
     },
 
-    create: async (payload: CbcReportPolicyPayload): Promise<CbcReportPolicy> => {
-        const { data } = await apiClient.post<CbcReportPolicy>('/cbc/report-policies/', payload);
+    create: async (payload: CbcReportPolicyPayload & { operation_id?: string; expected_revision?: number }): Promise<CbcReportPolicy> => {
+        const { data } = await apiClient.post<CbcReportPolicy>('/cbc/report-policies/', {
+            ...payload, operation_id: payload.operation_id ?? crypto.randomUUID(), expected_revision: 0,
+        });
         return data;
     },
 
-    update: async (id: number, payload: Partial<CbcReportPolicyPayload>): Promise<CbcReportPolicy> => {
-        const { data } = await apiClient.patch<CbcReportPolicy>(`/cbc/report-policies/${id}/`, payload);
+    update: async (id: number, payload: Partial<CbcReportPolicyPayload> & { operation_id?: string; expected_revision?: number }): Promise<CbcReportPolicy> => {
+        const revision = payload.expected_revision ?? (await cbcReportPolicyAPI.getById(id)).revision;
+        const { data } = await apiClient.patch<CbcReportPolicy>(`/cbc/report-policies/${id}/`, {
+            ...payload, operation_id: payload.operation_id ?? crypto.randomUUID(), expected_revision: revision,
+        });
         return data;
     },
 
@@ -51,6 +56,8 @@ export const cbcReportPolicyAPI = {
     },
 
     saveTermPlan: async (payload: {
+        operation_id: string;
+        expected_revision: number;
         term_id: number;
         selected_policy_ids?: number[];
         use_all_active_policies?: boolean;
@@ -62,7 +69,7 @@ export const cbcReportPolicyAPI = {
 
     reuseForTerm: async (
         id: number,
-        payload: { term_id: number; activate?: boolean },
+        payload: { term_id: number; activate?: boolean; operation_id: string; expected_revision: number },
     ): Promise<CbcReportPolicy> => {
         const { data } = await apiClient.post<CbcReportPolicy>(
             `/cbc/report-policies/${id}/reuse-for-term/`,
@@ -73,7 +80,7 @@ export const cbcReportPolicyAPI = {
 
     applyToScope: async (
         id: number,
-        payload: CbcReportPolicyApplyScopePayload,
+        payload: CbcReportPolicyApplyScopePayload & { operation_id: string; expected_revision: number },
     ): Promise<CbcReportPolicy> => {
         const { data } = await apiClient.post<CbcReportPolicy>(
             `/cbc/report-policies/${id}/apply-to-scope/`,

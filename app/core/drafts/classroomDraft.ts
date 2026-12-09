@@ -19,7 +19,15 @@ export type ClassroomDraftDomain =
   | 'learner-transition'
   | 'learner-admission'
   | 'learner-subject-membership'
-  | 'academic-year-transition';
+  | 'academic-year-transition'
+  | 'grade-policy'
+  | 'assignment-authoring'
+  | 'assignment-authoring-create'
+  | 'assignment-audience'
+  | 'cbc-report-policy'
+  | 'cbc-report-policy-clone'
+  | 'cbc-result-publication'
+  | 'cbc-term-policy-plan';
 
 export interface ClassroomDraftScope {
   userId: number;

@@ -150,7 +150,10 @@ export function GradePolicyDetailPage() {
 
         try {
             setActivating(true);
-            const activated = await gradePolicyAPI.update(policy.id, { is_active: true });
+            const activated = await gradePolicyAPI.update(policy.id, {
+                is_active: true, expected_revision: policy.revision,
+                operation_id: crypto.randomUUID(),
+            });
             setPolicy(activated);
             setError(null);
         } catch (requestError) {

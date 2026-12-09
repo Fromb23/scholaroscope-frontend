@@ -9,6 +9,7 @@ import { AppErrorBanner } from '@/app/components/ui/errors';
 import { LoadingSpinner } from '@/app/components/ui/LoadingSpinner';
 import { Select } from '@/app/components/ui/Select';
 import { resolveReportError, type AppError } from '@/app/core/errors';
+import { useProtectedCommand } from '@/app/core/hooks/useProtectedCommand';
 import { cbcReportPolicyAPI } from '@/app/plugins/cbc/api/reportPolicies';
 import { useCbcTermPolicyPlan } from '@/app/plugins/cbc/hooks/useCbcReportPolicies';
 import type {
@@ -23,6 +24,15 @@ interface TermOption {
     status?: string | null;
     is_frozen?: boolean;
 }
+
+type CloneCommand = {
+    operation_id: string;
+    expected_revision: number;
+    source_policy_id: number;
+} & (
+    | { kind: 'reuse'; payload: { term_id: number; activate: boolean } }
+    | { kind: 'apply'; payload: { term_id: number; cbc_cohort_subject_id: number | null; name: string } }
+);
 
 interface CbcTermPolicyPlanSectionProps {
     policies: CbcReportPolicy[];
@@ -78,6 +88,8 @@ export function CbcTermPolicyPlanSection({
         refetch,
         savePlan,
         saving,
+        pendingPlan,
+        recoverPlan,
     } = useCbcTermPolicyPlan(selectedTermId, { enabled: Boolean(selectedTermId) });
 
     useEffect(() => {
@@ -172,6 +184,19 @@ export function CbcTermPolicyPlanSection({
         await onRefreshPolicies();
     };
 
+    const cloneCommand = useProtectedCommand<CloneCommand, CbcReportPolicy>({
+        domain: 'cbc-report-policy-clone', recordId: selectedTermId,
+        execute: (command) => command.kind === 'reuse'
+            ? cbcReportPolicyAPI.reuseForTerm(command.source_policy_id, {
+                ...command.payload, operation_id: command.operation_id,
+                expected_revision: command.expected_revision,
+            })
+            : cbcReportPolicyAPI.applyToScope(command.source_policy_id, {
+                ...command.payload, operation_id: command.operation_id,
+                expected_revision: command.expected_revision,
+            }),
+    });
+
     const handleUseAllActive = async () => {
         if (!selectedTermId) return;
         setActionError(null);
@@ -213,11 +238,15 @@ export function CbcTermPolicyPlanSection({
     };
 
     const handleReuse = async (policy: CbcReportPolicy) => {
-        if (!selectedTermId) return;
+        if (!selectedTermId || cloneCommand.hasPendingOperation) return;
         setActionError(null);
         setReusingId(policy.id);
         try {
-            await cbcReportPolicyAPI.reuseForTerm(policy.id, { term_id: selectedTermId, activate: false });
+            await cloneCommand.submit(operation_id => ({
+                kind: 'reuse', source_policy_id: policy.id, operation_id,
+                expected_revision: policy.revision,
+                payload: { term_id: selectedTermId, activate: false },
+            }));
             await refreshAll();
         } catch (caught) {
             setActionError(resolveReportError(caught, {
@@ -231,7 +260,7 @@ export function CbcTermPolicyPlanSection({
     };
 
     const handleApplyExistingToEntry = async (entry: CbcPolicyCoverageEntry) => {
-        if (!selectedTermId || !activePolicies.length) return;
+        if (!selectedTermId || !activePolicies.length || cloneCommand.hasPendingOperation) return;
         const key = entryKey(entry);
         const selectedPolicyId = Number(applyPolicyIdsByEntry[key] || activePolicies[0]?.id);
         const sourcePolicy = activePolicies.find((policy) => policy.id === selectedPolicyId) ?? activePolicies[0];
@@ -239,11 +268,15 @@ export function CbcTermPolicyPlanSection({
         setActionError(null);
         setApplyingKey(key);
         try {
-            await cbcReportPolicyAPI.applyToScope(sourcePolicy.id, {
-                term_id: selectedTermId,
-                cbc_cohort_subject_id: entry.cbc_cohort_subject_id ?? null,
-                name: `${sourcePolicy.name} - ${entryLabel(entry)}`,
-            });
+            await cloneCommand.submit(operation_id => ({
+                kind: 'apply', source_policy_id: sourcePolicy.id, operation_id,
+                expected_revision: sourcePolicy.revision,
+                payload: {
+                    term_id: selectedTermId,
+                    cbc_cohort_subject_id: entry.cbc_cohort_subject_id ?? null,
+                    name: `${sourcePolicy.name} - ${entryLabel(entry)}`,
+                },
+            }));
             await refreshAll();
         } catch (caught) {
             setActionError(resolveReportError(caught, {
@@ -305,6 +338,28 @@ export function CbcTermPolicyPlanSection({
                 </div>
 
                 {actionError ? <AppErrorBanner error={actionError} onDismiss={() => setActionError(null)} /> : null}
+                {pendingPlan ? (
+                    <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                        A term policy selection may already have been saved. Recover that exact selection before changing it.
+                        <Button type="button" variant="secondary" onClick={() => {
+                            void recoverPlan().then(refreshAll).catch(caught =>
+                                setActionError(resolveReportError(caught, {
+                                    action: 'update', entityLabel: 'term policy plan', role: 'ADMIN',
+                                })));
+                        }}>Recover term plan</Button>
+                    </div>
+                ) : null}
+                {cloneCommand.hasPendingOperation ? (
+                    <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                        A policy copy may already have been accepted. Recover that exact command before making another copy.
+                        <Button type="button" variant="secondary" onClick={() => {
+                            void cloneCommand.resolvePendingOperation().then(refreshAll).catch(caught =>
+                                setActionError(resolveReportError(caught, {
+                                    action: 'create', entityLabel: 'policy copy', role: 'ADMIN',
+                                })));
+                        }}>Recover policy copy</Button>
+                    </div>
+                ) : null}
                 {error ? (
                     <AppErrorBanner
                         error={resolveReportError(error, {
@@ -357,7 +412,7 @@ export function CbcTermPolicyPlanSection({
                                     type="button"
                                     variant="secondary"
                                     onClick={() => firstReusablePolicy ? void handleReuse(firstReusablePolicy) : undefined}
-                                    disabled={!selectedTermId || !firstReusablePolicy || reusingId === firstReusablePolicy.id}
+                                    disabled={!selectedTermId || !firstReusablePolicy || reusingId === firstReusablePolicy.id || cloneCommand.hasPendingOperation}
                                 >
                                     <Copy className="mr-1.5 h-4 w-4" />
                                     {firstReusablePolicy && reusingId === firstReusablePolicy.id ? 'Reusing...' : 'Reuse previous term policy'}
@@ -432,7 +487,7 @@ export function CbcTermPolicyPlanSection({
                                                                 size="sm"
                                                                 variant="secondary"
                                                                 onClick={() => void handleApplyExistingToEntry(entry)}
-                                                                disabled={!activePolicies.length || applyingKey === rowKey}
+                                                                disabled={!activePolicies.length || applyingKey === rowKey || cloneCommand.hasPendingOperation}
                                                             >
                                                                 {applyingKey === rowKey ? 'Applying...' : 'Apply existing policy'}
                                                             </Button>

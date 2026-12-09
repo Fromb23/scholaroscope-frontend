@@ -28,6 +28,7 @@ export interface AssessmentCategoryConfig {
 
 export interface GradePolicy {
     id: number;
+    revision: number;
     name: string;
     description?: string;
     cohort_subject?: number | null;

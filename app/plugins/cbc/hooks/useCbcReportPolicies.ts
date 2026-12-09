@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { cbcReportPolicyAPI } from '@/app/plugins/cbc/api/reportPolicies';
+import { useProtectedCommand } from '@/app/core/hooks/useProtectedCommand';
 import { cbcKeys } from '@/app/plugins/cbc/lib/queryKeys';
 import type {
     CbcReportPolicy,
@@ -101,13 +102,34 @@ export function useCbcTermPolicyPlan(
         staleTime: 60 * 1000,
     });
 
+    type TermPlanCommand = {
+        operation_id: string;
+        expected_revision: number;
+        term_id: number;
+        selected_policy_ids?: number[];
+        use_all_active_policies?: boolean;
+        status?: 'DRAFT' | 'ACTIVE' | 'FROZEN';
+    };
+    const protectedPlan = useProtectedCommand<TermPlanCommand, CbcTermPolicyCoverage>({
+        domain: 'cbc-term-policy-plan', recordId: termId,
+        execute: command => cbcReportPolicyAPI.saveTermPlan(command),
+    });
+
     const saveMutation = useMutation({
         mutationFn: (payload: {
             term_id: number;
             selected_policy_ids?: number[];
             use_all_active_policies?: boolean;
             status?: 'DRAFT' | 'ACTIVE' | 'FROZEN';
-        }) => cbcReportPolicyAPI.saveTermPlan(payload),
+        }) => {
+            if (protectedPlan.hasPendingOperation) {
+                throw new Error('Recover the pending term policy plan before saving another selection.');
+            }
+            return protectedPlan.submit(operation_id => ({
+                ...payload, operation_id,
+                expected_revision: query.data?.plan?.revision ?? 0,
+            }));
+        },
         onSuccess: async (coverage) => {
             queryClient.setQueryData(cbcKeys.reportPolicies.termPlan(coverage.term?.id ?? coverage.term_id ?? null), coverage);
             await queryClient.invalidateQueries({ queryKey: cbcKeys.reportPolicies.all });
@@ -121,5 +143,14 @@ export function useCbcTermPolicyPlan(
         refetch: query.refetch,
         savePlan: saveMutation.mutateAsync,
         saving: saveMutation.isPending,
+        pendingPlan: protectedPlan.hasPendingOperation,
+        recoverPlan: async () => {
+            const coverage = await protectedPlan.resolvePendingOperation();
+            if (coverage) {
+                queryClient.setQueryData(cbcKeys.reportPolicies.termPlan(termId), coverage);
+                await queryClient.invalidateQueries({ queryKey: cbcKeys.reportPolicies.all });
+            }
+            return coverage;
+        },
     };
 }

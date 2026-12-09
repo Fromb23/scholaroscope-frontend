@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { Badge } from '@/app/components/ui/Badge';
 import { cbcReportingAPI } from '@/app/core/api/reporting';
+import { CbcPublicationPanel } from './CbcPublicationPanel';
 import type {
   CbcAssessmentIndicator,
   CbcCompetencyCoverage,
@@ -116,6 +117,7 @@ export function CbcStudentResultSummary({
         canManage={canManageReview}
         onSaved={onReviewSaved}
       />
+      <CbcPublicationPanel resultId={competency.id} />
       <EvidenceRecords entries={portfolioEntries} observations={observationRecords} />
       <AssessmentDetails indicator={assessmentIndicator} legacyResult={legacyResult} />
     </div>
