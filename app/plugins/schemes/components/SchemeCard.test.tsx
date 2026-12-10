@@ -8,10 +8,16 @@ vi.mock('next/link', () => ({
     createElement('a', props, children),
 }));
 vi.mock('@/app/components/ui/ActionMenu', () => ({
-  ActionMenu: ({ items }: { items: { label: string; onSelect?: () => void; href?: string }[] }) =>
+  ActionMenu: ({
+    items,
+    ariaLabel,
+  }: {
+    items: { label: string; onSelect?: () => void; href?: string }[];
+    ariaLabel: string;
+  }) =>
     createElement(
       'div',
-      {},
+      { 'aria-label': ariaLabel },
       items.map((item) =>
         createElement('button', { key: item.label, onClick: item.onSelect }, item.label),
       ),
@@ -48,6 +54,9 @@ describe('shared scheme presentation', () => {
       );
     });
     expect(view.root.findAllByType('h3')).toHaveLength(1);
+    expect(view.root.findByProps({ 'aria-label': 'More scheme actions' })).toBeDefined();
+    const addClass = view.root.findAllByType('a').find((x) => x.children.includes('Add class'))!;
+    expect(addClass.props.href).toBe('/schemes/7?returnTo=%2Fschemes%3Fcohort%3D2&share=1');
     const disclosure = view.root
       .findAllByType('button')
       .find((x) => x.props['aria-expanded'] !== undefined)!;
@@ -75,7 +84,7 @@ describe('shared scheme presentation', () => {
     await act(async () =>
       view.root
         .findAllByType('button')
-        .find((x) => x.children.includes('Open scheme'))!
+        .find((x) => x.children.includes('View plan'))!
         .props.onClick(),
     );
     await act(async () =>
