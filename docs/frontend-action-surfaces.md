@@ -146,3 +146,28 @@ no browser runner was available. Architecture checks stopped at existing
 error-copy violations/expired October 2026 baselines. The production build was
 attempted once and blocked by Turbopack rejecting linked node_modules outside
 its filesystem root. No performance or production capacity claim is made.
+
+### Compact scheme card actions
+
+The card header previously stretched its action row to the metadata height,
+while More retained its smaller default height. The card now aligns both
+containers at the start and uses content-sized, wrapping 44px controls:
+View plan (BookOpen), Add class (Plus), and More (accessible name
+"More scheme actions"). Existing callbacks, destinations, edit restrictions
+and supervision labels are preserved. SchemeDetailPage uses a separate,
+already start-aligned header and is unchanged. No requests, backend work,
+dependencies or shared Button changes were added. Revert this scoped commit
+to roll back.
+
+Validation: three focused scheme presentation/page tests, TypeScript and
+scoped ESLint passed. A temporary Edge browser fixture rendered the actual
+SchemeCard, shared controls and application stylesheet (Next Link replaced
+with an anchor), at 1440, 768 and 390px. Long titles and class names were
+visually inspected with class lists collapsed and expanded. All action heights
+were 44px; widths were approximately 118px, 118px and 92px. No horizontal
+overflow occurred. View plan, disclosure, and overflow download callbacks
+worked at every width. This is isolated component verification, not an
+authenticated application end-to-end check. Architecture validation passed
+boundaries, thin pages and loading, then stopped at existing error-copy
+violations and expired October 2026 baselines. Browser assets and tooling
+remain outside the repository.

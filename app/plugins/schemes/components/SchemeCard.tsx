@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { BookOpen, Plus } from 'lucide-react';
 import { Card } from '@/app/components/ui/Card';
 import { Badge } from '@/app/components/ui/Badge';
 import { Button } from '@/app/components/ui/Button';
@@ -36,8 +37,8 @@ export function SchemeCard({
   const href = '/schemes/' + scheme.id + '?' + new URLSearchParams({ returnTo });
   return (
     <Card className="min-w-0 space-y-4">
-      <div className="flex flex-col gap-4 lg:flex-row lg:justify-between">
-        <div className="min-w-0 space-y-2">
+      <div className="flex flex-col items-start gap-4 lg:flex-row lg:justify-between">
+        <div className="min-w-0 space-y-2 [overflow-wrap:anywhere]">
           <h3 className="break-words text-lg font-semibold theme-text">
             {[scheme.subject_name, scheme.level_label].filter(Boolean).join(' \u00b7 ') ||
               scheme.title}
@@ -56,20 +57,24 @@ export function SchemeCard({
             </span>
           </div>
         </div>
-        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-          <Button type="button" onClick={onOpen}>
-            {openLabel ?? 'Open scheme'}
+        <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2 self-start">
+          <Button type="button" className="h-11 shrink-0 whitespace-nowrap" onClick={onOpen}>
+            <BookOpen aria-hidden="true" className="h-4 w-4 shrink-0" />
+            {openLabel ?? 'View plan'}
           </Button>
           {!scheme.is_historical && scheme.can_edit !== false ? (
             <Link
-              className="inline-flex min-h-11 items-center justify-center rounded-lg border theme-border px-4 text-sm font-medium theme-text theme-hover-surface focus-visible:outline-2 focus-visible:outline-blue-500"
+              className="theme-button-secondary theme-focus-ring inline-flex h-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg px-4 text-sm font-medium transition-colors"
               href={href + '&share=1'}
             >
-              Use with another class
+              <Plus aria-hidden="true" className="h-4 w-4 shrink-0" />
+              Add class
             </Link>
           ) : null}
           <ActionMenu
-            ariaLabel={'More actions for ' + (scheme.subject_name || scheme.title)}
+            ariaLabel="More scheme actions"
+            size="md"
+            className="shrink-0 [&>button]:h-11 [&>button]:whitespace-nowrap"
             items={[
               {
                 label: downloading ? 'Downloading Word document...' : 'Download Word document',
