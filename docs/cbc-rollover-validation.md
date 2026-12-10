@@ -3,6 +3,17 @@
 The isolated worktree continues `fix/cbc-rollover-policy-and-review`; the original
 Phase 3 workspace was never staged, stashed or edited.
 
+ICT correction validation: modal and protected-command batch passed all 14
+tests. The added pending ICT case renders the backend common-provision label,
+keeps it outside omission requests even with an older omission acknowledgement,
+and does not execute automatically. Existing stale-response, workspace-change,
+actionable review and command recovery tests remain passing. Full ESLint and
+focused ESLint passed. Typecheck still fails on existing generated Next PageProps
+parameter contracts. `check:architecture` still fails on expired error-copy
+baselines. The single production build attempt fails because Turbopack rejects
+the linked node_modules outside the worktree root. No baseline was extended and
+no unrelated route or dependency setup was changed.
+
 Focused modal and protected-command recovery tests: 13 passed. Full ESLint and
 focused ESLint passed. Typecheck passed before build-generated route types;
 after generation it reports existing synchronous `params` route definitions

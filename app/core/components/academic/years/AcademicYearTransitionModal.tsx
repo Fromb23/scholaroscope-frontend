@@ -1155,7 +1155,8 @@ function AcademicYearTransitionView({
                                             {item.curriculum_preview.pending_registration_subjects.map(
                                               (subject) => (
                                                 <li key={subject.cohort_subject_id}>
-                                                  {subject.destination_subject_name ??
+                                                  {subject.policy_label ??
+                                                    subject.destination_subject_name ??
                                                     subject.subject_name}
                                                   {' · '}
                                                   {subject.reviewed_learner_ids?.length ?? 0}{' '}
@@ -1831,9 +1832,11 @@ function AcademicYearTransitionView({
                             {item.curriculum_preview.pending_registration_subjects.map(
                               (subject) => (
                                 <li key={subject.cohort_subject_id}>
-                                  {subject.destination_subject_name ?? subject.subject_name} ·{' '}
-                                  {subject.reviewed_learner_ids?.length ?? 0} affected learner(s) ·{' '}
-                                  {subject.reviewed_teacher_ids?.length ?? 0} eligible source
+                                  {subject.policy_label ??
+                                    subject.destination_subject_name ??
+                                    subject.subject_name}{' '}
+                                  · {subject.reviewed_learner_ids?.length ?? 0} affected learner(s)
+                                  · {subject.reviewed_teacher_ids?.length ?? 0} eligible source
                                   teacher(s)
                                 </li>
                               ),

@@ -301,6 +301,8 @@ export interface AcademicYearTransitionPlanItem {
       destination_subject_code?: string;
       destination_subject_profile_id: number;
       outcome: 'PENDING_REGISTRATION';
+      policy_category?: 'CORE' | 'PATHWAY' | 'COMMON_PROVISION';
+      policy_label?: string;
       reason: 'destination_organization_subject_registration_required';
       message?: string;
       reviewed_learner_ids?: number[];
@@ -317,7 +319,13 @@ export interface AcademicYearTransitionPlanItem {
       reason: string;
       message?: string;
       destination_identity?: {
-        status: 'NOT_FOUND' | 'AMBIGUOUS' | 'NOT_ALLOWED' | 'POLICY_INCOMPLETE' | 'UNAVAILABLE' | 'RESOLVED';
+        status:
+          | 'NOT_FOUND'
+          | 'AMBIGUOUS'
+          | 'NOT_ALLOWED'
+          | 'POLICY_INCOMPLETE'
+          | 'UNAVAILABLE'
+          | 'RESOLVED';
         reason?: string;
         match_strategy?: 'EXACT_CODE' | 'EXACT_TITLE' | 'DECLARED_ALIAS' | 'CANONICAL_ID';
         candidates?: Array<{
@@ -497,7 +505,12 @@ export interface PendingSubjectSetupItem {
   is_compulsory: boolean;
   reviewed_learner_count: number;
   reviewed_teacher_count: number;
-  availability: 'PENDING_REGISTRATION' | 'AVAILABLE' | 'REVIEW_REQUIRED' | 'BLOCKED' | PendingSubjectSetupState;
+  availability:
+    | 'PENDING_REGISTRATION'
+    | 'AVAILABLE'
+    | 'REVIEW_REQUIRED'
+    | 'BLOCKED'
+    | PendingSubjectSetupState;
   can_complete: boolean;
   reason?: string | null;
   message?: string | null;
