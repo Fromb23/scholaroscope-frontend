@@ -335,7 +335,7 @@ export function useSchemeSuggestions(cohortSubjectIds: number[]) {
 
 export function useSchemeReview(scheme: SchemeOfWork) {
   return useProtectedCommand<import('@/app/core/types/schemes').SchemeCommand & {
-    action: 'approve' | 'reopen' | 'adapt'; curriculum_range?: import('@/app/core/types/schemes').CurriculumRangeInput;
+    action: 'approve' | 'reopen' | 'adapt'; entry_ids?: number[]; curriculum_range?: import('@/app/core/types/schemes').CurriculumRangeInput;
   }, SchemeOfWork>({ domain: 'scheme-review', recordId: scheme.id,
     execute: (content) => schemesAPI.reviewScheme(scheme.id, content) });
 }
@@ -349,4 +349,10 @@ export function usePrepareSchemeLesson(entryId: number) {
     domain: 'scheme-lesson', recordId: entryId,
     execute: (content) => schemesAPI.prepareLesson(entryId, content.cohort_subject, content.operation_id, content.expected_revision),
   });
+}
+
+export function useSchemePlanningTerms(cohortSubjectId: number | null) {
+  const { activeOrg, user, workspaceGeneration } = useAuth();
+  return useQuery({ queryKey: ['scheme-planning-terms', activeOrg?.id, user?.id, workspaceGeneration, cohortSubjectId],
+    queryFn: () => schemesAPI.getPlanningTerms(cohortSubjectId!), enabled: Boolean(activeOrg && user && cohortSubjectId) });
 }

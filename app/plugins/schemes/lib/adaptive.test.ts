@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { requiredSchemeLessons, resolveSchemeContext, schemeContextLabel } from './adaptive';
+import { resolveSchemeTerm, requiredSchemeLessons, resolveSchemeContext, schemeContextLabel } from './adaptive';
 import type { SchemeContentSequenceEntry } from '@/app/core/types/schemes';
 const current = { cohortSubjectId: 11, subjectName: 'Computer Studies', levelLabel: 'grade11', academicYearName: '2027', cohortName: 'Green STEM B' };
 const earlier = { ...current, cohortSubjectId: 10, levelLabel: 'grade10', academicYearName: '2026' };
@@ -24,4 +24,12 @@ describe('adaptive scheme context and capacity', () => {
     expect(requiredSchemeLessons([...entries].reverse())).toBe(7);
     expect(entries[0].coverage_state).toBe('COVERAGE_UNKNOWN');
   });
+});
+
+it('requires explicit ambiguous future terms and rejects incompatible route terms', () => {
+  const terms = [{ id: 1 }, { id: 2 }];
+  expect(resolveSchemeTerm(terms, null, null)).toBeNull();
+  expect(resolveSchemeTerm(terms, '2', 1)).toBe(terms[1]);
+  expect(resolveSchemeTerm(terms, '99', 1)).toBeNull();
+  expect(resolveSchemeTerm([terms[0]], null, null)).toBe(terms[0]);
 });

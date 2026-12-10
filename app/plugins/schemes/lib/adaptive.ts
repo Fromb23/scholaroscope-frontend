@@ -14,3 +14,10 @@ export function resolveSchemeContext<T extends SchemeTeachingChoice>(options: T[
 export function requiredSchemeLessons(entries: SchemeContentSequenceEntry[]): number {
   return entries.reduce((total, entry) => total + (entry.deferred ? 0 : entry.estimated_lessons ?? 1), 0);
 }
+
+export function resolveSchemeTerm<T extends { id: number }>(terms: T[], requested: string | null, current: number | null): T | null {
+  if (requested === '') return null;
+  if (requested) return terms.find((term) => String(term.id) === requested) ?? null;
+  if (current) return terms.find((term) => term.id === current) ?? null;
+  return terms.length === 1 ? terms[0] : null;
+}

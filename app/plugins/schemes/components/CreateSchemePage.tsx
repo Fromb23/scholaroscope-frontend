@@ -27,7 +27,7 @@ import { schemesAPI } from '@/app/core/api/schemes';
 import { useAssistantPageContext } from '@/app/core/components/assistant/useAssistantPageContext';
 import { instructorsAPI } from '@/app/core/api/instructors';
 import { useAcademicLifecycleContext, useTermCalendarEvents, useCurricula, useSubjects } from '@/app/core/hooks/useAcademic';
-import { useGenerateScheme, useSchemeSubjectStrands } from '@/app/core/hooks/useSchemes';
+import { useGenerateScheme, useSchemeSubjectStrands, useSchemePlanningTerms } from '@/app/core/hooks/useSchemes';
 import { useInstructorCohortAccess } from '@/app/core/hooks/useInstructorCohortAccess';
 import { isSelfManagedTeachingAdmin } from '@/app/core/lib/workspaces';
 import { pollGenerationJob } from '@/app/core/lib/pollGenerationJob';
@@ -55,7 +55,7 @@ import {
   type CreateSchemeValidationResult,
   type CreateSchemeValidationTarget,
 } from '@/app/plugins/schemes/lib/workflow';
-import { resolveSchemeContext, schemeContextLabel, requiredSchemeLessons } from '@/app/plugins/schemes/lib/adaptive';
+import { resolveSchemeTerm, resolveSchemeContext, schemeContextLabel, requiredSchemeLessons } from '@/app/plugins/schemes/lib/adaptive';
 import { CarryForwardSuggestions } from './CarryForwardSuggestions';
 import { ContentSequenceEditor } from './ContentSequenceEditor';
 import type { SchemeContentSequenceEntry } from '@/app/core/types/schemes';
@@ -207,7 +207,7 @@ function CreateSchemeWorkflow() {
   const isInstitutionalAdmin = activeOperatingContext === 'WORKSPACE_MANAGEMENT' && !selfManagedTeachingAdmin;
   const { curricula, loading: curriculaLoading } = useCurricula();
   const { subjects, loading: subjectsLoading } = useSubjects();
-  const instructorAccess = useInstructorCohortAccess({ scope: 'current' });
+  const instructorAccess = useInstructorCohortAccess({ scope: 'current', academicYearId: Number(searchParams.get('academic_year')) || undefined });
   const { generateScheme, submitting, error: generateError, clearError } = useGenerateScheme();
   const generationControllerRef = useRef<AbortController | null>(null);
 
@@ -519,8 +519,37 @@ function CreateSchemeWorkflow() {
     return [...selectedApplicationIds].sort((left, right) => left - right)[0] ?? null;
   }, [searchParams, selectedApplicationIds]);
 
+  const {
+    data: academicContext,
+    isLoading: academicContextLoading,
+    error: academicContextError,
+  } = useAcademicLifecycleContext({
+    cohortSubjectId: resolvedSelectedCohortSubjectId,
+    enabled: Boolean(resolvedSelectedCohortSubjectId),
+    refetchOnMount: 'always',
+  });
+
+  const resolvedSelectedSubjectId =
+    selectedContext?.subjectId ?? (selectedSubjectId ? Number(selectedSubjectId) : null);
+
+  const selectedSubject = useMemo<Subject | null>(
+    () =>
+      resolvedSelectedSubjectId
+        ? (subjects.find((subject) => subject.id === resolvedSelectedSubjectId) ?? null)
+        : null,
+    [resolvedSelectedSubjectId, subjects],
+  );
+
+  const selectedSubjectLabel =
+    selectedSubject?.name ?? selectedContext?.subjectName ?? 'Not selected';
+
+  const planningTerms = useSchemePlanningTerms(resolvedSelectedCohortSubjectId);
+  const [termChoice, setTermChoice] = useState<{ context: number | null; value: string } | null>(null);
+  const requestedTerm = termChoice?.context === resolvedSelectedCohortSubjectId ? termChoice.value : searchParams.get('term') ?? searchParams.get('term_id');
+  const selectedTerm = resolveSchemeTerm(planningTerms.data ?? [], requestedTerm,
+    academicContext?.mode === 'ACTIVE_TERM' ? academicContext.term?.id ?? null : null);
   useEffect(() => {
-    if (!resolvedSelectedCohortSubjectId) {
+    if (!resolvedSelectedCohortSubjectId || !selectedTerm) {
       setCompatibleApplicationOptions([]);
       setSelectedApplicationIds([]);
       setCompatibleApplicationsError(null);
@@ -530,7 +559,7 @@ function CreateSchemeWorkflow() {
     let active = true;
     setCompatibleApplicationsLoading(true);
     setCompatibleApplicationsError(null);
-    schemesAPI.getGenerationCompatibleCohortSubjects(resolvedSelectedCohortSubjectId)
+    schemesAPI.getGenerationCompatibleCohortSubjects(resolvedSelectedCohortSubjectId, undefined, selectedTerm.id)
       .then((items) => {
         if (!active) return;
         setCompatibleApplicationOptions(items);
@@ -558,35 +587,7 @@ function CreateSchemeWorkflow() {
     return () => {
       active = false;
     };
-  }, [resolvedSelectedCohortSubjectId, searchParams, workspaceGeneration, activeOrg?.id, user?.id]);
-  const {
-    data: academicContext,
-    isLoading: academicContextLoading,
-    error: academicContextError,
-  } = useAcademicLifecycleContext({
-    cohortSubjectId: resolvedSelectedCohortSubjectId,
-    enabled: Boolean(resolvedSelectedCohortSubjectId),
-    refetchOnMount: 'always',
-  });
-
-  const resolvedSelectedSubjectId =
-    selectedContext?.subjectId ?? (selectedSubjectId ? Number(selectedSubjectId) : null);
-
-  const selectedSubject = useMemo<Subject | null>(
-    () =>
-      resolvedSelectedSubjectId
-        ? (subjects.find((subject) => subject.id === resolvedSelectedSubjectId) ?? null)
-        : null,
-    [resolvedSelectedSubjectId, subjects],
-  );
-
-  const selectedSubjectLabel =
-    selectedSubject?.name ?? selectedContext?.subjectName ?? 'Not selected';
-
-  const selectedTerm = useMemo<Term | null>(
-    () => academicContext?.term ?? academicContext?.active_term ?? academicContext?.current_term ?? null,
-    [academicContext],
-  );
+  }, [resolvedSelectedCohortSubjectId, selectedTerm, searchParams, workspaceGeneration, activeOrg?.id, user?.id]);
 
   const {
     events: termCalendarEvents,
@@ -1360,6 +1361,10 @@ function CreateSchemeWorkflow() {
               className="rounded-lg border theme-border theme-surface-elevated px-3 py-2 outline-none"
             >
               <p className="text-xs font-medium theme-subtle">Current teaching term</p>
+              {planningTerms.data && planningTerms.data.length > 1 ? <Select label="Planning term (required)" value={selectedTerm ? String(selectedTerm.id) : ''}
+                options={[{ value: '', label: 'Choose a planning term' }, ...planningTerms.data.map((term) => ({ value: term.id, label: `${term.name} - ${formatDateRange(term.start_date, term.end_date)}` }))]}
+                onChange={(event) => { setTermChoice({ context: resolvedSelectedCohortSubjectId, value: event.target.value }); setSelectedApplicationIds([]); }} /> : null}
+              {planningTerms.isError ? <p role="alert">Planning terms could not be loaded. Refresh the page to retry.</p> : null}
               {academicContextLoading ? (
                 <p className="mt-1 text-sm theme-muted">Resolving from selected class subject…</p>
               ) : selectedTerm ? (
@@ -1676,7 +1681,7 @@ function CreateSchemeWorkflow() {
           ) : (
             <div className="space-y-4">
               <CarryForwardSuggestions streamIds={selectedApplicationIds}
-                onAccept={(entry) => setContentSequence((current) => [...current, entry])} />
+                onAccept={(entry) => setContentSequence((current) => current.some((item) => item.sub_strand_id === entry.sub_strand_id) ? current : [...current, entry])} />
               <ContentSequenceEditor strands={strands} value={contentSequence}
                 streams={compatibleApplicationOptions.filter((option) => selectedApplicationIds.includes(option.id)).map((option) => ({ id: option.id, label: option.cohort_name }))}
                 capacity={selectedTerm?.configuration_state === 'SETUP_LOCKED' && lessonsPerWeekValue ? learningWeekSummary.activeLearningWeekCount * lessonsPerWeekValue : null}

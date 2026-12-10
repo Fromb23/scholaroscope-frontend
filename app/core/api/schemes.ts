@@ -22,6 +22,8 @@ import type {
   CompatibleCohortSubject,
 } from '@/app/core/types/schemes';
 
+import type { Term } from '@/app/core/types/academic';
+
 export const SCHEMES_BASE_PATH = '/schemes';
 
 async function downloadSchemeFile(
@@ -94,7 +96,7 @@ export const schemesAPI = {
   getContentSuggestions: async (cohortSubjectId: number): Promise<SchemeSuggestion[]> => {
     return (await apiClient.get<SchemeSuggestion[]>(`${SCHEMES_BASE_PATH}/content-suggestions/`, { params: { cohort_subject_id: cohortSubjectId } })).data;
   },
-  reviewScheme: async (id: number, command: SchemeCommand & { action: 'approve' | 'reopen' | 'adapt'; curriculum_range?: CurriculumRangeInput }): Promise<SchemeOfWork> => {
+  reviewScheme: async (id: number, command: SchemeCommand & { action: 'approve' | 'reopen' | 'adapt'; entry_ids?: number[]; curriculum_range?: CurriculumRangeInput }): Promise<SchemeOfWork> => {
     return (await apiClient.post<SchemeOfWork>(`${SCHEMES_BASE_PATH}/${id}/review/`, command)).data;
   },
   getVersions: async (id: number): Promise<Array<{ revision: number; snapshot: SchemeOfWork }>> => {
@@ -120,15 +122,19 @@ export const schemesAPI = {
     return response.data;
   },
 
+  getPlanningTerms: async (cohortSubjectId: number): Promise<Term[]> =>
+    (await apiClient.get<Term[]>(`${SCHEMES_BASE_PATH}/planning-terms/`, { params: { cohort_subject_id: cohortSubjectId } })).data,
   getGenerationCompatibleCohortSubjects: async (
     cohortSubjectId: number,
     lessonsPerWeek?: number,
+    termId?: number,
   ): Promise<CompatibleCohortSubject[]> => {
     const response = await apiClient.get<CompatibleCohortSubject[]>(
       `${SCHEMES_BASE_PATH}/compatible-cohort-subjects/`,
       {
         params: {
           cohort_subject_id: cohortSubjectId,
+          ...(termId ? { term: termId } : {}),
           ...(lessonsPerWeek ? { lessons_per_week: lessonsPerWeek } : {}),
         },
       },

@@ -1,5 +1,14 @@
 # CBC rollover review validation — 2026-12-10
 
+Four-requirement follow-up: final focused frontend validation passed all 43
+tests, including the partial-regeneration preview/confirmation flow and explicit
+term ambiguity. TypeScript and scoped ESLint passed. The isolated normal-install
+build worktree completed a production Turbopack build. These checks ran serially
+with explicit timeouts. The prior aggregate architecture failures below were
+not rerun in this follow-up. No new migration is needed; retain backend
+`schemes.0006` before the paired frontend. Both original Phase 3 workspaces
+remain untouched.
+
 Package 5 continuation: 41 focused scheme tests passed; TypeScript and scoped
 ESLint passed. Production Turbopack build passed in the existing isolated
 `scholaroscope-frontend-cbc-package5-build` worktree with normal dependencies.
@@ -12,9 +21,13 @@ follow-up suggestions, approval history and protected lesson preparation.
 Backend migration `schemes.0006` must precede this client. Legacy entries remain
 readable without backfill. The backend coverage matrix in
 `server/docs/academic-year-execution-recovery.md` records the exact remaining
-limits: partial regeneration around delivered entries, automatic historical
-coverage suggestions, explicit ambiguous future-term selection and the full
-scheme-to-evaluation/report regression are not complete.
+follow-up implementation and validation for partial regeneration, historical
+coverage suggestions, explicit ambiguous future-term selection and the real
+scheme-to-evaluation/report regression. The review UI now requires selected
+unfinished slots and explicit preview confirmation; prepared/delivered entries
+remain protected. Planning term choices show names/dates and honor valid route
+terms without substituting another term. Historical suggestions require teacher
+acceptance and selected topics are deduplicated.
 
 The isolated worktree continues `fix/cbc-rollover-policy-and-review`; the original
 Phase 3 workspace was never staged, stashed or edited.

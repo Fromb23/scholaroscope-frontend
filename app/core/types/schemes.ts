@@ -127,6 +127,7 @@ export interface SchemeEntry {
     learning_resources: string;
     assessment_methods: string;
     reflection: string;
+    can_regenerate?: boolean;
     curriculum_metadata: Record<string, unknown>;
     created_at: string;
     updated_at: string;
