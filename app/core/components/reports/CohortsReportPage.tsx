@@ -1,5 +1,6 @@
 'use client';
 
+import { useAcademicOptionScope } from '@/app/core/hooks/useAcademicOptionScope';
 import Link from 'next/link';
 import { useCallback, useEffect } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
@@ -94,7 +95,7 @@ export function CohortsReportPage({
 
   const { currentTerm, loading: currentTermLoading } = useCurrentTerm();
   const { terms, loading: termsLoading } = useTerms();
-  const { cohorts, loading: cohortsLoading } = useCohorts();
+  const { cohorts, loading: cohortsLoading } = useCohorts(useAcademicOptionScope('browse'));
   const reportEnabled = Boolean(selectedCohortId) && Boolean(selectedTermId || currentTerm?.id);
   const { summary, loading, error } = useClassSummary(selectedTermId, selectedCohortId, {
     enabled: reportEnabled,

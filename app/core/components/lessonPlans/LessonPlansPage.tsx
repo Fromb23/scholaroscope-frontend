@@ -1,5 +1,7 @@
 'use client';
 
+import { teachingContextLabel } from '@/app/core/lib/academicScope';
+import { useAcademicOptionScope } from '@/app/core/hooks/useAcademicOptionScope';
 import { resolveErrorMessage } from '@/app/core/errors';
 
 import type { FormEvent, ReactNode } from 'react';
@@ -408,7 +410,7 @@ export function LessonPlansPage({ archiveMode = false }: LessonPlansPageProps = 
     const { curricula } = useCurricula();
     const { terms, loading: termsLoading } = useTerms();
     const { subjects } = useSubjects();
-    const { cohorts } = useCohorts();
+    const { cohorts } = useCohorts(useAcademicOptionScope('browse'));
     const { instructors } = useInstructors({ enabled: showInstitutionSupervision });
     const canCreateLessonPlan = useMemo(
         () => curricula.some((curriculum) => canCreateCurriculumWork(curriculum)),
@@ -550,7 +552,7 @@ export function LessonPlansPage({ archiveMode = false }: LessonPlansPageProps = 
                             cohortId: assignment.cohort_id,
                             cohortName: assignment.cohort_name,
                             subjectName: assignment.subject_name,
-                            label: `${assignment.cohort_name} - ${assignment.subject_name}`,
+                            label: teachingContextLabel(assignment),
                         },
                     ])
             ).values()

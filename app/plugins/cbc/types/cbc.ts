@@ -516,6 +516,7 @@ export interface OutcomeConfidence {
 }
 
 export interface CBCTeachingAssignment {
+  academic_year_id?: number;
   cohort_subject_id: number;
   cohort_id: number;
   cohort_name: string;

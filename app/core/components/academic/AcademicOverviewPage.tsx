@@ -1,5 +1,6 @@
 'use client';
 
+import { useAcademicOptionScope } from '@/app/core/hooks/useAcademicOptionScope';
 import { useMemo } from 'react';
 import Link from 'next/link';
 import {
@@ -23,7 +24,7 @@ export default function AcademicOverview() {
     const academicSetupQuery = useAcademicSetupStatus();
     const { academicYears, loading: yearsLoading } = useAcademicYears();
     const { curricula, loading: curriculaLoading } = useCurricula();
-    const { cohorts, loading: cohortsLoading } = useCohorts();
+    const { cohorts, loading: cohortsLoading } = useCohorts(useAcademicOptionScope('browse'));
     const { terms, loading: termsLoading } = useTerms();
 
     const currentYear = academicYears.find(y => y.is_current);

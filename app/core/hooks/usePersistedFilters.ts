@@ -1,5 +1,7 @@
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState, useEffect, useMemo } from 'react';
+import { useAuth } from '@/app/context/AuthContext';
+import { readAcademicFilters, updateAcademicFilters } from '@/app/core/lib/academicFilterState';
 
 type FilterValue = string | number | null;
 type FilterState = Record<string, FilterValue>;
@@ -10,28 +12,23 @@ export function usePersistedFilters<T extends FilterState>(
     options?: { numericKeys?: Array<keyof T>; staleKeys?: string[] }
 ): [T, (updates: Partial<T>) => void, string] {
     const router = useRouter();
+    const { activeOrg, user, activeOperatingContext, workspaceGeneration } = useAuth();
+    const identity = JSON.stringify([activeOrg?.id, user?.id, activeOperatingContext, workspaceGeneration, basePath]);
     const searchParams = useSearchParams();
     const numericKeys = new Set<string>((options?.numericKeys ?? []).map(String));
     const staleKeys = useMemo(() => options?.staleKeys ?? [], [options?.staleKeys]);
     const staleKeysSignature = staleKeys.join('|');
 
-    const [filters, setFilters] = useState<T>(() => {
-        const initial = { ...defaults };
-        for (const key in defaults) {
-            const val = searchParams.get(key);
-            if (val !== null) {
-                const def = defaults[key];
-                (initial as FilterState)[key] = (
-                    typeof def === 'number' || numericKeys.has(key)
-                )
-                    ? Number(val)
-                    : val;
-            }
-        }
-        return initial;
-    });
+    const [snapshot, setSnapshot] = useState(() => ({
+        identity, value: readAcademicFilters(defaults, searchParams, [...numericKeys]),
+    }));
+    const filters = snapshot.identity === identity ? snapshot.value : defaults;
+    useEffect(() => {
+        if (snapshot.identity !== identity) setSnapshot({ identity, value: { ...defaults } });
+    }, [identity, snapshot.identity, defaults]);
 
     useEffect(() => {
+        if (snapshot.identity !== identity) return;
         const params = new URLSearchParams(searchParams.toString());
         staleKeys.forEach((key) => params.delete(key));
         for (const key in filters) {
@@ -48,10 +45,10 @@ export function usePersistedFilters<T extends FilterState>(
             return;
         }
         router.replace(nextQuery ? `${basePath}?${nextQuery}` : basePath, { scroll: false });
-    }, [basePath, filters, router, searchParams, staleKeys, staleKeysSignature]);
+    }, [basePath, filters, identity, snapshot.identity, router, searchParams, staleKeys, staleKeysSignature]);
 
     const updateFilters = (updates: Partial<T>) => {
-        setFilters(prev => ({ ...prev, ...updates }));
+        setSnapshot(previous => ({ identity, value: updateAcademicFilters(previous.identity === identity ? previous.value : defaults, updates, defaults) }));
     };
 
     const backUrl = encodeURIComponent(

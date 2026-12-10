@@ -199,7 +199,7 @@ export function CreateSchemePage() {
   const isInstitutionalAdmin = activeOperatingContext === 'WORKSPACE_MANAGEMENT' && !selfManagedTeachingAdmin;
   const { curricula, loading: curriculaLoading } = useCurricula();
   const { subjects, loading: subjectsLoading } = useSubjects();
-  const instructorAccess = useInstructorCohortAccess();
+  const instructorAccess = useInstructorCohortAccess({ scope: 'current' });
   const { generateScheme, submitting, error: generateError, clearError } = useGenerateScheme();
   const generationControllerRef = useRef<AbortController | null>(null);
 

@@ -1,3 +1,4 @@
+import { useAcademicOptionScope } from '@/app/core/hooks/useAcademicOptionScope';
 import { useEffect, useMemo, useState } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useStrands } from '@/app/plugins/cbc/hooks/useCBC';
@@ -34,7 +35,7 @@ export function useCBCBrowserPage() {
     } = useCBCContext();
 
     const { cohorts = [], loading: cohortsLoading } = useCohorts(
-        isAdmin ? { curriculum: selectedCurriculumId ?? undefined } : undefined,
+        { ...useAcademicOptionScope('browse'), curriculum: selectedCurriculumId ?? undefined },
         { enabled: isAdmin }
     );
 

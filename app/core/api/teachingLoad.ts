@@ -20,7 +20,7 @@ export interface MyTeachingHistoryResponse {
 }
 
 export const teachingLoadAPI = {
-    getMyTeachingLoad: async (params?: { include_progress?: boolean }): Promise<MyTeachingLoadResponse> => {
+    getMyTeachingLoad: async (params?: { include_progress?: boolean; scope?: import('@/app/core/lib/academicScope').OperationalScope; academic_year?: number; term?: number }): Promise<MyTeachingLoadResponse> => {
         const response = await apiClient.get<MyTeachingLoadResponse>('/users/my_teaching_load/', { params });
         return response.data;
     },

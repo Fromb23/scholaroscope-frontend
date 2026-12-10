@@ -1,5 +1,58 @@
 # Academic-year transition client contract
 
+## Operational-context integration matrix
+
+`academicOptionScope` is the shared navigation contract; year-backed backend
+collections intersect its year, term and curriculum parameters. Explicit scope
+is retained. Unselected teaching/browsing uses current scope; setup may retain
+all years. Current scope never falls back to an earlier year. The scope hook
+clears URL children after parent/workspace changes and revalidates class and
+class-subject identities against scoped option queries. Query identity includes
+organization, actor, operating context and workspace generation.
+
+| Surface | Hook / API | Effective option scope | Status |
+| --- | --- | --- | --- |
+| AcademicOverviewPage | useCohorts / cohorts | Current or explicit navigation | IMPLEMENTED |
+| AdminCohortsPageContent | usePersistedFilters + useCohorts | Explicit selected year/curriculum, including planning | IMPLEMENTED |
+| InstructorMyCohortsPageContent | useInstructorMyCohorts / teaching load | Canonical year IDs; historical selection retained | IMPLEMENTED |
+| AssignSubjectToCohortModal | useCohorts | Setup year + subject curriculum | IMPLEMENTED |
+| GuidedCohortSetupModal | useCohorts | Setup year + source level | IMPLEMENTED |
+| AcademicYearTransitionModal | useCohorts | Explicit destination year retained | IMPLEMENTED |
+| TermsPage | useTerms | Explicit selected historical/planning year retained | IMPLEMENTED |
+| AssessmentsOverview | useCohorts | Selected term or current | IMPLEMENTED |
+| CreateAssessmentPage | useCohorts + scoped teaching load + lifecycle context | Current class/year; scoped readiness disables new work | IMPLEMENTED |
+| EditAssessmentPage | useCohorts | Explicit navigation scope; existing target retained | IMPLEMENTED |
+| AssignmentCreateModal | useTerms | Target class year | IMPLEMENTED |
+| Assignment recipients/groups | owning class/assignment API | Persisted assignment context and year guard | IMPLEMENTED |
+| LearnersPage | usePersistedFilters + useCohorts | Current or explicitly browsed year/curriculum | IMPLEMENTED |
+| NewLearnerPage | useCohorts | Current or explicit planning year | IMPLEMENTED |
+| LearnerDetailPage placement | useCohorts, management-enabled | Explicit setup scope; ordinary teacher never loads management options | IMPLEMENTED |
+| GenerateLessonPlanPage | scoped teaching load + lifecycle context | Current assigned class and backend term | IMPLEMENTED |
+| LessonPlansPage | useCohorts | Selected term or current | IMPLEMENTED |
+| LessonPlanComplianceOverview | useCohorts | Explicit term or current | IMPLEMENTED |
+| SessionForm | current-year cohorts + scoped teaching load | Current operational class | IMPLEMENTED |
+| SessionsOverview, both loaders | useCohorts | Explicit term or current | IMPLEMENTED |
+| AttendanceReportPage | useCohorts | Explicit historical term retained | IMPLEMENTED |
+| CohortsReportPage | useCohorts | Explicit historical term retained | IMPLEMENTED |
+| GradePoliciesPageClient / GradePolicyDetailPage | useCohorts / class subjects | Explicit setup scope | IMPLEMENTED |
+| CBC browser / progress / strand progress | scoped cohorts + CBC instructor context | Current or explicit year/term | IMPLEMENTED |
+| CBC teaching selectors | CBC teaching-load API | Canonical year IDs and effective-current projection | IMPLEMENTED |
+| CbcReportPoliciesPage / CbcReportPolicyDetailPage | useCohorts | Explicit setup/historical scope retained | IMPLEMENTED |
+| CambridgeOfferingCohortsPage | useCohorts | Explicit setup scope retained | IMPLEMENTED |
+| ProjectsPage | useProjectWorkspaces | Current or explicit historical scope | IMPLEMENTED |
+| ProjectCataloguePage | useProjectCatalogue | Current or explicit destination scope; official eligibility still applies | IMPLEMENTED |
+| ProjectStreamSelectionPage / OfficialProjectRegistration | persisted definition and authorized targets | Exact definition/target scope, never a historical-class substitute | IMPLEMENTED |
+| CreateSchemePage | scoped teaching load + lifecycle context | Current authorized class/year/term | IMPLEMENTED |
+| SchemesPage / SchemeComplianceOverview | useCohorts | Explicit term or current | IMPLEMENTED |
+
+Verification: the shared option/filter contracts and projection boundaries pass
+22 focused frontend cases; the additional runtime query regression passes after
+switching organization, actor, year and generation while an older response is
+still pending. The combined nine-file run passed 35 tests. MySQL verifies current
+and future class/subject option scopes and rejection of conflicting year/term
+parents. TypeScript passes. These are contract/integration regressions, not a
+claim of browser E2E coverage for every screen in this matrix.
+
 Shared operational request parameters preserve explicit `academic_year` or
 `academic_year_id` selection without injecting `scope=current`. Explicit scope
 still applies when supplied. Backend term-backed collections intersect year,

@@ -199,7 +199,7 @@ export function AssignmentCreateModal({
     const { rubricScales, loading: rubricScalesLoading } = useRubricScales(
         cohortCurriculumId ?? undefined
     );
-    const { terms } = useTerms();
+    const { terms } = useTerms(cohortSubjects[0]?.academic_year_id);
     const learnersQuery = useCohortEnrolledStudents(cohortId);
     const isEditMode = Boolean(assignment);
     const resolvedLinkedSessionId = isEditMode

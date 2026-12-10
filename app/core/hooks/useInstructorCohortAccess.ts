@@ -13,8 +13,8 @@ import { resolveErrorMessage } from '@/app/core/types/errors';
 import type { ApiError } from '@/app/core/types/errors';
 
 export type InstructorCurriculumKey = 'CBC' | 'CAMBRIDGE';
-export function useMyTeachingLoad(options?: { enabled?: boolean; includeProgress?: boolean }) {
-    const { user, activeOrg, capabilities } = useAuth();
+export function useMyTeachingLoad(options?: { enabled?: boolean; includeProgress?: boolean; scope?: import('@/app/core/lib/academicScope').OperationalScope; academicYearId?: number; termId?: number }) {
+    const { user, activeOrg, capabilities, activeOperatingContext, workspaceGeneration } = useAuth();
     const isTeachingActor = isTeachingActorView({
         activeOrg,
         capabilities,
@@ -23,11 +23,11 @@ export function useMyTeachingLoad(options?: { enabled?: boolean; includeProgress
     const enabled = options?.enabled ?? true;
 
     return useQuery<MyTeachingLoadResponse, Error>({
-        queryKey: ['my-teaching-load', activeOrg?.id ?? null, user?.id ?? null, capabilities.can_teach, options?.includeProgress ?? false],
+        queryKey: ['my-teaching-load', activeOrg?.id ?? null, user?.id ?? null, activeOperatingContext, workspaceGeneration, capabilities.can_teach, options?.includeProgress ?? false, options?.scope, options?.academicYearId, options?.termId],
         queryFn: async () => {
             try {
                 return await teachingLoadAPI.getMyTeachingLoad(
-                    options?.includeProgress ? { include_progress: true } : undefined
+                    { ...(options?.includeProgress ? { include_progress: true } : {}), scope: options?.scope, academic_year: options?.academicYearId, term: options?.termId }
                 );
             } catch (err) {
                 throw Object.assign(
@@ -46,7 +46,7 @@ function uniqueSortedNumbers(values: Array<number | null | undefined>): number[]
         .sort((a, b) => a - b);
 }
 
-export function useInstructorCohortAccess(options?: { enabled?: boolean }) {
+export function useInstructorCohortAccess(options?: Parameters<typeof useMyTeachingLoad>[0]) {
     const { user, activeOrg, capabilities } = useAuth();
     const hasTeachingProjection = Boolean(capabilities.can_teach);
     const hasManagementProjection = Boolean(
