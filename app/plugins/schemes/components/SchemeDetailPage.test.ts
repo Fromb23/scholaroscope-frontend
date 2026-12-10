@@ -10,7 +10,7 @@ const source = readFileSync(
 describe('SchemeDetailPage lesson-plan desire path', () => {
   it('links to lesson plans filtered by scheme class subject and term with return state', () => {
     expect(source).toContain('filteredLessonPlansHref');
-    expect(source).toContain("cohort_subject: String(scheme.cohort_subject)");
+    expect(source).toContain("cohort_subject: String(selectedClass)");
     expect(source).toContain("term: String(scheme.term)");
     expect(source).toContain('returnTo: currentReturnTo');
     expect(source).toContain('Lesson plans');

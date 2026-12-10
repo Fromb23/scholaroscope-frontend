@@ -127,6 +127,7 @@ function SchemeCard({
             <Badge variant="default">{scheme.lessons_per_week} lessons/week</Badge>
             <Badge variant="default">Used by {scheme.application_count ?? scheme.applications?.filter((item) => item.status === 'ACTIVE').length ?? 1} classes</Badge>
           </div>
+          <details><summary>View classes</summary>{scheme.applications?.filter((item) => item.status === 'ACTIVE').map((item) => <p key={item.id}><Link href={`/schemes/${scheme.id}?application=${item.id}&returnTo=${encodeURIComponent('/schemes')}`}>{item.cohort_name} ? {item.subject_name}{item.is_origin ? ' ? origin' : ''} ? {scheme.academic_year_name} ? {scheme.term_name}</Link></p>)}</details>
         </div>
 
         <div className="flex flex-wrap gap-2">
@@ -487,11 +488,11 @@ export function SchemesPage() {
         return false;
       }
 
-      if (cohortFilter && String(scheme.cohort ?? '') !== cohortFilter) {
+      if (cohortFilter && String(scheme.cohort ?? '') !== cohortFilter && !scheme.applications.some((item) => item.status === 'ACTIVE' && String(item.cohort) === cohortFilter)) {
         return false;
       }
 
-      if (cohortSubjectFilter && String(scheme.cohort_subject ?? '') !== cohortSubjectFilter) {
+      if (cohortSubjectFilter && !scheme.applications.some((item) => item.status === 'ACTIVE' && String(item.cohort_subject) === cohortSubjectFilter)) {
         return false;
       }
 

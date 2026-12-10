@@ -25,10 +25,9 @@ import { LoadingSpinner } from '@/app/components/ui/LoadingSpinner';
 import { Select } from '@/app/components/ui/Select';
 import { useAssistantPageContext } from '@/app/core/components/assistant/useAssistantPageContext';
 import { isSafeNextPath, parseAppDestination } from '@/app/core/auth/navigation';
-import { useSchemeDetail } from '@/app/core/hooks/useSchemes';
-import { schemesAPI } from '@/app/core/api/schemes';
+import { useSchemeDetail, useSchemeSharing } from '@/app/core/hooks/useSchemes';
+import { captureWorkspaceAuthority, isWorkspaceAuthorityCurrent } from '@/app/core/runtime/workspaceGeneration';
 import type {
-  CompatibleCohortSubject,
   SchemeEntry,
   SchemeEntryUpdatePayload,
   SchemeWeek,
@@ -110,9 +109,7 @@ function getEntryPatch(entry: SchemeEntry, draft: EntryDraftState): SchemeEntryU
   if (entry.assessment_methods !== draft.assessment_methods) {
     payload.assessment_methods = draft.assessment_methods;
   }
-  if (entry.reflection !== draft.reflection) {
-    payload.reflection = draft.reflection;
-  }
+
 
   return payload;
 }
@@ -145,15 +142,15 @@ function summarizeList(values: string[], limit = 2): string {
   }
 
   if (items.length <= limit) {
-    return items.join(' • ');
+    return items.join(' â€¢ ');
   }
 
-  return `${items.slice(0, limit).join(' • ')} +${items.length - limit} more`;
+  return `${items.slice(0, limit).join(' â€¢ ')} +${items.length - limit} more`;
 }
 
-function getWeekSummary(entries: SchemeEntry[], entryDrafts: Record<number, EntryDraftState>) {
+function getWeekSummary(entries: SchemeEntry[]) {
   const reflections = entries.filter((entry) => {
-    const reflection = entryDrafts[entry.id]?.reflection ?? entry.reflection;
+    const reflection = entry.reflection;
     return normalizeText(reflection).length > 0;
   }).length;
 
@@ -278,7 +275,7 @@ export function SchemeDetailPage() {
     updateWeek,
     updateEntry,
     downloadSchemeDocx,
-  } = useSchemeDetail(schemeId);
+  } = useSchemeDetail(schemeId, searchParams.get('application'));
 
   const [titleDraft, setTitleDraft] = useState('');
   const [savingTitle, setSavingTitle] = useState(false);
@@ -293,17 +290,18 @@ export function SchemeDetailPage() {
   const [editingWeekId, setEditingWeekId] = useState<number | null>(null);
   const [expandedTeacherFields, setExpandedTeacherFields] = useState<Record<number, boolean>>({});
   const [expandedReflections, setExpandedReflections] = useState<Record<number, boolean>>({});
-  const [compatibleClasses, setCompatibleClasses] = useState<CompatibleCohortSubject[]>([]);
   const [selectedCompatibleIds, setSelectedCompatibleIds] = useState<number[]>([]);
   const [applicationPickerOpen, setApplicationPickerOpen] = useState(false);
   const [applyingClasses, setApplyingClasses] = useState(false);
+  const sharing = useSchemeSharing(schemeId, applicationPickerOpen);
+  const compatibleClasses = sharing.targets.data ?? [];
+  const loadingClasses = sharing.targets.isFetching;
+  const classesError = sharing.targets.error ? resolveErrorMessage(sharing.targets.error, 'Compatible classes could not be loaded.') : null;
 
+  const serverTitle = scheme?.title;
   useEffect(() => {
-    if (!scheme) {
-      return;
-    }
-    setTitleDraft(scheme.title);
-  }, [scheme]);
+    if (serverTitle !== undefined) setTitleDraft(serverTitle);
+  }, [schemeId, serverTitle]);
 
   useEffect(() => {
     if (!schemeId || weeks.length === 0) {
@@ -549,21 +547,22 @@ export function SchemeDetailPage() {
   }
 
   const activeApplications = (scheme.applications ?? []).filter((item) => item.status === 'ACTIVE');
-  const openApplicationPicker = async () => {
-    try {
-      setActionError(null);
-      setCompatibleClasses(await schemesAPI.getCompatibleCohortSubjects(scheme.id));
-      setSelectedCompatibleIds([]);
-      setApplicationPickerOpen(true);
-    } catch (err) {
-      setActionError(resolveErrorMessage(err, 'Compatible classes could not be loaded.'));
-    }
+  const selectedApplication = scheme.applications.find((item) => String(item.id) === searchParams.get('application'))
+    ?? scheme.applications.find((item) => item.is_origin);
+  const selectedClass = selectedApplication?.cohort_subject ?? scheme.cohort_subject;
+  const visibleApplications = selectedApplication ? [selectedApplication] : [];
+  const openApplicationPicker = () => {
+    setSelectedCompatibleIds([]);
+    setApplicationPickerOpen(true);
   };
   const applyToClasses = async () => {
+    const authority = captureWorkspaceAuthority(activeOrg?.id);
     if (selectedCompatibleIds.length === 0) return;
     try {
       setApplyingClasses(true);
-      await schemesAPI.applyToCohortSubjects(scheme.id, selectedCompatibleIds);
+      await sharing.apply(selectedCompatibleIds);
+      if (!isWorkspaceAuthorityCurrent(authority)) return;
+      setSelectedCompatibleIds([]);
       setApplicationPickerOpen(false);
       await refetch();
       setActionSuccess('Scheme applied to the selected classes.');
@@ -576,7 +575,7 @@ export function SchemeDetailPage() {
 
   const filteredLessonPlansHref = scheme.cohort_subject && scheme.term
     ? `/lesson-plans?${new URLSearchParams({
-        cohort_subject: String(scheme.cohort_subject),
+        cohort_subject: String(selectedClass),
         term: String(scheme.term),
         returnTo: currentReturnTo,
       }).toString()}`
@@ -620,14 +619,14 @@ export function SchemeDetailPage() {
         <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
           <div className="space-y-3">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-bold theme-text">{scheme.title}</h1>
+              <h1 className="text-2xl font-bold theme-text">{scheme.title}</h1><p>Selected class: {selectedApplication?.cohort_name || scheme.cohort_name}</p>
               <Badge variant={scheme.is_historical ? 'warning' : 'success'}>
                 {scheme.status_display}
               </Badge>
               {scheme.is_historical ? <Badge variant="warning">Historical record</Badge> : null}
             </div>
             <p className="text-sm theme-subtle">
-              {scheme.subject_name} • {scheme.cohort_name || scheme.level_label} •{' '}
+              {scheme.subject_name} â€¢ {scheme.cohort_name || scheme.level_label} â€¢{' '}
               {scheme.term_name}
             </p>
           </div>
@@ -680,7 +679,7 @@ export function SchemeDetailPage() {
           <MetaItem label="School / Organization" value={activeOrg?.name ?? 'Current workspace'} />
           <MetaItem label="Curriculum" value={scheme.curriculum_name} />
           <MetaItem label="Subject" value={scheme.subject_name} />
-          <MetaItem label="Grade / Class" value={scheme.cohort_name || scheme.level_label} />
+          <MetaItem label="Grade / Class" value={selectedApplication?.cohort_name || scheme.cohort_name || scheme.level_label} />
           <MetaItem label="Term" value={scheme.term_name} />
           <MetaItem label="Academic Year" value={scheme.academic_year_name} />
           <MetaItem label="Teacher" value={scheme.teacher_name} />
@@ -708,28 +707,32 @@ export function SchemeDetailPage() {
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
             {activeApplications.map((application) => (
-              <Badge key={application.id} variant={application.is_origin ? 'blue' : 'default'}>
-                {application.cohort_name || application.cohort_name_snapshot}{application.is_origin ? ' · origin' : ''}
-              </Badge>
+              <Link key={application.id} href={`${pathname}?${new URLSearchParams({ application: String(application.id), returnTo: safeReturnTo ?? "/schemes" })}`}><Badge variant={application.is_origin ? 'blue' : 'default'}>
+                {application.cohort_name || application.cohort_name_snapshot}{application.is_origin ? ' Â· origin' : ''}
+                {application.subject_name} / {scheme.academic_year_name} / {scheme.term_name}
+              </Badge></Link>
             ))}
           </div>
           {applicationPickerOpen ? (
             <div className="mt-4 rounded-lg bg-gray-50 p-3">
               <p className="text-sm font-medium theme-text">Compatible assigned classes</p>
-              <div className="mt-2 space-y-2">
-                {compatibleClasses.length === 0 ? <p className="text-sm theme-subtle">No additional compatible classes are available.</p> : compatibleClasses.map((item) => (
+              {loadingClasses ? <p>Loading eligible classes...</p> : classesError ? <p role="alert">{classesError}</p> : <div className="mt-2 space-y-2">
+                {compatibleClasses.filter((item) => item.eligible !== false).length === 0 ? <p className="text-sm theme-subtle">No additional compatible classes are available.</p> : null}
+                {compatibleClasses.map((item) => (
                   <label key={item.id} className="flex items-center gap-2 text-sm theme-text">
                     <input
                       type="checkbox"
+                      disabled={item.eligible === false}
                       checked={selectedCompatibleIds.includes(item.id)}
                       onChange={(event) => setSelectedCompatibleIds((current) => event.target.checked
                         ? [...current, item.id]
                         : current.filter((id) => id !== item.id))}
                     />
-                    {item.cohort_name} · {item.subject_name}
+                    {item.cohort_name} Â· {item.subject_name}{item.reason ? ` - ${item.reason}` : ""}
                   </label>
                 ))}
               </div>
+              }
               <div className="mt-3 flex gap-2">
                 <Button type="button" size="sm" onClick={() => void applyToClasses()} disabled={applyingClasses || selectedCompatibleIds.length === 0}>
                   {applyingClasses ? 'Applying...' : 'Apply scheme'}
@@ -787,7 +790,7 @@ export function SchemeDetailPage() {
         <div className="space-y-4">
           {teachingWeeks.map((week) => {
             const weekEntries = entriesByWeek.get(week.id) ?? [];
-            const summary = getWeekSummary(weekEntries, entryDrafts);
+            const summary = getWeekSummary(weekEntries);
             const expanded = expandedWeekId === week.id;
             const editing = editingWeekId === week.id;
             const draft = weekDrafts[week.id] ?? buildWeekDraft(week);
@@ -1018,11 +1021,11 @@ export function SchemeDetailPage() {
 
                                 <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
                                   <div className="space-y-3">
-                                    {!scheme.is_historical && scheme.can_edit !== false && Array.isArray(entry.curriculum_metadata?.outcome_ids) && entry.curriculum_metadata.outcome_ids.length > 0 ? <PrepareEntryLesson scheme={scheme} entry={entry} /> : null}
+                                    {!scheme.is_historical && scheme.can_edit !== false && Array.isArray(entry.curriculum_metadata?.outcome_ids) && entry.curriculum_metadata.outcome_ids.length > 0 ? <PrepareEntryLesson key={selectedApplication?.id} scheme={{ ...scheme, applications: visibleApplications }} entry={entry} returnTo={currentReturnTo} /> : null}
                                     <details><summary>Delivery by stream</summary>
-                                      {scheme.applications.filter((application) => application.status === 'ACTIVE').map((application) => {
+                                      {visibleApplications.map((application) => {
                                         const coverage = entry.stream_coverage?.find((row) => row.cohort_subject_id === application.cohort_subject);
-                                        return <p key={application.id} className="text-xs theme-subtle">{application.cohort_name} · {coverage ? `${coverage.TAUGHT} taught, ${coverage.PARTIALLY_TAUGHT} partially taught, ${coverage.NOT_TAUGHT} confirmed not taught, ${coverage.NOT_CONFIRMED} delivery unconfirmed` : 'Coverage unknown; no confirmed delivery record'}</p>;
+                                        return <p key={application.id} className="text-xs theme-subtle">{application.cohort_name} Â· {coverage ? `${coverage.TAUGHT} taught, ${coverage.PARTIALLY_TAUGHT} partially taught, ${coverage.NOT_TAUGHT} confirmed not taught, ${coverage.NOT_CONFIRMED} delivery unconfirmed` : 'Coverage unknown; no confirmed delivery record'}</p>;
                                       })}
                                     </details>
                                     <ExpandableTextBlock label="Strand" value={entry.strand} />
@@ -1121,7 +1124,7 @@ export function SchemeDetailPage() {
                                         <TextAreaField
                                           label="Reflection"
                                           helpText={REFLECTION_NOTICE}
-                                          value={draftEntry.reflection}
+                                          value={entry.reflection}
                                           onChange={(event) =>
                                             setEntryDrafts((current) => ({
                                               ...current,
@@ -1131,13 +1134,12 @@ export function SchemeDetailPage() {
                                               },
                                             }))
                                           }
-                                          disabled={readOnly}
+                                          disabled
                                         />
                                       </div>
                                     ) : (
                                       <div className="rounded-xl border theme-border bg-white px-4 py-4 text-sm theme-subtle">
-                                        Reflection stays hidden until the teacher wants to review or
-                                        edit it.
+                                        Reflection stays hidden until the teacher wants to review it.
                                       </div>
                                     )}
                                   </div>
@@ -1178,7 +1180,7 @@ export function SchemeDetailPage() {
           <div className="space-y-4">
             {exceptionalWeeks.map((week) => {
               const weekEntries = entriesByWeek.get(week.id) ?? [];
-              const summary = getWeekSummary(weekEntries, entryDrafts);
+              const summary = getWeekSummary(weekEntries);
               const expanded = expandedWeekId === week.id;
               const editing = editingWeekId === week.id;
               const draft = weekDrafts[week.id] ?? buildWeekDraft(week);

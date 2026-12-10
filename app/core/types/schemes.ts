@@ -64,6 +64,7 @@ export interface GenerateSchemePayload {
 export type SchemeApplicationStatus = 'ACTIVE' | 'DETACHED' | 'HISTORICAL';
 
 export interface SchemeApplication {
+    cohort?: number;
     id: number;
     cohort_subject: number;
     cohort_name: string;

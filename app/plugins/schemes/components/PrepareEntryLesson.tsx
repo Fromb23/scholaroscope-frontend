@@ -6,7 +6,7 @@ import { Select } from '@/app/components/ui/Select';
 import { usePrepareSchemeLesson } from '@/app/core/hooks/useSchemes';
 import type { SchemeOfWork, SchemeEntry } from '@/app/core/types/schemes';
 
-export function PrepareEntryLesson({ scheme, entry }: { scheme: SchemeOfWork; entry: SchemeEntry }) {
+export function PrepareEntryLesson({ scheme, entry, returnTo }: { scheme: SchemeOfWork; entry: SchemeEntry; returnTo?: string }) {
   const router = useRouter();
   const command = usePrepareSchemeLesson(entry.id);
   const units = (entry.curriculum_metadata?.units ?? []) as Array<{ stream_ids?: number[] }>;
@@ -18,7 +18,7 @@ export function PrepareEntryLesson({ scheme, entry }: { scheme: SchemeOfWork; en
     setBusy(true); setError(false);
     try {
       const result = await command.submit((operation_id) => ({ operation_id, cohort_subject: Number(stream), expected_revision: scheme.revision ?? 0 }));
-      router.push(`/lesson-plans/${result.id}`);
+      router.push(`/lesson-plans/${result.id}${returnTo ? `?returnTo=${encodeURIComponent(returnTo)}` : ""}`);
     } catch { setError(true); } finally { setBusy(false); }
   }
   return <div className="space-y-2">
