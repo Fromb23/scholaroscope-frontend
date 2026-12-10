@@ -38,6 +38,7 @@ export type CreateSchemeValidationTarget =
     | 'subject'
     | 'level'
     | 'cohort-subject'
+    | 'streams'
     | 'term-status'
     | 'title'
     | 'term-calendar'
@@ -72,6 +73,10 @@ export interface CreateSchemeStepValidationInput {
     hasSelectedSubject: boolean;
     hasSelectedLevel: boolean;
     hasSelectedCohortSubject: boolean;
+    participationLoading?: boolean;
+    participationError?: string | null;
+    hasEligibleStreams?: boolean;
+    hasSelectedStreams?: boolean;
     hasSelectedTerm: boolean;
     hasTitle: boolean;
     noActiveTermMessage?: string | null;
@@ -324,6 +329,10 @@ export function validateCreateSchemeStep(input: CreateSchemeStepValidationInput)
                 input.noActiveTermMessage || 'There is no active teaching term for this class subject.',
             );
         }
+        if (input.participationLoading) return validationFailure(1, 'streams', 'Checking stream eligibility. Please wait.');
+        if (input.participationError) return validationFailure(1, 'streams', 'Stream eligibility could not be loaded. Retry eligibility.');
+        if (input.hasEligibleStreams === false) return validationFailure(1, 'streams', 'No eligible participating streams are available. Review the stream reasons.');
+        if (input.hasSelectedStreams === false) return validationFailure(1, 'streams', 'Choose at least one eligible participating stream.');
         if (!input.hasTitle) {
             return validationFailure(1, 'title', 'Enter a scheme title.');
         }

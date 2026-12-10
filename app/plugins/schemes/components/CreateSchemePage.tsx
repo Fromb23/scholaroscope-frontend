@@ -89,6 +89,7 @@ const CREATE_SCHEME_TARGET_ELEMENT_IDS: Record<CreateSchemeValidationTarget, str
   subject: 'create-scheme-subject',
   level: 'create-scheme-level',
   'cohort-subject': 'create-scheme-cohort-subject',
+  streams: 'create-scheme-streams',
   'term-status': 'create-scheme-term-status',
   title: 'create-scheme-title',
   'term-calendar': 'create-scheme-term-calendar-status',
@@ -232,6 +233,8 @@ function CreateSchemeWorkflow() {
   const [compatibleApplicationOptions, setCompatibleApplicationOptions] = useState<CompatibleCohortSubject[]>([]);
   const [compatibleApplicationsLoading, setCompatibleApplicationsLoading] = useState(false);
   const [compatibleApplicationsError, setCompatibleApplicationsError] = useState<string | null>(null);
+  const [eligibilityRetry, setEligibilityRetry] = useState(0);
+  const eligibilityContextRef = useRef<string | null>(null);
   const [selectedTeacherId, setSelectedTeacherId] = useState('');
   const [title, setTitle] = useState('');
   const [titleTouched, setTitleTouched] = useState(false);
@@ -548,18 +551,27 @@ function CreateSchemeWorkflow() {
   const requestedTerm = termChoice?.context === resolvedSelectedCohortSubjectId ? termChoice.value : searchParams.get('term') ?? searchParams.get('term_id');
   const selectedTerm = resolveSchemeTerm(planningTerms.data ?? [], requestedTerm,
     academicContext?.mode === 'ACTIVE_TERM' ? academicContext.term?.id ?? null : null);
+  const eligibilityTermId = selectedTerm?.id ?? null;
+  const requestedContextId = searchParams.get('cohort_subject');
   useEffect(() => {
-    if (!resolvedSelectedCohortSubjectId || !selectedTerm) {
+    if (!resolvedSelectedCohortSubjectId || !eligibilityTermId) {
+      setCompatibleApplicationsLoading(false);
       setCompatibleApplicationOptions([]);
       setSelectedApplicationIds([]);
       setCompatibleApplicationsError(null);
       return;
     }
 
+    const key = `${resolvedSelectedCohortSubjectId}:${eligibilityTermId}`;
+    if (eligibilityContextRef.current !== key) {
+      setSelectedApplicationIds([]);
+      setCompatibleApplicationOptions([]);
+      eligibilityContextRef.current = key;
+    }
     let active = true;
     setCompatibleApplicationsLoading(true);
     setCompatibleApplicationsError(null);
-    schemesAPI.getGenerationCompatibleCohortSubjects(resolvedSelectedCohortSubjectId, undefined, selectedTerm.id)
+    schemesAPI.getGenerationCompatibleCohortSubjects(resolvedSelectedCohortSubjectId, undefined, eligibilityTermId)
       .then((items) => {
         if (!active) return;
         setCompatibleApplicationOptions(items);
@@ -567,7 +579,7 @@ function CreateSchemeWorkflow() {
           const eligibleIds = new Set(items.filter((item) => item.eligible !== false).map((item) => item.id));
           const retained = current.filter((id) => eligibleIds.has(id));
           if (retained.length > 0) return retained;
-          const deepLinkedId = Number(searchParams.get('cohort_subject'));
+          const deepLinkedId = Number(requestedContextId);
           if (eligibleIds.has(deepLinkedId)) return [deepLinkedId];
           return eligibleIds.has(resolvedSelectedCohortSubjectId)
             ? [resolvedSelectedCohortSubjectId]
@@ -587,7 +599,7 @@ function CreateSchemeWorkflow() {
     return () => {
       active = false;
     };
-  }, [resolvedSelectedCohortSubjectId, selectedTerm, searchParams, workspaceGeneration, activeOrg?.id, user?.id]);
+  }, [resolvedSelectedCohortSubjectId, eligibilityTermId, requestedContextId, eligibilityRetry, workspaceGeneration, activeOrg?.id, user?.id]);
 
   const {
     events: termCalendarEvents,
@@ -881,8 +893,12 @@ function CreateSchemeWorkflow() {
       hasSelectedSubject: Boolean(resolvedSelectedSubjectId && !Number.isNaN(resolvedSelectedSubjectId)),
       hasSelectedLevel: Boolean(selectedLevelLabel),
       hasSelectedCohortSubject: Boolean(
-        selectedOriginCohortSubjectId && !Number.isNaN(selectedOriginCohortSubjectId),
+        resolvedSelectedCohortSubjectId && selectedContext,
       ),
+      participationLoading: compatibleApplicationsLoading,
+      participationError: compatibleApplicationsError,
+      hasEligibleStreams: compatibleApplicationOptions.some((option) => option.eligible !== false),
+      hasSelectedStreams: selectedApplicationIds.length > 0,
       hasSelectedTerm: Boolean(selectedTerm),
       hasTitle: Boolean(title.trim()),
       noActiveTermMessage: academicContext?.message,
@@ -913,7 +929,12 @@ function CreateSchemeWorkflow() {
     lessonsPerWeekValue,
     rangeValidation.curriculumRange,
     rangeValidation.error,
-    selectedOriginCohortSubjectId,
+    resolvedSelectedCohortSubjectId,
+    selectedContext,
+    compatibleApplicationsLoading,
+    compatibleApplicationsError,
+    compatibleApplicationOptions,
+    selectedApplicationIds.length,
     resolvedSelectedSubjectId,
     selectedCurriculum,
     selectedLevelLabel,
@@ -1317,11 +1338,12 @@ function CreateSchemeWorkflow() {
             />
 
             {resolvedSelectedCohortSubjectId ? (
-              <div className="rounded-lg border theme-border p-3 md:col-span-2 xl:col-span-3">
+              <div id="create-scheme-streams" tabIndex={-1} className="rounded-lg border theme-border p-3 md:col-span-2 xl:col-span-3">
                 <p className="text-sm font-medium theme-text">Eligible streams</p>
                 <p className="mt-1 text-xs theme-subtle">Choose one or more server-authorized streams. Every choice is revalidated before applying the scheme.</p>
-                {compatibleApplicationsError ? <p className="mt-2 text-sm text-red-600">{compatibleApplicationsError}</p> : null}
+                {compatibleApplicationsError ? <p className="mt-2 text-sm text-red-600">{compatibleApplicationsError} <Button type="button" onClick={() => setEligibilityRetry((value) => value + 1)}>Retry eligibility</Button></p> : null}
                 {compatibleApplicationsLoading ? <p className="mt-2 text-sm theme-subtle">Checking compatible classes…</p> : null}
+                {!compatibleApplicationsLoading && !compatibleApplicationsError && !compatibleApplicationOptions.some((option) => option.eligible !== false) ? <p>No eligible streams are available. Review the reasons below or ask your administrator to review this class subject.</p> : null}
                 <div className="mt-3 grid gap-2 sm:grid-cols-2">
                   {compatibleApplicationOptions.map((option) => {
                     const checked = selectedApplicationIds.includes(option.id);
@@ -1681,7 +1703,7 @@ function CreateSchemeWorkflow() {
           ) : (
             <div className="space-y-4">
               <CarryForwardSuggestions streamIds={selectedApplicationIds}
-                onAccept={(entry) => setContentSequence((current) => current.some((item) => item.sub_strand_id === entry.sub_strand_id) ? current : [...current, entry])} />
+                onAccept={(entry) => setContentSequence((current) => current.some((item) => item.sub_strand_id === entry.sub_strand_id && item.source_entry_id === entry.source_entry_id && JSON.stringify(item.stream_ids ?? []) === JSON.stringify(entry.stream_ids ?? [])) ? current : [...current, entry])} />
               <ContentSequenceEditor strands={strands} value={contentSequence}
                 streams={compatibleApplicationOptions.filter((option) => selectedApplicationIds.includes(option.id)).map((option) => ({ id: option.id, label: option.cohort_name }))}
                 capacity={selectedTerm?.configuration_state === 'SETUP_LOCKED' && lessonsPerWeekValue ? learningWeekSummary.activeLearningWeekCount * lessonsPerWeekValue : null}
@@ -1956,7 +1978,7 @@ function CreateSchemeWorkflow() {
 
         <div className="flex flex-col gap-3 sm:flex-row">
           {generationFailure ? null : currentStep < 4 ? (
-            <Button type="button" onClick={handleNext}>
+            <Button type="button" onClick={handleNext} disabled={currentStep === 1 && compatibleApplicationsLoading}>
               Next
               <ChevronRight className="h-4 w-4" />
             </Button>
