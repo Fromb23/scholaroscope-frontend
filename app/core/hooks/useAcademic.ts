@@ -89,11 +89,15 @@ export function useAcademicLifecycleContext(
   } = {},
 ) {
   const { organizationId } = useOrganizationContext();
+  const { user, activeOperatingContext, workspaceGeneration } = useAuth();
   const enabled = options.enabled ?? true;
 
   return useQuery<AcademicLifecycleContext, Error>({
     queryKey: [
       ...academicKeys.currentContext.detail(organizationId),
+      user?.id ?? null,
+      activeOperatingContext,
+      workspaceGeneration,
       options.curriculumId ?? null,
       options.cohortId ?? null,
       options.cohortSubjectId ?? null,

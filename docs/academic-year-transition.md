@@ -6,8 +6,24 @@ still applies when supplied. Backend term-backed collections intersect year,
 term and scope, so a stale term cannot return records from another selected
 year. Unselected workflows retain the existing current default. Covered by
 `app/core/lib/academicScope.test.ts` and backend lifecycle-scoping regressions.
-This correction does not migrate all selector consumers or establish readiness,
-cross-grade content selection, evidence continuity or adaptive scheme contracts.
+The subsequent groundwork renders backend readiness blockers in the shared
+lifecycle presentation, partitions lifecycle queries by actor, operating context
+and workspace generation, adds explicit CBC content-source selection, and allows
+an ordered scheme sequence with coverage declarations and deferral. Content
+source changes clear dependent selectors; mounting an existing lesson preserves
+its saved outcomes. Stream options show backend eligibility reasons and existing
+scheme navigation. The backend rechecks write eligibility.
+
+This does not yet migrate all selector consumers or close evidence continuity and
+reviewed adaptive revision workflows. The backend recovery runbook contains the
+in-progress coverage matrix and migration requirements. Do not describe these
+changes as completion of the three post-rollover gaps.
+
+Groundwork validation (2026-12-10): TypeScript, full ESLint, nine focused
+scope/readiness tests, boundary, thin-page and loading-copy checks passed. The
+error-copy check fails on expired baseline entries. The one production build
+attempt fails because Turbopack rejects the existing external node_modules
+junction. Neither the baselines nor the dependency layout was changed.
 
 Explicit-year correction validation (2026-12-10): all 5 focused scope tests and
 TypeScript passed. Architecture checks passed boundaries, thin pages and loading

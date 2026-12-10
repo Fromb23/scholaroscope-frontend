@@ -78,6 +78,7 @@ export interface CbcLessonPlanOutcomeOption {
   subject_profile: {
     id: number | null;
     name: string;
+    level?: string;
   };
 }
 

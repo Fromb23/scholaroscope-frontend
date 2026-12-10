@@ -28,10 +28,18 @@ export interface SchemeNonBlockingExamNotes {
 }
 
 export interface CurriculumRangeInput {
-    start_strand_id: number;
-    start_substrand_id: number;
-    end_strand_id: number;
-    end_substrand_id: number;
+    start_strand_id?: number;
+    start_substrand_id?: number;
+    end_strand_id?: number;
+    end_substrand_id?: number;
+    sequence?: SchemeContentSequenceEntry[];
+}
+
+export interface SchemeContentSequenceEntry {
+    entry_id: string;
+    sub_strand_id: number;
+    coverage_state: 'TEACHER_CONFIRMED_UNFINISHED' | 'PLANNED_DELIVERY_UNCONFIRMED' | 'COVERAGE_UNKNOWN' | 'MASTERY_FOLLOW_UP' | 'RESOLVED';
+    deferred: boolean;
 }
 
 export interface GenerateSchemePayload {
@@ -65,6 +73,11 @@ export interface SchemeApplication {
 }
 
 export interface CompatibleCohortSubject {
+    eligible?: boolean;
+    reason?: string | null;
+    existing_scheme_id?: number | null;
+    academic_year_name?: string;
+    operational_grade?: string;
     id: number;
     cohort_id: number;
     cohort_name: string;
@@ -301,6 +314,9 @@ export interface SchemeSubjectSubStrandOption {
 }
 
 export interface SchemeSubjectStrandOption {
+    is_operational_source?: boolean;
+    subject_profile_id?: number;
+    source_grade?: string;
     id: number;
     name: string;
     code?: string;

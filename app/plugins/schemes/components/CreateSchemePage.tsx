@@ -54,6 +54,8 @@ import {
   type CreateSchemeValidationResult,
   type CreateSchemeValidationTarget,
 } from '@/app/plugins/schemes/lib/workflow';
+import { ContentSequenceEditor } from './ContentSequenceEditor';
+import type { SchemeContentSequenceEntry } from '@/app/core/types/schemes';
 
 interface TeachingContextOption {
   cohortSubjectId: number;
@@ -235,6 +237,8 @@ export function CreateSchemePage() {
   const [endSubStrandId, setEndSubStrandId] = useState('');
   const [rangeInitializedForKey, setRangeInitializedForKey] = useState<string | null>(null);
   const [rangeTouched, setRangeTouched] = useState(false);
+  const [contentSequence, setContentSequence] = useState<SchemeContentSequenceEntry[]>([]);
+  useEffect(() => { setContentSequence([]); }, [selectedCohortSubjectId]);
   const [generationFailure, setGenerationFailure] = useState<string | null>(null);
   const [generationStatus, setGenerationStatus] = useState<string | null>(null);
   const [asyncGenerating, setAsyncGenerating] = useState(false);
@@ -523,12 +527,12 @@ export function CreateSchemePage() {
         if (!active) return;
         setCompatibleApplicationOptions(items);
         setSelectedApplicationIds((current) => {
-          const eligibleIds = new Set(items.map((item) => item.id));
+          const eligibleIds = new Set(items.filter((item) => item.eligible !== false).map((item) => item.id));
           const retained = current.filter((id) => eligibleIds.has(id));
           if (retained.length > 0) return retained;
           const deepLinkedId = Number(searchParams.get('cohort_subject'));
           if (eligibleIds.has(deepLinkedId)) return [deepLinkedId];
-          return items.some((item) => item.id === resolvedSelectedCohortSubjectId)
+          return eligibleIds.has(resolvedSelectedCohortSubjectId)
             ? [resolvedSelectedCohortSubjectId]
             : [];
         });
@@ -607,7 +611,7 @@ export function CreateSchemePage() {
     error: strandsError,
   } = useSchemeSubjectStrands(resolvedSelectedCohortSubjectId);
 
-  const flattenedSubStrands = useMemo(() => flattenSubjectStrands(strands), [strands]);
+  const flattenedSubStrands = useMemo(() => flattenSubjectStrands(strands.filter((strand) => strand.is_operational_source !== false)), [strands]);
   const strandRangeKey = useMemo(() => {
     if (!resolvedSelectedCohortSubjectId || flattenedSubStrands.length === 0) {
       return null;
@@ -756,6 +760,10 @@ export function CreateSchemePage() {
   );
 
   const rangeValidation = useMemo(() => {
+    if (contentSequence.length) return {
+      error: null, warning: null,
+      curriculumRange: { sequence: contentSequence } as CurriculumRangeInput,
+    };
     if (!startSubStrandId || !endSubStrandId) {
       return {
         error: 'Choose the first and last topic to cover.',
@@ -788,7 +796,7 @@ export function CreateSchemePage() {
         end_substrand_id: end.subStrandId,
       },
     };
-  }, [endSubStrandId, flattenedSubStrands, startSubStrandId]);
+  }, [contentSequence, endSubStrandId, flattenedSubStrands, startSubStrandId]);
 
   const generationSetupFingerprint = useMemo(
     () =>
@@ -805,6 +813,7 @@ export function CreateSchemePage() {
         lessonsPerWeek,
         lessonDurationMinutes,
         weeklyTeachingLoadConfirmed,
+        contentSequence,
         startStrandId,
         startSubStrandId,
         endStrandId,
@@ -827,6 +836,7 @@ export function CreateSchemePage() {
       startSubStrandId,
       title,
       weeklyTeachingLoadConfirmed,
+      contentSequence,
     ],
   );
   const previousGenerationSetupFingerprint = useRef(generationSetupFingerprint);
@@ -1295,12 +1305,16 @@ export function CreateSchemePage() {
                         <input
                           type="checkbox"
                           checked={checked}
-                          disabled={compatibleApplicationsLoading}
+                          disabled={compatibleApplicationsLoading || option.eligible === false}
                           onChange={(event) => setSelectedApplicationIds((current) => event.target.checked
                             ? [...current, option.id]
                             : current.filter((id) => id !== option.id))}
                         />
-                        {option.cohort_name}
+                        <span>
+                          {option.subject_name} · {option.operational_grade} · {option.academic_year_name} · {option.cohort_name}
+                          {option.reason ? <span className="block text-xs theme-subtle">{option.reason}</span> : null}
+                          {option.existing_scheme_id ? <Link className="block text-xs underline" href={`/schemes/${option.existing_scheme_id}`}>Open existing scheme</Link> : null}
+                        </span>
                       </label>
                     );
                   })}
@@ -1635,6 +1649,9 @@ export function CreateSchemePage() {
             </div>
           ) : (
             <div className="space-y-4">
+              <ContentSequenceEditor strands={strands} value={contentSequence}
+                capacity={learningWeekSummary.activeLearningWeekCount * (lessonsPerWeekValue ?? 0)}
+                onChange={setContentSequence} />
               {rangeValidation.warning ? (
                 <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
                   {rangeValidation.warning}

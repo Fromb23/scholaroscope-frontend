@@ -112,6 +112,13 @@ export interface AcademicLifecycleTransition {
 }
 
 export interface AcademicLifecycleContext {
+    readiness?: {
+      academic_year_id: number;
+      state: 'READY' | 'PREPARING';
+      operationally_ready: boolean;
+      message: string;
+      blockers: Array<{ code: string; message: string; action: string }>;
+    } | null;
   mode: AcademicLifecycleMode;
   current_date?: string;
   today?: string;
