@@ -1,0 +1,52 @@
+'use client';
+import { useState } from 'react';
+import { Button } from '@/app/components/ui/Button';
+import { useSchemeReview, useSchemeVersions, useSchemeSubjectStrands } from '@/app/core/hooks/useSchemes';
+import type { SchemeOfWork, SchemeContentSequenceEntry } from '@/app/core/types/schemes';
+import { ContentSequenceEditor } from './ContentSequenceEditor';
+import { CarryForwardSuggestions } from './CarryForwardSuggestions';
+
+export function SchemeReviewPanel({ scheme, onChanged }: { scheme: SchemeOfWork; onChanged: () => Promise<void> }) {
+  const command = useSchemeReview(scheme);
+  const versions = useSchemeVersions(scheme.id, scheme.revision);
+  const { strands } = useSchemeSubjectStrands(scheme.cohort_subject);
+  const [editing, setEditing] = useState(false);
+  const [sequence, setSequence] = useState<SchemeContentSequenceEntry[]>(scheme.curriculum_range?.sequence ?? []);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function save(action: 'approve' | 'reopen' | 'adapt') {
+    setBusy(true); setError(null);
+    try {
+      await command.submit((operation_id) => ({ operation_id, expected_revision: scheme.revision ?? 0, action,
+        ...(action === 'adapt' ? { curriculum_range: { sequence } } : {}) }));
+      setEditing(false); await onChanged();
+    } catch { setError('The scheme could not be saved. Refresh to check for changes, then retry the same reviewed action.'); }
+    finally { setBusy(false); }
+  }
+  return <section className="space-y-3 rounded border theme-border p-4">
+    <h2 className="font-semibold">Teacher review and versions</h2>
+    <p>{scheme.approved_revision != null ? 'Approved scheme. Reopen for a reviewed revision before changing upcoming work.' : 'Editable draft. Review the content and calendar before approval.'}</p>
+    {error ? <p role="alert">{error}</p> : null}
+    {!scheme.is_historical && scheme.can_edit !== false ? <div className="flex flex-wrap gap-2">
+      <Button type="button" disabled={busy} onClick={() => void save(scheme.approved_revision != null ? 'reopen' : 'approve')}>
+        {busy ? 'Saving reviewed scheme...' : scheme.approved_revision != null ? 'Reopen for reviewed revision' : 'Approve reviewed draft'}
+      </Button>
+      {scheme.approved_revision == null ? <Button type="button" disabled={busy} onClick={() => { setSequence(scheme.curriculum_range?.sequence ?? []); setEditing(!editing); }}>Review content sequence</Button> : null}
+      {command.hasPendingOperation ? <Button type="button" disabled={busy} onClick={() => void command.resolvePendingOperation().then(() => onChanged()).catch(() => setError('Retry could not be confirmed. Keep this pending action and refresh.'))}>Recover pending review</Button> : null}
+    </div> : null}
+    {editing ? <>
+      <p>Changing the sequence rebuilds upcoming lesson drafts. If delivered lessons reference entries, keep those entries and edit upcoming lesson details individually.</p>
+      <CarryForwardSuggestions streamIds={scheme.applications.filter((item) => item.status === 'ACTIVE').map((item) => item.cohort_subject)} onAccept={(entry) => setSequence((current) => [...current, entry])} />
+      <ContentSequenceEditor strands={strands} value={sequence} streams={scheme.applications.filter((item) => item.status === 'ACTIVE').map((item) => ({ id: item.cohort_subject, label: item.cohort_name }))} capacity={scheme.total_lesson_slots ?? null} onChange={setSequence} />
+      <Button type="button" disabled={busy || !sequence.length} onClick={() => void save('adapt')}>Save reviewed sequence</Button>
+    </> : null}
+    <details><summary>Previously approved versions</summary>
+      {versions.isLoading ? <p>Loading approved scheme versions...</p> : null}
+      {versions.isError ? <p>Versions could not be loaded. <Button type="button" onClick={() => void versions.refetch()}>Retry versions</Button></p> : null}
+      {versions.data?.map((version) => <details key={version.revision}><summary>Approved version {version.revision} · {version.snapshot.title}</summary>
+        <ol>{version.snapshot.entries?.map((entry) => <li key={entry.id}>Week {entry.week_number}, lesson {entry.lesson} · {entry.sub_strand} · {entry.lesson_learning_outcomes}</li>)}</ol>
+      </details>)}
+      {!versions.isLoading && !versions.isError && !versions.data?.length ? <p>No approved versions have been recorded. Existing legacy content remains available above.</p> : null}
+    </details>
+  </section>;
+}

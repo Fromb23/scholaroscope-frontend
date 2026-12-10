@@ -82,6 +82,7 @@ export interface CreateSchemeStepValidationInput {
     weeklyTeachingLoadConfirmed: boolean;
     lessonDurationMinutesValue: number | null;
     strandsError?: string | null;
+    hasContentSequence?: boolean;
     flattenedSubStrandCount: number;
     rangeError?: string | null;
     hasStartStrand: boolean;
@@ -374,6 +375,9 @@ export function validateCreateSchemeStep(input: CreateSchemeStepValidationInput)
     if (input.step === 3) {
         if (input.strandsError) {
             return validationFailure(3, 'strand-range-status', input.strandsError);
+        }
+        if (input.hasContentSequence) {
+            return input.rangeError ? validationFailure(3, 'strand-range-status', input.rangeError) : { valid: true };
         }
         if (input.flattenedSubStrandCount === 0) {
             return validationFailure(

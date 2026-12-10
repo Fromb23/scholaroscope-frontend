@@ -1,5 +1,6 @@
 'use client';
 
+import { captureWorkspaceAuthority, isWorkspaceAuthorityCurrent } from '@/app/core/runtime/workspaceGeneration';
 import { resolveErrorMessage } from '@/app/core/errors';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -54,6 +55,8 @@ import {
   type CreateSchemeValidationResult,
   type CreateSchemeValidationTarget,
 } from '@/app/plugins/schemes/lib/workflow';
+import { resolveSchemeContext, schemeContextLabel, requiredSchemeLessons } from '@/app/plugins/schemes/lib/adaptive';
+import { CarryForwardSuggestions } from './CarryForwardSuggestions';
 import { ContentSequenceEditor } from './ContentSequenceEditor';
 import type { SchemeContentSequenceEntry } from '@/app/core/types/schemes';
 
@@ -185,10 +188,15 @@ function focusValidationTarget(target: CreateSchemeValidationTarget) {
 }
 
 export function CreateSchemePage() {
+  const { activeOrg, user, workspaceGeneration } = useAuth();
+  return <CreateSchemeWorkflow key={`${activeOrg?.id}-${user?.id}-${workspaceGeneration}`} />;
+}
+
+function CreateSchemeWorkflow() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const { activeOperatingContext, activeOrg, capabilities, user } = useAuth();
+  const { activeOperatingContext, activeOrg, capabilities, user, workspaceGeneration } = useAuth();
   const teachingSurface = activeOperatingContext === 'MY_TEACHING' && Boolean(capabilities.can_teach);
   const selfManagedTeachingAdmin = isSelfManagedTeachingAdmin({
     activeOrg,
@@ -385,8 +393,8 @@ export function CreateSchemePage() {
         curriculumId: subject?.curriculum ?? null,
         curriculumName: subject?.curriculum_name ?? cohortSubject.curriculum_name,
         curriculumType: subject?.curriculum_type ?? cohortSubject.curriculum_type,
-        academicYearId: null,
-        academicYearName: null,
+        academicYearId: cohortSubject.academic_year_id ?? null,
+        academicYearName: cohortSubject.academic_year_name ?? null,
         levelLabel: cohortSubject.cohort_level || subject?.level || 'Level',
       };
     });
@@ -399,15 +407,15 @@ export function CreateSchemePage() {
   }, [activeCurricula, selectedCurriculumId]);
 
   useEffect(() => {
-    if (isTeachingActor && contextOptions.length === 1 && !selectedCohortSubjectId) {
-      const [option] = contextOptions;
+    const option = resolveSchemeContext(contextOptions, searchParams.get('cohort_subject'));
+    if (isTeachingActor && option && !selectedCohortSubjectId) {
       setSelectedCurriculumId(option.curriculumId ? String(option.curriculumId) : '');
       setSelectedAcademicYearId(option.academicYearId ? String(option.academicYearId) : '');
       setSelectedSubjectId(String(option.subjectId));
       setSelectedLevelLabel(option.levelLabel);
       setSelectedCohortSubjectId(String(option.cohortSubjectId));
     }
-  }, [contextOptions, isTeachingActor, selectedCohortSubjectId]);
+  }, [contextOptions, isTeachingActor, selectedCohortSubjectId, searchParams]);
 
   useEffect(() => {
     if (isTeachingActor && user && !selectedTeacherId) {
@@ -550,7 +558,7 @@ export function CreateSchemePage() {
     return () => {
       active = false;
     };
-  }, [resolvedSelectedCohortSubjectId, searchParams]);
+  }, [resolvedSelectedCohortSubjectId, searchParams, workspaceGeneration, activeOrg?.id, user?.id]);
   const {
     data: academicContext,
     isLoading: academicContextLoading,
@@ -665,7 +673,7 @@ export function CreateSchemePage() {
 
   const startStrandOptions = useMemo(
     () =>
-      strands.map((strand) => ({
+      strands.filter((strand) => strand.is_operational_source !== false).map((strand) => ({
         value: String(strand.id),
         label: strand.name,
       })),
@@ -760,10 +768,15 @@ export function CreateSchemePage() {
   );
 
   const rangeValidation = useMemo(() => {
-    if (contentSequence.length) return {
-      error: null, warning: null,
-      curriculumRange: { sequence: contentSequence } as CurriculumRangeInput,
-    };
+    if (contentSequence.length) {
+      const capacity = learningWeekSummary.activeLearningWeekCount * (lessonsPerWeekValue ?? 0);
+      const overflow = lessonsPerWeekValue !== null && requiredSchemeLessons(contentSequence) > capacity;
+      return {
+        error: overflow ? 'The selected content needs more lessons than this term allows. Reduce allocations or defer content before continuing.' : null,
+        warning: null,
+        curriculumRange: { sequence: contentSequence } as CurriculumRangeInput,
+      };
+    }
     if (!startSubStrandId || !endSubStrandId) {
       return {
         error: 'Choose the first and last topic to cover.',
@@ -796,7 +809,7 @@ export function CreateSchemePage() {
         end_substrand_id: end.subStrandId,
       },
     };
-  }, [contentSequence, endSubStrandId, flattenedSubStrands, startSubStrandId]);
+  }, [contentSequence, endSubStrandId, flattenedSubStrands, startSubStrandId, learningWeekSummary.activeLearningWeekCount, lessonsPerWeekValue]);
 
   const generationSetupFingerprint = useMemo(
     () =>
@@ -879,6 +892,7 @@ export function CreateSchemePage() {
       weeklyTeachingLoadConfirmed,
       lessonDurationMinutesValue,
       strandsError,
+      hasContentSequence: contentSequence.length > 0,
       flattenedSubStrandCount: flattenedSubStrands.length,
       rangeError: rangeValidation.error,
       hasStartStrand: Boolean(startStrandId),
@@ -892,6 +906,7 @@ export function CreateSchemePage() {
     endStrandId,
     endSubStrandId,
     flattenedSubStrands.length,
+    contentSequence.length,
     learningWeekSummary.activeLearningWeekCount,
     lessonDurationMinutesValue,
     lessonsPerWeekValue,
@@ -966,6 +981,7 @@ export function CreateSchemePage() {
   };
 
   const handleGenerate = async () => {
+    const generationAuthority = captureWorkspaceAuthority(activeOrg?.id);
     const validationResult = validateGenerationSetup();
     if (!validationResult.valid) {
       handleValidationFailure(validationResult);
@@ -1001,6 +1017,7 @@ export function CreateSchemePage() {
       const generationController = new AbortController();
       generationControllerRef.current = generationController;
       const queued = await generateScheme(payload);
+      if (!isWorkspaceAuthorityCurrent(generationAuthority)) return;
       setGenerationStatus(queued.duplicate ? 'Generation already queued.' : 'Queued.');
       const generated = await pollGenerationJob({
         initial: queued,
@@ -1021,10 +1038,12 @@ export function CreateSchemePage() {
           : 'Scheme generation failed. Please retry.';
         throw new Error(detail);
       }
+      if (!isWorkspaceAuthorityCurrent(generationAuthority)) return;
       router.push(`/schemes/${generated.result_payload.scheme.id}?${new URLSearchParams({
         returnTo: safeReturnTo ?? '/schemes',
       }).toString()}`);
     } catch (err) {
+      if (!isWorkspaceAuthorityCurrent(generationAuthority)) return;
       if (err instanceof Error && err.name === 'AbortError') return;
       setGenerationFailure(
         resolveErrorMessage(err, 'We could not generate the draft scheme.'),
@@ -1032,7 +1051,7 @@ export function CreateSchemePage() {
       setGenerationStatus(null);
       setGenerationFocusRequest((request) => request + 1);
     } finally {
-      setAsyncGenerating(false);
+      if (isWorkspaceAuthorityCurrent(generationAuthority)) setAsyncGenerating(false);
     }
   };
 
@@ -1186,11 +1205,16 @@ export function CreateSchemePage() {
           <div>
             <h2 className="text-lg font-semibold theme-text">Step 1: Select teaching context</h2>
             <p className="mt-1 text-sm theme-subtle">
-              Choose the curriculum, academic year, grade, subject, and streams for this draft scheme.
+              Choose your assigned class and subject. Its curriculum, academic year and term are resolved automatically.
             </p>
           </div>
 
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {isTeachingActor ? <Select label="Teaching class and subject" value={selectedCohortSubjectId}
+            options={[{ value: '', label: instructorAccess.isLoading ? 'Loading authorized teaching contexts...' : contextOptions.length ? 'Choose your teaching context' : 'No assigned class subjects; ask your administrator to complete staffing' },
+              ...contextOptions.map((option) => ({ value: String(option.cohortSubjectId),
+                label: schemeContextLabel(option) }))]}
+            onChange={(event) => { setSelectedCohortSubjectId(event.target.value); setSelectedApplicationIds([]); setTitleTouched(false); }} /> : null}
+          <div className={isTeachingActor ? 'hidden' : 'grid gap-4 md:grid-cols-2 xl:grid-cols-3'}>
             <Select
               id={CREATE_SCHEME_TARGET_ELEMENT_IDS.curriculum}
               label="Curriculum"
@@ -1313,17 +1337,19 @@ export function CreateSchemePage() {
                         <span>
                           {option.subject_name} · {option.operational_grade} · {option.academic_year_name} · {option.cohort_name}
                           {option.reason ? <span className="block text-xs theme-subtle">{option.reason}</span> : null}
+                          {option.action_key && option.action_key !== 'OPEN_SCHEME' ? <span className="block text-xs">
+                            {option.action_key === 'REVIEW_STAFFING' ? capabilities.can_manage_staff ? <Link className="underline" href="/admin/instructors">Review teacher assignments</Link> : 'Ask your administrator to assign the scheme teacher to this stream.' : null}
+                            {option.action_key === 'REGISTER_SUBJECT' ? capabilities.can_manage_subjects ? <Link className="underline" href={`/academic/subjects/${option.subject_id}`}>Review subject registration</Link> : 'Ask your administrator to complete subject and content registration.' : null}
+                            {option.action_key === 'REVIEW_YEAR' ? capabilities.can_manage_academic_setup ? <Link className="underline" href="/academic/years">Review year setup progress</Link> : 'Your administrator needs to finish academic-year setup before this stream is ready.' : null}
+                            {option.action_key === 'REVIEW_CONTEXT' ? 'Choose a stream with the same curriculum, subject, grade and operational year.' : null}
+                          </span> : null}
                           {option.existing_scheme_id ? <Link className="block text-xs underline" href={`/schemes/${option.existing_scheme_id}`}>Open existing scheme</Link> : null}
                         </span>
                       </label>
                     );
                   })}
                 </div>
-                {!compatibleApplicationsLoading && filteredContextOptions.length > compatibleApplicationOptions.length ? (
-                  <p className="mt-3 text-sm text-amber-700">
-                    Some assigned streams are unavailable because they are incompatible with this context or already have an active scheme.
-                  </p>
-                ) : null}
+
               </div>
             ) : null}
 
@@ -1638,7 +1664,7 @@ export function CreateSchemePage() {
             >
               <ErrorState message={strandsError} fullScreen={false} />
             </div>
-          ) : flattenedSubStrands.length === 0 ? (
+          ) : strands.length === 0 ? (
             <div
               id={CREATE_SCHEME_TARGET_ELEMENT_IDS['strand-range-status']}
               tabIndex={-1}
@@ -1649,8 +1675,11 @@ export function CreateSchemePage() {
             </div>
           ) : (
             <div className="space-y-4">
+              <CarryForwardSuggestions streamIds={selectedApplicationIds}
+                onAccept={(entry) => setContentSequence((current) => [...current, entry])} />
               <ContentSequenceEditor strands={strands} value={contentSequence}
-                capacity={learningWeekSummary.activeLearningWeekCount * (lessonsPerWeekValue ?? 0)}
+                streams={compatibleApplicationOptions.filter((option) => selectedApplicationIds.includes(option.id)).map((option) => ({ id: option.id, label: option.cohort_name }))}
+                capacity={selectedTerm?.configuration_state === 'SETUP_LOCKED' && lessonsPerWeekValue ? learningWeekSummary.activeLearningWeekCount * lessonsPerWeekValue : null}
                 onChange={setContentSequence} />
               {rangeValidation.warning ? (
                 <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">

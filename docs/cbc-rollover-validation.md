@@ -1,5 +1,21 @@
 # CBC rollover review validation — 2026-12-10
 
+Package 5 continuation: 41 focused scheme tests passed; TypeScript and scoped
+ESLint passed. Production Turbopack build passed in the existing isolated
+`scholaroscope-frontend-cbc-package5-build` worktree with normal dependencies.
+The architecture aggregate still fails at existing error-copy violations and
+expired baselines; none were extended. Original Phase 3 checkouts were untouched.
+
+Adaptive schemes now expose reviewed content ordering, lesson allocations,
+deferral, source-grade catalogue labels, stream participation, confirmed learner
+follow-up suggestions, approval history and protected lesson preparation.
+Backend migration `schemes.0006` must precede this client. Legacy entries remain
+readable without backfill. The backend coverage matrix in
+`server/docs/academic-year-execution-recovery.md` records the exact remaining
+limits: partial regeneration around delivered entries, automatic historical
+coverage suggestions, explicit ambiguous future-term selection and the full
+scheme-to-evaluation/report regression are not complete.
+
 The isolated worktree continues `fix/cbc-rollover-policy-and-review`; the original
 Phase 3 workspace was never staged, stashed or edited.
 

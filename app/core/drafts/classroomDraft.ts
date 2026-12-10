@@ -5,6 +5,9 @@ export const CLASSROOM_DRAFT_LIMIT_PER_USER = 50;
 export const CLASSROOM_DRAFT_WRITE_DELAY_MS = 200;
 
 export type ClassroomDraftDomain =
+  | 'scheme-review'
+  | 'scheme-edit'
+  | 'scheme-lesson'
   | 'attendance'
   | 'assessment-scores'
   | 'assignment-marking'
