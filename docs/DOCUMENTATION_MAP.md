@@ -11,7 +11,7 @@ without loading unrelated domain policy.
 | Domain | Frontend starting points | Backend authority |
 | --- | --- | --- |
 | Identity, authentication and workspace authority | `frontend-workspace-state.md`, `platform-boundary.md`, `session-navigation-security.md` | `../../schoolscope/server/docs/PLATFORM_AUTHENTICATION.md`, `../../schoolscope/server/docs/WORKSPACE_AUTHORIZATION.md` |
-| Academic setup and learner lifecycle | `academic-year-transition.md`, `../README.md`, affected academic API/hooks/components | `../../schoolscope/server/docs/term-setup-configuration-lock.md`, `../../schoolscope/server/docs/learner-lifecycle-events.md`, `../../schoolscope/server/docs/mutation-consistency.md` for protected transition acceptance |
+| Academic setup and learner lifecycle | `academic-year-transition.md` for review freshness and subject-policy issues, `../README.md`, affected academic API/hooks/components | `../../schoolscope/server/docs/term-setup-configuration-lock.md`, `../../schoolscope/server/docs/learner-lifecycle-events.md`, `../../schoolscope/server/apps/cbc/data/ROLLOVER_POLICY.md` for CBC policy, `../../schoolscope/server/docs/mutation-consistency.md` for protected transition acceptance |
 | Curriculum extension architecture | `plugin-ui-boundaries.md`, affected plugin registry/surface | `../../schoolscope/server/PLUGIN_PROTOCOL.md`; curriculum-specific docs only when applicable |
 | Lesson preparation and schemes of work | affected lesson/scheme API, hooks and components | owning backend services and invariant tests |
 | Sessions and attendance | `session-navigation-security.md`, `classroom-draft-protection.md`, affected session/attendance hooks | `../../schoolscope/server/docs/mutation-consistency.md`, `../../schoolscope/server/docs/attendance-risk-semantics.md`, `../../schoolscope/server/docs/event-scheduler-consistency.md` |
@@ -28,6 +28,11 @@ complete server-side navigation map. When it is not a sibling checkout, use the
 canonical backend repository link above and preserve the same relative path.
 
 ## Validation baseline
+
+For CBC year-transition subject eligibility, also read the backend
+`server/apps/cbc/data/ROLLOVER_POLICY.md`: it owns policy coverage, conditional
+mathematics, unknown-policy blockers and the backend-first deployment sequence.
+Task validation and known baseline check failures: `cbc-rollover-validation.md`.
 
 ```text
 npm run typecheck

@@ -44,6 +44,23 @@ group default. The initial preview contains counts rather than every learner
 identity, so opening the modal stays bounded. Editing, bulk application,
 learner review and preview do not mutate academic records.
 
+Any plan edit makes the last summary and blockers out of date. The administrator
+uses **Review changes** to obtain current backend counts. A response from an
+older review cannot replace a newer review or move the workflow after edits or
+unmount. The review is also bound to the destination year and curriculum. Repeated
+blockers are grouped by issue across affected cohorts, with an action that opens
+and focuses the matching progression, subject, or staffing controls. Incomplete
+or conflicting curriculum policy requires setup review and cannot be
+acknowledged as a subject omission. Subject registration readiness has its own
+acknowledgment and does not imply registration has been completed.
+
+Changing organization, actor, operating context, workspace generation or the
+destination year remounts the review view and clears its local remote/manual
+state. In-flight responses from the old view are ignored. Every new review
+clears final confirmation immediately; a failed refresh cannot leave a former
+confirmation executable. Pending protected commands remain owned by the existing
+persisted command-recovery hook.
+
 ## Sustainability and request profile
 
 The verified gap was transfer and rendering of one editable control per learner;

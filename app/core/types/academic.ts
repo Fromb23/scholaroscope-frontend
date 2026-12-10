@@ -317,7 +317,7 @@ export interface AcademicYearTransitionPlanItem {
       reason: string;
       message?: string;
       destination_identity?: {
-        status: 'NOT_FOUND' | 'AMBIGUOUS' | 'NOT_ALLOWED' | 'UNAVAILABLE' | 'RESOLVED';
+        status: 'NOT_FOUND' | 'AMBIGUOUS' | 'NOT_ALLOWED' | 'POLICY_INCOMPLETE' | 'UNAVAILABLE' | 'RESOLVED';
         reason?: string;
         match_strategy?: 'EXACT_CODE' | 'EXACT_TITLE' | 'DECLARED_ALIAS' | 'CANONICAL_ID';
         candidates?: Array<{
