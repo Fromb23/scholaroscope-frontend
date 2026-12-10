@@ -1,8 +1,9 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen } from 'lucide-react';
 import { Input } from '@/app/components/ui/Input';
+import { Select } from '@/app/components/ui/Select';
 import { LoadingSpinner } from '@/app/components/ui/LoadingSpinner';
 import { useCbcLessonPlanOutcomes } from '@/app/plugins/cbc/hooks/useCbcLessonPlanOutcomes';
 import {
@@ -21,14 +22,26 @@ export function CbcAssessmentObjectiveSelector({
   onChange,
 }: AssessmentObjectiveSelectorProps) {
   const [search, setSearch] = useState('');
+  const [sourceProfileId, setSourceProfileId] = useState<number | null>(null);
   const { data: outcomes = [], isLoading, error } = useCbcLessonPlanOutcomes(cohortSubjectId);
+  const profiles = [...new Map(outcomes.map(outcome => [outcome.subject_profile.id, outcome.subject_profile])).values()];
+  const selectedOutcome = outcomes.find(outcome => String(outcome.outcome_id) === value.referenceId);
+  const activeProfileId = sourceProfileId ?? selectedOutcome?.subject_profile.id
+    ?? outcomes.find(outcome => outcome.is_operational_source !== false)?.subject_profile.id;
   const searchQuery = search.trim().toLowerCase();
+  const previousCohortSubjectId = useRef(cohortSubjectId);
+  useEffect(() => {
+    if (previousCohortSubjectId.current === cohortSubjectId) return;
+    previousCohortSubjectId.current = cohortSubjectId;
+    setSourceProfileId(null);
+    setSearch('');
+    onChange({ source: null, provider: null, referenceId: null, text: '' });
+  }, [cohortSubjectId, onChange]);
 
   const visibleOutcomes = useMemo(() => (
-    searchQuery
-      ? outcomes.filter((outcome) => optionText(outcome).includes(searchQuery))
-      : outcomes
-  ).slice(0, 30), [outcomes, searchQuery]);
+    outcomes.filter(outcome => outcome.subject_profile.id === activeProfileId
+      && (!searchQuery || optionText(outcome).includes(searchQuery)))
+  ).slice(0, 30), [activeProfileId, outcomes, searchQuery]);
 
   if (isLoading) {
     return <LoadingSpinner size="sm" fullScreen={false} message="Loading learning objectives" />;
@@ -44,6 +57,13 @@ export function CbcAssessmentObjectiveSelector({
 
   return (
     <div className="space-y-3">
+      <Select label="Content source" value={activeProfileId ?? ''}
+        options={profiles.map(profile => ({ value: profile.id ?? '', label: `${profile.name} · ${profile.level ?? ''}` }))}
+        onChange={event => {
+          setSourceProfileId(Number(event.target.value));
+          setSearch('');
+          onChange({ source: null, provider: null, referenceId: null, text: '' });
+        }} />
       <Input
         label="Search curriculum learning outcomes"
         value={search}

@@ -63,6 +63,7 @@ export interface LearningOutcome {
 }
 
 export interface CbcLessonPlanOutcomeOption {
+    is_operational_source?: boolean;
   plugin: 'cbc';
   outcome_id: number;
   code: string;
