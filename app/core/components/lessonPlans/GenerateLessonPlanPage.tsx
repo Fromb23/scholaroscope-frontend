@@ -1,8 +1,10 @@
 'use client';
 
+import { useAuth } from '@/app/context/AuthContext';
+import { useLessonPreparationDraft, type PreparationDraft } from '@/app/core/hooks/useLessonPreparationDraft';
 import { teachingContextLabel } from '@/app/core/lib/academicScope';
 import type { FormEvent } from 'react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { parseAppDestination } from '@/app/core/auth/navigation';
@@ -131,7 +133,25 @@ export function GenerateLessonPlanPage() {
         curriculumContext,
         loading: curriculumLoading,
         error: curriculumError,
+        refetch: refetchCurriculumContext,
     } = useLessonPlanCurriculumContext(selectedCohortSubjectId, selectedTermId);
+
+    const { workspaceGeneration } = useAuth();
+    const restorePreparation = useCallback((draft: PreparationDraft) => {
+        setTitle(draft.title);
+        setTheme(draft.theme);
+        setReferencePages(draft.references);
+        setPlannedOutcomes(draft.outcomes);
+    }, []);
+    const preparationDraft = useLessonPreparationDraft(selectedCohortSubjectId, selectedTermId, restorePreparation);
+    const leaveForScheme = async (href: string) => {
+        try {
+            await preparationDraft.save({ title, theme, references: referencePages, outcomes: plannedOutcomes });
+            router.push(href);
+        } catch {
+            setSubmittingError('Your preparation draft could not be saved on this device. Keep this page open and retry.');
+        }
+    };
 
     const assignmentOptions = useMemo(
         () =>
@@ -217,7 +237,7 @@ export function GenerateLessonPlanPage() {
         ? null
         : curriculumContext?.ai_generation_available ?? null;
     const aiGenerationAvailable = aiGenerationAvailability === true;
-    const schemeRequirement = curriculumContext?.scheme_requirement ?? null;
+    const schemeRequirement = !curriculumLoading && !curriculumError ? curriculumContext?.scheme_requirement ?? null : null;
     const schemeFirstBlocked = Boolean(
         selectedCohortSubjectId
         && selectedTermId
@@ -225,7 +245,7 @@ export function GenerateLessonPlanPage() {
         && !schemeRequirement.scheme_exists
     );
     const schemeGenerationHref = selectedCohortSubjectId
-        ? `/schemes/new?cohort_subject=${selectedCohortSubjectId}`
+        ? `/schemes/new?${new URLSearchParams({ cohort_subject: String(selectedCohortSubjectId), term: String(selectedTermId ?? ''), returnTo: `/lesson-plans/new?cohort_subject=${selectedCohortSubjectId}` })}`
         : '/schemes/new';
     const activeErrorMessage = submittingError || createError || generateError || null;
     const errorContainerRef = useScrollIntoViewOnMessage(activeErrorMessage);
@@ -283,7 +303,7 @@ export function GenerateLessonPlanPage() {
         setPlannedOutcomes([]);
         setReferencePages([]);
         setSelectedFollowUpIds([]);
-    }, [cohortSubjectId]);
+    }, [cohortSubjectId, workspaceGeneration]);
 
     useEffect(() => {
         const relevantIds = new Set(gapSuggestions.flatMap((suggestion) => suggestion.follow_up_ids));
@@ -313,6 +333,7 @@ export function GenerateLessonPlanPage() {
     const submitButtonDisabled = submitting
         || followUpSelection.hasPendingOperation
         || curriculumLoading
+        || Boolean(selectedCohortSubjectId && (!curriculumContext || curriculumError))
         || academicContextLoading
         || Boolean(selectedCohortSubjectId && (!selectedTermId || academicContext?.allows_new_teaching === false))
         || schemeFirstBlocked
@@ -415,11 +436,11 @@ export function GenerateLessonPlanPage() {
         }
 
         if (schemeFirstBlocked) {
-            router.push(schemeGenerationHref);
+            void leaveForScheme(schemeGenerationHref);
             return;
         }
 
-        if (!curriculumContext || !curriculumContext.supports_outcome_selection) {
+        if (curriculumLoading || curriculumError || !curriculumContext || !curriculumContext.supports_outcome_selection) {
             setSubmittingError('Lesson planning is not configured for this curriculum yet.');
             return;
         }
@@ -524,10 +545,8 @@ export function GenerateLessonPlanPage() {
             const message = submitError instanceof Error
                 ? submitError.message
                 : 'We could not generate the lesson plan.';
-            if (message.includes('Generate a scheme of work for this class subject and term before preparing lesson plans.')) {
-                router.push(schemeGenerationHref);
-                return;
-            }
+            // A write-time rejection may mean the application changed after preflight.
+            void refetchCurriculumContext();
             setSubmittingError(message);
             setGenerationStatus(null);
         } finally {
@@ -768,13 +787,18 @@ export function GenerateLessonPlanPage() {
                                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                                     <div className="space-y-1">
                                         <p className="font-medium">First document required: Scheme of Work</p>
-                                        <p>{schemeRequirement?.message || 'Generate a scheme before preparing lesson plans for this class subject and term.'}</p>
+                                        <p>{schemeRequirement?.message || 'This class subject needs a scheme of work before you prepare a lesson.'}</p>
                                     </div>
-                                    <Link href={schemeGenerationHref}>
+                                    {schemeRequirement?.reusable_schemes?.map((scheme) => (
+                                        <Link key={scheme.id} onClick={(event) => { event.preventDefault(); void leaveForScheme(event.currentTarget.getAttribute('href')!); }} href={`/schemes/${scheme.id}?${new URLSearchParams({ share: '1', cohort_subject: String(selectedCohortSubjectId), term: String(selectedTermId), returnTo: `/lesson-plans/new?cohort_subject=${selectedCohortSubjectId}` })}`}>
+                                            Use an existing scheme: {scheme.title}
+                                        </Link>
+                                    ))}
+                                    {schemeRequirement?.can_create_scheme !== false ? <Link href={schemeGenerationHref} onClick={(event) => { event.preventDefault(); void leaveForScheme(schemeGenerationHref); }}>
                                         <Button type="button" variant="secondary">
-                                            Generate Scheme
+                                            Create a scheme
                                         </Button>
-                                    </Link>
+                                    </Link> : null}
                                 </div>
                             </div>
                         ) : null}
@@ -789,6 +813,7 @@ export function GenerateLessonPlanPage() {
                     ) : curriculumError ? (
                         <Card className="theme-danger-surface">
                             <p className="text-sm theme-text">{curriculumError}</p>
+                            <Button type="button" onClick={() => void refetchCurriculumContext()}>Retry scheme check</Button>
                         </Card>
                     ) : curriculumContext ? (
                         <LessonPlanOutcomeProviderSlot
@@ -901,6 +926,7 @@ export function GenerateLessonPlanPage() {
                                     disabled={
                                         !selectedCohortSubjectId
                                         || curriculumLoading
+                                        || Boolean(selectedCohortSubjectId && (!curriculumContext || curriculumError))
                                         || !aiGenerationAvailable
                                     }
                                     className="theme-checkbox theme-border mt-1 h-4 w-4 rounded"

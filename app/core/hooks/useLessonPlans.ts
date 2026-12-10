@@ -1,6 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAuth } from '@/app/context/AuthContext';
 import { lessonPlanAPI } from '@/app/core/api/lessonPlans';
 import { useProtectedCommand } from '@/app/core/hooks/useProtectedCommand';
 import { emitLessonPlanDataChanged, subscribeToLessonPlanDataChanged } from '@/app/core/lib/lessonPlanEvents';
@@ -633,55 +635,21 @@ export const useLessonPlanCurriculumContext = (
     cohortSubjectId: number | null,
     termId?: number | null,
 ) => {
-    const [curriculumContext, setCurriculumContext] = useState<LessonPlanCurriculumContext | null>(null);
-    const [loading, setLoading] = useState(false);
-    const [error, setError] = useState<string | null>(null);
-    const [errorStatus, setErrorStatus] = useState<number | null>(null);
+    const { user, activeOrg, activeOperatingContext, workspaceGeneration } = useAuth();
+    const query = useQuery<LessonPlanCurriculumContext, ApiError>({
+        queryKey: ['lesson-preparation-context', activeOrg?.id, user?.id, activeOperatingContext,
+            workspaceGeneration, cohortSubjectId, termId],
+        queryFn: () => lessonPlanAPI.getCurriculumContext(cohortSubjectId!, termId),
+        enabled: Boolean(activeOrg?.id && user?.id && cohortSubjectId && termId),
+        staleTime: 0,
+        refetchOnMount: 'always',
+    });
+    return { curriculumContext: query.isError ? null : query.data ?? null,
+        loading: query.isFetching || Boolean(cohortSubjectId && termId && query.isPending),
+        error: query.error ? resolveErrorMessage(query.error, 'We could not check the scheme application. Retry before preparing this lesson.') : null,
+        errorStatus: query.error ? getStatusCode(query.error) : null,
+        refetch: query.refetch };
 
-    const fetchCurriculumContext = useCallback(async () => {
-        if (!cohortSubjectId) {
-            setCurriculumContext(null);
-            setLoading(false);
-            setError(null);
-            setErrorStatus(null);
-            return null;
-        }
-
-        try {
-            setLoading(true);
-            setCurriculumContext(null);
-            setError(null);
-            setErrorStatus(null);
-            const data = await lessonPlanAPI.getCurriculumContext(cohortSubjectId, termId);
-            setCurriculumContext(data);
-            return data;
-        } catch (err) {
-            const apiError = err as ApiError;
-            setCurriculumContext(null);
-            setError(
-                resolveErrorMessage(
-                    apiError,
-                    'We could not load lesson planning for this class subject.'
-                )
-            );
-            setErrorStatus(getStatusCode(apiError));
-            return null;
-        } finally {
-            setLoading(false);
-        }
-    }, [cohortSubjectId, termId]);
-
-    useEffect(() => {
-        void fetchCurriculumContext();
-    }, [fetchCurriculumContext]);
-
-    return {
-        curriculumContext,
-        loading,
-        error,
-        errorStatus,
-        refetch: fetchCurriculumContext,
-    };
 };
 
 export const useAvailableLessonPlanParticipatingCohortSubjects = (
