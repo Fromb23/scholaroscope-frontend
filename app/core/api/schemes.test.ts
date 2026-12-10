@@ -19,6 +19,12 @@ describe('scheme application API', () => {
     deleteRequest.mockReset();
   });
 
+  it('preserves stable application identity on detail reads', async () => {
+    get.mockResolvedValue({ data: { id: 4 } });
+    await schemesAPI.getScheme(4, '9');
+    expect(get).toHaveBeenCalledWith('/schemes/4/', { params: { application: '9' } });
+  });
+
   it('uses the server-authorized compatibility and atomic application endpoints', async () => {
     get.mockResolvedValue({ data: [{ id: 22, cohort_name: 'Grade 10 Green' }] });
     post.mockResolvedValue({ data: [{ id: 9, cohort_subject: 22 }] });

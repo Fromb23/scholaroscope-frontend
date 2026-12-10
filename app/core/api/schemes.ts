@@ -105,8 +105,8 @@ export const schemesAPI = {
   prepareLesson: async (id: number, cohortSubject: number, operationId: string, expectedRevision: number): Promise<{ id: number }> => {
     return (await apiClient.post<{ id: number }>(`${SCHEMES_BASE_PATH}/entries/${id}/prepare-lesson/`, { cohort_subject: cohortSubject, operation_id: operationId, expected_revision: expectedRevision })).data;
   },
-  getScheme: async (id: number): Promise<SchemeOfWork> => {
-    const response = await apiClient.get<SchemeOfWork>(`${SCHEMES_BASE_PATH}/${id}/`);
+  getScheme: async (id: number, application?: string | null): Promise<SchemeOfWork> => {
+    const response = await apiClient.get<SchemeOfWork>(`${SCHEMES_BASE_PATH}/${id}/`, { params: application ? { application } : undefined });
     return response.data;
   },
 

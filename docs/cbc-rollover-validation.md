@@ -1,4 +1,4 @@
-# CBC rollover review validation — 2026-12-10
+# CBC rollover review validation â€” 2026-12-10
 
 Four-requirement follow-up: final focused frontend validation passed all 43
 tests, including the partial-regeneration preview/confirmation flow and explicit
@@ -71,3 +71,28 @@ their saved identity before submitting a changed plan. No production commands
 were run during this work.
 
 Scheme assignment follow-up: rejected candidates remain visible with backend reasons and permitted recovery. Empty candidate and all-ineligible messages are distinct; stream-selection validation remains independent of class selection. Focused CreateSchemePage/API tests: 37 passed. TypeScript and scoped ESLint passed. Architecture check passes boundaries/pages/loading then stops at existing error-copy violations and expired baselines; no guard was suppressed.
+
+
+## Scheme application sharing
+
+Use with another class consumes backend eligibility reasons. Already applied
+classes are read-only, and empty targets, loading and fetch errors are distinct.
+After apply, selection clears, targets reload and detail reloads. Scheme cards
+remain shared; View classes and detail class badges navigate with a stable
+`application` query ID. Class filters accept secondary applications. Lesson
+preparation and lesson-plan return links carry selected class/context. Shared
+content drafts survive detail refresh. Class reflections are read-only projections
+of that application's lesson reflections; empty execution stays empty.
+
+Validation: 55 scheme/API tests passed; TypeScript and scoped ESLint passed.
+Backend: 13 focused MySQL tests passed including isolation of origin execution,
+secondary class filtering, invalid IDs, target exclusion and retry idempotency.
+Django and migration drift checks pass; no new migration. Frontend architecture
+stops at existing error-copy violations and expired baselines. Browser back/forward
+is represented in URL state; no interactive browser E2E run was performed.
+The screenshot's specific persisted records were not identifiable; the local
+fixture verifies two persisted applications and consistent list/detail counts.
+
+Production build attempt: Turbopack rejects the existing linked node_modules
+directory because it points outside the filesystem root. Dependency layout was
+left untouched; final TypeScript and scoped ESLint pass.

@@ -4,7 +4,7 @@ import { useProtectedCommand } from '@/app/core/hooks/useProtectedCommand';
 import { useQuery } from '@tanstack/react-query';
 import { captureWorkspaceAuthority, isWorkspaceAuthorityCurrent } from '@/app/core/runtime/workspaceGeneration';
 import { useAuth } from '@/app/context/AuthContext';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { schemesAPI } from '@/app/core/api/schemes';
 import { withOperationalScope } from '@/app/core/lib/academicScope';
 import type { ApiError } from '@/app/core/types/errors';
@@ -177,8 +177,10 @@ export function useSchemeSubjectStrands(cohortSubjectId: number | null) {
   return { strands: query.data ?? [], loading: query.isLoading, error: query.error ? getSchemeDetailMessage(query.error as ApiError) : null, refetch: query.refetch };
 }
 
-export function useSchemeDetail(schemeId: number | null) {
+export function useSchemeDetail(schemeId: number | null, application?: string | null) {
   const { workspaceGeneration, activeOrg, user } = useAuth();
+  const requestSequence = useRef(0);
+  const [loadedApplication, setLoadedApplication] = useState(application);
   const [loadedGeneration, setLoadedGeneration] = useState(workspaceGeneration);
   const command = useProtectedCommand<{
     operation_id: string; expected_revision: number; kind: 'scheme' | 'week' | 'entry'; targetId: number;
@@ -198,6 +200,7 @@ export function useSchemeDetail(schemeId: number | null) {
   const [error, setError] = useState<string | null>(null);
 
   const fetchScheme = useCallback(async () => {
+    const sequence = ++requestSequence.current;
     const authority = captureWorkspaceAuthority(activeOrg?.id);
     if (!schemeId || !user?.id || !activeOrg?.id) {
       setScheme(null);
@@ -209,24 +212,26 @@ export function useSchemeDetail(schemeId: number | null) {
     try {
       setLoading(true);
       const [schemeData, weekData] = await Promise.all([
-        schemesAPI.getScheme(schemeId),
+        schemesAPI.getScheme(schemeId, application),
         schemesAPI.getSchemeWeeks(schemeId),
       ]);
-      if (!isWorkspaceAuthorityCurrent(authority)) return;
+      if (!isWorkspaceAuthorityCurrent(authority) || sequence !== requestSequence.current) return;
+      setLoadedApplication(application);
       setLoadedGeneration(workspaceGeneration);
       setScheme(schemeData);
       setWeeks(weekData);
       setError(null);
     } catch (err) {
-      if (!isWorkspaceAuthorityCurrent(authority)) return;
+      if (!isWorkspaceAuthorityCurrent(authority) || sequence !== requestSequence.current) return;
       setScheme(null);
       setWeeks([]);
+      setLoadedApplication(application);
       setLoadedGeneration(workspaceGeneration);
       setError(getSchemeDetailMessage(err as ApiError));
     } finally {
-      if (isWorkspaceAuthorityCurrent(authority)) setLoading(false);
+      if (isWorkspaceAuthorityCurrent(authority) && sequence === requestSequence.current) setLoading(false);
     }
-  }, [schemeId, workspaceGeneration, activeOrg?.id, user?.id]);
+  }, [schemeId, application, workspaceGeneration, activeOrg?.id, user?.id]);
 
   useEffect(() => {
     setScheme(null);
@@ -286,7 +291,7 @@ export function useSchemeDetail(schemeId: number | null) {
           ...current,
           revision: updated.scheme_revision ?? current.revision,
           entries: (current.entries ?? []).map((entry) =>
-            entry.id === updated.id ? updated : entry,
+            entry.id === updated.id ? { ...updated, reflection: entry.reflection, stream_coverage: entry.stream_coverage } : entry,
           ),
         };
       });
@@ -311,9 +316,9 @@ export function useSchemeDetail(schemeId: number | null) {
   };
 
   return {
-    scheme: loadedGeneration === workspaceGeneration ? scheme : null,
+    scheme: loadedGeneration === workspaceGeneration && loadedApplication === application ? scheme : null,
     weeks: loadedGeneration === workspaceGeneration ? weeks : [],
-    loading: loadedGeneration !== workspaceGeneration || loading,
+    loading: loadedGeneration !== workspaceGeneration || loadedApplication !== application || loading,
     error,
     refetch: fetchScheme,
     updateScheme,
@@ -355,4 +360,20 @@ export function useSchemePlanningTerms(cohortSubjectId: number | null) {
   const { activeOrg, user, workspaceGeneration } = useAuth();
   return useQuery({ queryKey: ['scheme-planning-terms', activeOrg?.id, user?.id, workspaceGeneration, cohortSubjectId],
     queryFn: () => schemesAPI.getPlanningTerms(cohortSubjectId!), enabled: Boolean(activeOrg && user && cohortSubjectId) });
+}
+
+export function useSchemeSharing(schemeId: number | null, enabled: boolean) {
+  const { user, activeOrg, workspaceGeneration } = useAuth();
+  const targets = useQuery({
+    queryKey: ['scheme-application-targets', activeOrg?.id, user?.id, workspaceGeneration, schemeId],
+    queryFn: () => schemesAPI.getCompatibleCohortSubjects(schemeId!),
+    enabled: Boolean(enabled && schemeId && user && activeOrg),
+  });
+  const apply = async (ids: number[]) => {
+    const authority = captureWorkspaceAuthority(activeOrg?.id);
+    const result = await schemesAPI.applyToCohortSubjects(schemeId!, ids);
+    if (isWorkspaceAuthorityCurrent(authority)) await targets.refetch();
+    return result;
+  };
+  return { targets, apply };
 }
