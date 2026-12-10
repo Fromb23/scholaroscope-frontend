@@ -1,5 +1,20 @@
 # Academic-year transition client contract
 
+Shared operational request parameters preserve explicit `academic_year` or
+`academic_year_id` selection without injecting `scope=current`. Explicit scope
+still applies when supplied. Backend term-backed collections intersect year,
+term and scope, so a stale term cannot return records from another selected
+year. Unselected workflows retain the existing current default. Covered by
+`app/core/lib/academicScope.test.ts` and backend lifecycle-scoping regressions.
+This correction does not migrate all selector consumers or establish readiness,
+cross-grade content selection, evidence continuity or adaptive scheme contracts.
+
+Explicit-year correction validation (2026-12-10): all 5 focused scope tests and
+TypeScript passed. Architecture checks passed boundaries, thin pages and loading
+copy, then failed the existing error-copy/expired-baseline checks. The single
+production build attempt failed because Turbopack rejects this worktree's
+external node_modules junction. No dependency or baseline changes were made.
+
 The Years page renders the backend-projected `transition_eligibility`; it does
 not infer eligibility from a display name or from future dates. Actors must hold
 all three exact capabilities used by the backend: `academic.years.manage`,

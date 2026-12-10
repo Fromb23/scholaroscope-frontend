@@ -22,4 +22,17 @@ describe('academic operational scope params', () => {
       term: 7,
     });
   });
+
+  it('preserves explicit historical and future year selection without current fallback', () => {
+    expect(withOperationalScope({ academic_year: 4 })).toEqual({ academic_year: 4 });
+    expect(withOperationalScope({ academic_year_id: 9 })).toEqual({
+      academic_year_id: 9, academic_year: 9,
+    });
+  });
+
+  it('preserves year and term together so the server can reject incompatible parents', () => {
+    expect(withOperationalScope({ academic_year: 4, term: 7 })).toEqual({
+      academic_year: 4, term: 7,
+    });
+  });
 });
