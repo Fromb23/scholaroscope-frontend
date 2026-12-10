@@ -351,6 +351,29 @@ describe('AcademicYearTransitionModal bulk defaults and exceptions', () => {
     await act(async () => renderer.unmount());
   });
 
+  it('shows permitted ICT as pending registration across pathways without an omission request', async () => {
+    const refreshed = preview(true);
+    refreshed.items[0].curriculum_preview!.pending_registration_subjects = [
+      {
+        cohort_subject_id: 70,
+        subject_name: 'Information and Communication Technology (ICT)',
+        destination_subject_profile_id: 71,
+        outcome: 'PENDING_REGISTRATION',
+        reason: 'destination_organization_subject_registration_required',
+        policy_category: 'COMMON_PROVISION',
+        policy_label: 'ICT Skills — provided across pathways',
+      },
+    ];
+    refreshed.items[0].confirm_subjects = true;
+    mocks.previewTransition.mockResolvedValueOnce(refreshed);
+    const renderer = await renderModal();
+    await act(async () => button(renderer.root, 'Inspect streams')!.props.onClick());
+    expect(JSON.stringify(renderer.toJSON())).toContain('ICT Skills — provided across pathways');
+    expect(refreshed.items[0].curriculum_preview!.incompatible_subjects).toEqual([]);
+    expect(mocks.executeTransition).not.toHaveBeenCalled();
+    await act(async () => renderer.unmount());
+  });
+
   it('marks counts stale after promotion until the selected default is reviewed', async () => {
     const renderer = await renderModal();
     await act(async () =>

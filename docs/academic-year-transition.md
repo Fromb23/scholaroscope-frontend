@@ -105,6 +105,15 @@ resend empty defaults that could suppress inheritance or overwrite that profile.
 
 ## Deferred subject setup
 
+ICT Skills is a common learning provision provided across pathways. The backend
+classifies its existing canonical profile separately from core areas and elective
+combinations. Missing school registration appears under pending setup with the
+existing registration and deferred-completion controls. It never requires an
+omission merely because a combination does not list it. Existing omission
+acknowledgements cannot select subjects to drop: the refreshed backend plan
+determines carryover. Policy changes require a fresh preview and explicit final
+confirmation; unresolved identity or policy stays blocked for configuration review.
+
 The review separates compatible registered subjects, compatible subjects
 awaiting workspace registration, and genuine mapping/policy conflicts. Pending
 registration uses its own acknowledgement; it is not shown under the
