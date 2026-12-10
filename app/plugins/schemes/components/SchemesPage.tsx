@@ -8,7 +8,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { parseAppDestination } from '@/app/core/auth/navigation';
-import { BookOpen, Download, Eye, Plus } from 'lucide-react';
+import { BookOpen, Plus } from 'lucide-react';
 import { Badge } from '@/app/components/ui/Badge';
 import { Button } from '@/app/components/ui/Button';
 import { Card } from '@/app/components/ui/Card';
@@ -34,21 +34,10 @@ import type { SchemeOfWork } from '@/app/core/types/schemes';
 import { useAuth } from '@/app/context/AuthContext';
 import { isSelfManagedTeachingAdmin } from '@/app/core/lib/workspaces';
 import { getReturnBackLabel } from '@/app/core/lib/workspaceReturn';
-import { formatTimestamp } from '@/app/plugins/schemes/lib/workflow';
+import { matchesSchemeClass } from '../lib/classFilters';
+import { SchemeCard } from './SchemeCard';
 import { useSemanticPageTitle } from '@/app/core/pageIdentity/PageTitleProvider';
 import { getSchemesPageTitle } from '@/app/plugins/schemes/lib/pageTitle';
-
-function getStatusVariant(scheme: SchemeOfWork): 'success' | 'warning' | 'default' {
-  if (scheme.is_historical) {
-    return 'warning';
-  }
-
-  if (scheme.status === 'GENERATED') {
-    return 'success';
-  }
-
-  return 'default';
-}
 
 function normalizeText(value: string | null | undefined): string {
   return (value ?? '').trim().toLowerCase();
@@ -95,76 +84,6 @@ function SectionHeading({ title, description }: SectionHeadingProps) {
       <h2 className="text-lg font-semibold theme-text">{title}</h2>
       {description ? <p className="mt-1 text-sm theme-subtle">{description}</p> : null}
     </div>
-  );
-}
-
-function SchemeCard({
-  scheme,
-  downloading,
-  onDownloadDocx,
-  onOpen,
-  openLabel,
-}: {
-  scheme: SchemeOfWork;
-  downloading: boolean;
-  onDownloadDocx: () => void;
-  onOpen: () => void;
-  openLabel?: string;
-}) {
-  return (
-    <Card className="space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-lg font-semibold theme-text">{scheme.subject_name}</h3>
-            <Badge variant={getStatusVariant(scheme)}>{scheme.status_display}</Badge>
-            {scheme.is_historical ? <Badge variant="warning">Historical record</Badge> : null}
-          </div>
-          <p className="mt-1 text-sm theme-subtle">{scheme.title}</p>
-          <div className="mt-2 flex flex-wrap gap-2">
-            <Badge variant="blue">{scheme.entries_count} lesson drafts</Badge>
-            <Badge variant="default">{scheme.active_learning_week_count} active weeks</Badge>
-            <Badge variant="default">{scheme.lessons_per_week} lessons/week</Badge>
-            <Badge variant="default">Used by {scheme.application_count ?? scheme.applications?.filter((item) => item.status === 'ACTIVE').length ?? 1} classes</Badge>
-          </div>
-          <details><summary>View classes</summary>{scheme.applications?.filter((item) => item.status === 'ACTIVE').map((item) => <p key={item.id}><Link href={`/schemes/${scheme.id}?application=${item.id}&returnTo=${encodeURIComponent('/schemes')}`}>{item.cohort_name} ? {item.subject_name}{item.is_origin ? ' ? origin' : ''} ? {scheme.academic_year_name} ? {scheme.term_name}</Link></p>)}</details>
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          <Button type="button" size="sm" onClick={onDownloadDocx} disabled={downloading}>
-            <Download className="h-4 w-4" />
-            {downloading ? 'Downloading...' : 'Download Word document'}
-          </Button>
-          <Button type="button" size="sm" onClick={onOpen}>
-            <Eye className="h-4 w-4" />
-            {openLabel ?? (scheme.is_historical ? 'Open' : 'Open/Edit')}
-          </Button>
-        </div>
-      </div>
-
-      <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="rounded-lg bg-gray-50 px-3 py-2">
-          <dt className="text-xs font-medium uppercase tracking-wide text-gray-500">
-            Level / Grade
-          </dt>
-          <dd className="mt-1 text-sm theme-text">{scheme.level_label || 'Not set'}</dd>
-        </div>
-        <div className="rounded-lg bg-gray-50 px-3 py-2">
-          <dt className="text-xs font-medium uppercase tracking-wide text-gray-500">Term</dt>
-          <dd className="mt-1 text-sm theme-text">{scheme.term_name}</dd>
-        </div>
-        <div className="rounded-lg bg-gray-50 px-3 py-2">
-          <dt className="text-xs font-medium uppercase tracking-wide text-gray-500">Teacher</dt>
-          <dd className="mt-1 text-sm theme-text">{teacherLabel(scheme)}</dd>
-        </div>
-        <div className="rounded-lg bg-gray-50 px-3 py-2">
-          <dt className="text-xs font-medium uppercase tracking-wide text-gray-500">
-            Last updated
-          </dt>
-          <dd className="mt-1 text-sm theme-text">{formatTimestamp(scheme.updated_at)}</dd>
-        </div>
-      </dl>
-    </Card>
   );
 }
 
@@ -488,13 +407,7 @@ export function SchemesPage() {
         return false;
       }
 
-      if (cohortFilter && String(scheme.cohort ?? '') !== cohortFilter && !scheme.applications.some((item) => item.status === 'ACTIVE' && String(item.cohort) === cohortFilter)) {
-        return false;
-      }
-
-      if (cohortSubjectFilter && !scheme.applications.some((item) => item.status === 'ACTIVE' && String(item.cohort_subject) === cohortSubjectFilter)) {
-        return false;
-      }
+      if (!matchesSchemeClass(scheme, cohortFilter, cohortSubjectFilter)) return false;
 
       if (isInstitutionalAdminSupervisor && viewMode === 'admin_supervision' && instructorFilter) {
         if (instructorFilter.startsWith('id:')) {
@@ -820,7 +733,7 @@ export function SchemesPage() {
                   <p className="text-sm theme-subtle">{section.description}</p>
                 </div>
 
-                <div className="grid gap-4 xl:grid-cols-2">
+                <div className="grid gap-4">
                   {section.items.map((scheme) => (
                     <SchemeCard
                       key={scheme.id}
@@ -854,14 +767,14 @@ export function SchemesPage() {
           <section key={outerLabel} className="space-y-4">
             <SectionHeading
               title={outerLabel}
-              description={multipleActiveCurricula ? 'Curriculum grouping' : 'Subject grouping'}
+
             />
 
             {Array.from(groups.entries()).map(([innerLabel, schemesInGroup]) => {
               const title = multipleActiveCurricula ? innerLabel.split(':::')[0] : innerLabel;
               const description = multipleActiveCurricula
                 ? innerLabel.split(':::')[1]
-                : 'Level / Grade';
+                : '';
 
               return (
                 <div key={`${outerLabel}-${innerLabel}`} className="space-y-3">
@@ -870,14 +783,14 @@ export function SchemesPage() {
                     <p className="text-sm theme-subtle">{description}</p>
                   </div>
 
-                  <div className="grid gap-4 xl:grid-cols-2">
+                  <div className="grid gap-4">
                     {schemesInGroup.map((scheme) => (
                       <SchemeCard
                         key={scheme.id}
                         scheme={scheme}
                         downloading={downloadingId === scheme.id}
                         onDownloadDocx={() => void handleDownloadDocx(scheme.id)}
-                        onOpen={() => router.push(`/schemes/${scheme.id}`)}
+                        returnTo={workspaceHref} onOpen={() => router.push(`/schemes/${scheme.id}?${new URLSearchParams({ returnTo: workspaceHref })}`)}
                       />
                     ))}
                   </div>

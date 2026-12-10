@@ -124,3 +124,25 @@ Public copy must avoid unsupported claims such as Ministry approval, KNEC
 certification, full KICD compliance, national adoption counts, Cambridge
 alignment while pending, or statements implying Scholaroscope is an official
 government system.
+
+## Shared scheme presentation
+
+Scheme cards show subject/level, term/year, lifecycle and planned lesson count.
+`SchemeCard` and `SchemeClassList` reuse existing UI primitives. A native
+expansion button reveals one link per active authorized class, preserving the
+actual application ID and list return URL. Detail opens this list expanded with
+the selected class marked. Sharing opens the existing detail picker; downloads
+and independent copies use More. Stored titles and class names are unchanged.
+
+The verified gap was presentation: raw concatenated class text, broken
+separators and competing actions. This change adds no requests, dependencies,
+progress calculations or backend contracts. Class filters retain active
+secondary-class matching. Revert the presentation commit to roll back.
+
+Validation: 53 focused tests, TypeScript and scoped lint passed. Expansion state
+and native button semantics are tested with react-test-renderer; actual browser
+keyboard activation and desktop/mobile visual layouts were not verified because
+no browser runner was available. Architecture checks stopped at existing
+error-copy violations/expired October 2026 baselines. The production build was
+attempted once and blocked by Turbopack rejecting linked node_modules outside
+its filesystem root. No performance or production capacity claim is made.
