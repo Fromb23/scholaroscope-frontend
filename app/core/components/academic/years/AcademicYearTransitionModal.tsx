@@ -1,5 +1,6 @@
 'use client';
 
+import { useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { Button } from '@/app/components/ui/Button';
@@ -178,6 +179,7 @@ function AcademicYearTransitionView({
       ),
     [academicYears, destinationYear],
   );
+  const searchParams = useSearchParams();
   const [step, setStep] = useState<Step>('PROGRESSION');
   const [request, setRequest] = useState<AcademicYearTransitionRequest>({
     source_academic_year_id: sourceOptions[0]?.id ?? 0,
@@ -247,13 +249,13 @@ function AcademicYearTransitionView({
 
   useEffect(() => {
     if (result || transition.loadingExistingTransitions) return;
-    const latest = transition.existingTransitions[0];
+    const latest = transition.existingTransitions.find(row => row.id === Number(searchParams.get('transition'))) ?? transition.existingTransitions[0];
     if (latest) {
       reviewGeneration.current += 1;
       setResult(latest);
       setRequest(latest.request_payload);
     }
-  }, [result, transition.existingTransitions, transition.loadingExistingTransitions]);
+  }, [result, transition.existingTransitions, transition.loadingExistingTransitions, searchParams]);
 
   useEffect(() => {
     if (!result || !['PENDING', 'IN_PROGRESS'].includes(result.status) || !activeOrg || !user)

@@ -26,6 +26,7 @@ import {
 } from '@/app/core/lib/academicSetup';
 import { AcademicYear, AcademicYearFormData } from '@/app/core/types/academic';
 import { AcademicYearTransitionModal } from './AcademicYearTransitionModal';
+import { rolloverContextMatches } from '@/app/core/lib/rolloverNavigation';
 import { useAuth } from '@/app/context/AuthContext';
 import { hasPermission } from '@/app/utils/permissions';
 
@@ -62,7 +63,7 @@ export function AcademicYearTransitionAction({
 }
 
 export function AcademicYearsPage() {
-    const { capabilities } = useAuth();
+    const { capabilities, activeOrg, user } = useAuth();
     const router = useRouter();
     const searchParams = useSearchParams();
     const setupMode = searchParams.get('setup') === '1';
@@ -84,6 +85,12 @@ export function AcademicYearsPage() {
     const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
     const [pageError, setPageError] = useState<AppError | null>(null);
     const [transitionYear, setTransitionYear] = useState<AcademicYear | null>(null);
+    useEffect(() => {
+        if (!canRestoreTransition() || !hasPermission(capabilities, 'academic.years.manage') || !hasPermission(capabilities, 'academic.cohorts.manage_setup') || !hasPermission(capabilities, 'learners.manage_placement')) return;
+        const year = academicYears.find(year => year.id === Number(searchParams.get('transitionYear')));
+        if (year) setTransitionYear(year);
+        function canRestoreTransition() { return rolloverContextMatches(searchParams, activeOrg?.id, user?.id); }
+    }, [academicYears, searchParams, activeOrg?.id, user?.id, capabilities]);
     const validationSummaryRef = useRef<HTMLDivElement | null>(null);
     const [setupCurrentYearNotice, setSetupCurrentYearNotice] = useState<{
         yearId: number;
@@ -588,7 +595,7 @@ export function AcademicYearsPage() {
                     destinationYear={transitionYear}
                     academicYears={academicYears}
                     curriculumType={curricula.find((curriculum) => curriculum.id === transitionYear.curriculum)?.curriculum_type ?? ''}
-                    onClose={() => setTransitionYear(null)}
+                    onClose={() => { setTransitionYear(null); router.replace('/academic/years', { scroll: false }); }}
                 />
             ) : null}
         </div>

@@ -244,3 +244,41 @@ Accepted commands invalidate transition results. Other academic data refreshes
 when persisted completed-cohort counts advance, with actor and workspace
 identity included in transition cache keys. Temporary progress refresh failures
 leave the saved transition visible and retry automatically.
+
+
+## Contextual pending subject registration
+
+Pending cards place registration beside cancellation. Cancellation opens within
+the selected card, focuses and scrolls its required reason, retains per-item
+input on failure, and requires explicit confirmation. Keep pending restores
+trigger focus. Successful cancellation invalidates year readiness as well as
+transition and pending counts. Existing cancellation rules remain authoritative.
+
+Registration uses the existing catalogue offer mutation and matches fresh pending
+records to catalogue source, canonical profile ID and level. A persistent banner
+identifies the destination and stream; already offered subjects cannot be offered
+again through this context. Saving returns without executing deferred setup.
+The return URL carries year, transition and pending IDs, partitioned by actor and
+organization; no session storage or preview is persisted. Workspace-generation
+remount and API response rejection continue to own stale-state isolation. Refresh
+and back/forward retain URL context and reload backend availability. Invalid
+return targets use the years summary. Resolved/unavailable records show recovery
+copy. Completion still requires a fresh preview and explicit confirmation.
+
+Audit: the gap was lost navigation identity and a cancellation form outside the
+selected card. Reusing pending queries and catalogue registration adds no new
+backend endpoint or rule engine. Contextual catalogue entry adds the existing
+pending/results reads; return reuses the normal transition reads. No production
+capacity claim is made. Pending cancellation/completion endpoints currently have
+no protected-command envelope; this change preserves that existing contract and
+does not alter transition command recovery.
+
+Validation: 44 focused tests passed; scoped ESLint passed. Architecture boundaries,
+thin pages and loading copy passed; the chain then stopped at existing error-copy
+violations and expired baselines. No baseline or dependency layout was changed.
+
+Final scoped run: 52 tests across seven files passed. TypeScript passed. The
+production build failed because Turbopack rejects the existing node_modules
+junction outside this worktree root. Backend behavior is unchanged; no backend
+commit or backend mutation test changes are required. Focus/scroll coverage uses
+React node mocks rather than a browser layout runner.
