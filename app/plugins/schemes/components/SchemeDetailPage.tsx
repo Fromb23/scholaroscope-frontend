@@ -1,4 +1,5 @@
 'use client';
+import { SchemeClassList } from './SchemeClassList';
 
 import { resolveErrorMessage } from '@/app/core/errors';
 
@@ -142,10 +143,10 @@ function summarizeList(values: string[], limit = 2): string {
   }
 
   if (items.length <= limit) {
-    return items.join(' â€¢ ');
+    return items.join(' · ');
   }
 
-  return `${items.slice(0, limit).join(' â€¢ ')} +${items.length - limit} more`;
+  return `${items.slice(0, limit).join(' · ')} +${items.length - limit} more`;
 }
 
 function getWeekSummary(entries: SchemeEntry[]) {
@@ -291,7 +292,7 @@ export function SchemeDetailPage() {
   const [expandedTeacherFields, setExpandedTeacherFields] = useState<Record<number, boolean>>({});
   const [expandedReflections, setExpandedReflections] = useState<Record<number, boolean>>({});
   const [selectedCompatibleIds, setSelectedCompatibleIds] = useState<number[]>([]);
-  const [applicationPickerOpen, setApplicationPickerOpen] = useState(false);
+  const [applicationPickerOpen, setApplicationPickerOpen] = useState(searchParams.get('share') === '1');
   const [applyingClasses, setApplyingClasses] = useState(false);
   const sharing = useSchemeSharing(schemeId, applicationPickerOpen);
   const compatibleClasses = sharing.targets.data ?? [];
@@ -626,7 +627,7 @@ export function SchemeDetailPage() {
               {scheme.is_historical ? <Badge variant="warning">Historical record</Badge> : null}
             </div>
             <p className="text-sm theme-subtle">
-              {scheme.subject_name} â€¢ {scheme.cohort_name || scheme.level_label} â€¢{' '}
+              {scheme.subject_name} · {scheme.cohort_name || scheme.level_label} ·{' '}
               {scheme.term_name}
             </p>
           </div>
@@ -699,20 +700,8 @@ export function SchemeDetailPage() {
         </div>
 
         <div className="rounded-xl border theme-border p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="text-sm font-semibold theme-text">Used by {activeApplications.length} class{activeApplications.length === 1 ? '' : 'es'}</h2>
-              <p className="mt-1 text-xs theme-subtle">Sessions and lesson evidence remain separate for each class.</p>
-            </div>
-          </div>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {activeApplications.map((application) => (
-              <Link key={application.id} href={`${pathname}?${new URLSearchParams({ application: String(application.id), returnTo: safeReturnTo ?? "/schemes" })}`}><Badge variant={application.is_origin ? 'blue' : 'default'}>
-                {application.cohort_name || application.cohort_name_snapshot}{application.is_origin ? ' Â· origin' : ''}
-                {application.subject_name} / {scheme.academic_year_name} / {scheme.term_name}
-              </Badge></Link>
-            ))}
-          </div>
+          <SchemeClassList applications={activeApplications} pathname={pathname} returnTo={safeReturnTo ?? '/schemes'} selectedId={selectedApplication?.id} />
+<p className="mt-3 text-sm theme-subtle">Switch classes to view their lessons and coverage. Delivery evidence is separate for each class; scheme content is shared.</p>
           {applicationPickerOpen ? (
             <div className="mt-4 rounded-lg bg-gray-50 p-3">
               <p className="text-sm font-medium theme-text">Compatible assigned classes</p>
@@ -728,7 +717,7 @@ export function SchemeDetailPage() {
                         ? [...current, item.id]
                         : current.filter((id) => id !== item.id))}
                     />
-                    {item.cohort_name} Â· {item.subject_name}{item.reason ? ` - ${item.reason}` : ""}
+                    {item.cohort_name} · {item.subject_name}{item.reason ? ` - ${item.reason}` : ""}
                   </label>
                 ))}
               </div>
@@ -1025,7 +1014,7 @@ export function SchemeDetailPage() {
                                     <details><summary>Delivery by stream</summary>
                                       {visibleApplications.map((application) => {
                                         const coverage = entry.stream_coverage?.find((row) => row.cohort_subject_id === application.cohort_subject);
-                                        return <p key={application.id} className="text-xs theme-subtle">{application.cohort_name} Â· {coverage ? `${coverage.TAUGHT} taught, ${coverage.PARTIALLY_TAUGHT} partially taught, ${coverage.NOT_TAUGHT} confirmed not taught, ${coverage.NOT_CONFIRMED} delivery unconfirmed` : 'Coverage unknown; no confirmed delivery record'}</p>;
+                                        return <p key={application.id} className="text-xs theme-subtle">{application.cohort_name} · {coverage ? `${coverage.TAUGHT} taught, ${coverage.PARTIALLY_TAUGHT} partially taught, ${coverage.NOT_TAUGHT} confirmed not taught, ${coverage.NOT_CONFIRMED} delivery unconfirmed` : 'Coverage unknown; no confirmed delivery record'}</p>;
                                       })}
                                     </details>
                                     <ExpandableTextBlock label="Strand" value={entry.strand} />
