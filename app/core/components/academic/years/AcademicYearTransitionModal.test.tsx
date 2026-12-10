@@ -22,6 +22,8 @@ const mocks = vi.hoisted(() => ({
   existingTransitions: [] as AcademicYearTransitionResult[],
 }));
 
+vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams() }));
+vi.mock('@/app/core/components/academic/years/PendingSubjectSetupPanel', () => ({ PendingSubjectSetupPanel: () => null }));
 vi.mock('next/link', () => ({
   default: ({ children, href }: { children: ReactNode; href: string }) =>
     createElement('a', { href }, children),

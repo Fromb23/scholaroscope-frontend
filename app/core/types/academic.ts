@@ -494,6 +494,10 @@ export interface AcademicYearTransitionResult {
 export type PendingSubjectSetupState = 'PENDING' | 'REVIEW_REQUIRED' | 'RESOLVED' | 'CANCELLED';
 
 export interface PendingSubjectSetupItem {
+  canonical_source: string;
+  canonical_subject_id: number;
+  canonical_key: string;
+  destination_academic_year_id: number;
   id: number;
   state: PendingSubjectSetupState;
   transition_id: number;

@@ -342,6 +342,7 @@ export const useAcademicYearTransition = (
         qc.invalidateQueries({ queryKey: transitionResultsKey }),
         qc.invalidateQueries({ queryKey: pendingSubjectSetupsKey }),
       ]);
+      await refreshAffectedData();
     },
   });
 
