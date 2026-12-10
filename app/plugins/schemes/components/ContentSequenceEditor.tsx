@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { requiredSchemeLessons } from '@/app/plugins/schemes/lib/adaptive';
 import { Button } from '@/app/components/ui/Button';
 import { Input } from '@/app/components/ui/Input';
@@ -21,8 +22,9 @@ export function ContentSequenceEditor({ strands, value, capacity, onChange, stre
   streams?: Array<{ id: number; label: string }>;
   onChange: (sequence: SchemeContentSequenceEntry[]) => void;
 }) {
+  const [allowRepeat, setAllowRepeat] = useState(false);
   const topics = strands.flatMap((strand) => strand.sub_strands.map((topic) => ({
-    id: topic.id, label: `${strand.source_grade ?? ''} · ${strand.name} · ${topic.name}`,
+    id: topic.id, label: `${strand.source_grade ?? ''} ? ${strand.source_subject ?? ''} · ${strand.name} · ${topic.name}`,
   })));
   const active = requiredSchemeLessons(value);
   function move(index: number, offset: number) {
@@ -30,12 +32,12 @@ export function ContentSequenceEditor({ strands, value, capacity, onChange, stre
     [next[index], next[index + offset]] = [next[index + offset], next[index]];
     onChange(next);
   }
-  return <section className="space-y-3 rounded-lg border theme-border p-4">
-    <h3 className="font-semibold theme-text">Ordered content sequence</h3>
-    <p className="text-sm theme-subtle">Choose current or approved earlier-grade content. Coverage starts as unknown; a prior plan does not confirm delivery or mastery.</p>
+  return <section id="scheme-catalogue" className="space-y-3 rounded-lg border theme-border p-4">
+    <h3 className="font-semibold theme-text">Choose curriculum content</h3>
+    <p className="text-sm theme-subtle">Choose current or compatible earlier-grade catalogue content for the current class and term. No previous scheme is required. Coverage starts as unknown; a prior plan does not confirm delivery or mastery.</p>
     <Select label="Add content" value="" options={[
       { value: '', label: 'Choose a topic to append' },
-      ...topics.map((topic) => ({ value: topic.id, label: topic.label })),
+      ...topics.filter((topic) => allowRepeat || !value.some((entry) => entry.sub_strand_id === topic.id)).map((topic) => ({ value: topic.id, label: topic.label })),
     ]} onChange={(event) => {
       const id = Number(event.target.value);
       if (id) onChange([...value, { entry_id: crypto.randomUUID(), sub_strand_id: id, coverage_state: 'COVERAGE_UNKNOWN', estimated_lessons: 1, deferred: false }]);
@@ -61,6 +63,8 @@ export function ContentSequenceEditor({ strands, value, capacity, onChange, stre
         </div>
       </li>)}
     </ol>
+    <label className="text-sm"><input type="checkbox" checked={allowRepeat} onChange={(event) => setAllowRepeat(event.target.checked)} /> Allow repeated content for deliberate practice</label>
+
     <p className={capacity !== null && active > capacity ? 'text-sm text-amber-700' : 'text-sm theme-subtle'}>
       {active} planned lessons · {capacity === null ? 'Capacity unknown; complete calendar and teaching load' : `${capacity} available lessons`}{capacity !== null && active > capacity ? ` · ${active - capacity} overflow; adjust or defer before generating.` : ''}
     </p>

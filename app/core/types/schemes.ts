@@ -36,6 +36,10 @@ export interface CurriculumRangeInput {
 }
 
 export interface SchemeContentSequenceEntry {
+    source_scheme_id?: number;
+    source_revision?: number;
+    source_entry_id?: number;
+    source_scheme_title?: string;
     entry_id: string;
     estimated_lessons?: number;
     stream_ids?: number[];
@@ -329,6 +333,7 @@ export interface SchemeSubjectSubStrandOption {
 }
 
 export interface SchemeSubjectStrandOption {
+    source_subject?: string;
     is_operational_source?: boolean;
     subject_profile_id?: number;
     source_grade?: string;
@@ -344,6 +349,10 @@ export type SchemeListResponse =
     | PaginatedResponse<SchemeOfWork>;
 
 export interface SchemeSuggestion {
+    source_scheme_id?: number;
+    source_revision?: number;
+    source_entry_id?: number;
+    source_scheme_title?: string;
     source_contexts?: string[];
     sub_strand_id: number;
     source_grade: string;
