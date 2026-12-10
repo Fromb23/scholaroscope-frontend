@@ -14,6 +14,16 @@ const mocks = vi.hoisted(() => ({
   executeTransition: vi.fn(),
   resumeTransition: vi.fn(),
   reloadExistingTransitions: vi.fn(),
+  workspaceGeneration: 1,
+}));
+
+vi.mock('@/app/context/AuthContext', () => ({
+  useAuth: () => ({
+    activeOrg: { id: 5 },
+    user: { id: 1 },
+    activeOperatingContext: 'ADMIN',
+    workspaceGeneration: mocks.workspaceGeneration,
+  }),
 }));
 
 vi.mock('@/app/core/hooks/useAcademic', () => ({
@@ -191,7 +201,15 @@ function preview(ready: boolean): AcademicYearTransitionPreview {
     mode: 'FUTURE_PREPARATION',
     effective_date: '2027-01-01',
     summary: {
-      cohorts: { carried: 2, not_carried: 0, intake: 0, existing_intake: 0, created: 2, reconciled: 0, skipped: 0 },
+      cohorts: {
+        carried: 2,
+        not_carried: 0,
+        intake: 0,
+        existing_intake: 0,
+        created: 2,
+        reconciled: 0,
+        skipped: 0,
+      },
       learners: {
         PROMOTE: ready ? 5 : 0,
         REPEAT: 0,
@@ -240,6 +258,7 @@ async function renderModal() {
 describe('AcademicYearTransitionModal bulk defaults and exceptions', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.workspaceGeneration = 1;
     mocks.previewTransition.mockResolvedValue(preview(false));
     mocks.reviewLearners.mockResolvedValue({
       count: 1,
@@ -334,15 +353,135 @@ describe('AcademicYearTransitionModal bulk defaults and exceptions', () => {
 
   it('marks counts stale after promotion until the selected default is reviewed', async () => {
     const renderer = await renderModal();
-    await act(async () => button(renderer.root, 'Apply promotion to 5 eligible learners')!.props.onClick());
+    await act(async () =>
+      button(renderer.root, 'Apply promotion to 5 eligible learners')!.props.onClick(),
+    );
     expect(button(renderer.root, 'Review changes')).toBeDefined();
     expect(renderer.root.findAllByType('dd')).toHaveLength(0);
     mocks.previewTransition.mockResolvedValueOnce(preview(true));
     await act(async () => button(renderer.root, 'Review changes')!.props.onClick());
-    expect(mocks.previewTransition).toHaveBeenLastCalledWith(expect.objectContaining({
-      group_defaults: [{ source_cohort_ids: [10, 11], decision: 'PROMOTE' }],
-    }));
+    expect(mocks.previewTransition).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        group_defaults: [{ source_cohort_ids: [10, 11], decision: 'PROMOTE' }],
+      }),
+    );
     expect(renderer.root.findAllByType('dd')).not.toHaveLength(0);
+    await act(async () => renderer.unmount());
+  });
+
+  it('keeps the newest review when an older response arrives later', async () => {
+    const renderer = await renderModal();
+    await act(async () =>
+      button(renderer.root, 'Apply promotion to 5 eligible learners')!.props.onClick(),
+    );
+    let finishOlder!: (value: AcademicYearTransitionPreview) => void;
+    mocks.previewTransition.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishOlder = resolve;
+        }),
+    );
+    await act(async () => {
+      void button(renderer.root, 'Review changes')!.props.onClick();
+    });
+    mocks.previewTransition.mockResolvedValueOnce(preview(true));
+    await act(async () => button(renderer.root, 'Review changes')!.props.onClick());
+    expect(JSON.stringify(renderer.toJSON())).toContain('5');
+    await act(async () => finishOlder(preview(false)));
+    expect(JSON.stringify(renderer.toJSON())).not.toContain(
+      'You changed the plan. Review changes to update the summary.',
+    );
+    expect(button(renderer.root, 'Continue to exceptions')).toBeDefined();
+    await act(async () => renderer.unmount());
+  });
+
+  it('rejects a review response after the workspace generation changes', async () => {
+    const renderer = await renderModal();
+    await act(async () =>
+      button(renderer.root, 'Apply promotion to 5 eligible learners')!.props.onClick(),
+    );
+    let finishReview!: (value: AcademicYearTransitionPreview) => void;
+    mocks.previewTransition.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishReview = resolve;
+        }),
+    );
+    await act(async () => {
+      void button(renderer.root, 'Review changes')!.props.onClick();
+    });
+    mocks.workspaceGeneration = 2;
+    await act(async () =>
+      renderer.update(
+        createElement(AcademicYearTransitionModal, {
+          destinationYear,
+          academicYears: [destinationYear, sourceYear],
+          curriculumType: 'CBE',
+          onClose: vi.fn(),
+        }),
+      ),
+    );
+    await act(async () => finishReview(preview(true)));
+    expect(JSON.stringify(renderer.toJSON())).not.toContain(
+      'You changed the plan. Review changes to update the summary.',
+    );
+    expect(button(renderer.root, 'Apply promotion to 5 eligible learners')).toBeDefined();
+    expect(button(renderer.root, 'Continue to exceptions')).toBeDefined();
+    await act(async () => renderer.unmount());
+  });
+
+  it('preserves the edited default and disables execution after a failed review', async () => {
+    const renderer = await renderModal();
+    await act(async () =>
+      button(renderer.root, 'Apply promotion to 5 eligible learners')!.props.onClick(),
+    );
+    mocks.previewTransition.mockRejectedValueOnce(new Error('Review failed'));
+    await act(async () => button(renderer.root, 'Review changes')!.props.onClick());
+    expect(JSON.stringify(renderer.toJSON())).toContain(
+      'You changed the plan. Review changes to update the summary.',
+    );
+    expect(button(renderer.root, 'Review changes')).toBeDefined();
+    mocks.previewTransition.mockResolvedValueOnce(preview(true));
+    await act(async () => button(renderer.root, 'Review changes')!.props.onClick());
+    expect(mocks.previewTransition).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        group_defaults: [{ source_cohort_ids: [10, 11], decision: 'PROMOTE' }],
+      }),
+    );
+    await act(async () => renderer.unmount());
+  });
+
+  it('groups repeated issues and opens the affected subject controls', async () => {
+    const blocked = preview(true);
+    blocked.ready = false;
+    blocked.summary.blocking_conflicts = 2;
+    blocked.items.forEach((item) => {
+      item.blocking_conflicts = [
+        {
+          code: 'rollover_curriculum_policy_review_required',
+          message: 'Curriculum setup requires review for the affected subjects.',
+        },
+      ];
+    });
+    mocks.previewTransition.mockResolvedValueOnce(blocked);
+    const renderer = await renderModal();
+    mocks.previewTransition.mockResolvedValueOnce(blocked);
+    await act(async () => button(renderer.root, 'Continue to exceptions')!.props.onClick());
+    expect(
+      renderer.root
+        .findAllByType('button')
+        .filter((node) => node.children.flat(Infinity).join('').includes('Open affected controls')),
+    ).toHaveLength(1);
+    const focus = vi.fn();
+    const scrollIntoView = vi.fn();
+    const getElementById = vi.fn(() => ({ focus, scrollIntoView }));
+    vi.stubGlobal('document', { getElementById });
+    vi.stubGlobal('window', { requestAnimationFrame: (callback: () => void) => callback() });
+    await act(async () => button(renderer.root, 'Open affected controls')!.props.onClick());
+    expect(getElementById).toHaveBeenCalledWith('subject-review-10');
+    expect(scrollIntoView).toHaveBeenCalled();
+    expect(focus).toHaveBeenCalled();
+    vi.unstubAllGlobals();
     await act(async () => renderer.unmount());
   });
 
@@ -442,11 +581,13 @@ describe('AcademicYearTransitionModal bulk defaults and exceptions', () => {
     await act(async () => finalConfirmation.props.onChange({ target: { checked: true } }));
     expect(button(renderer.root, 'Execute year transition')!.props.disabled).toBe(false);
     await act(async () => button(renderer.root, 'Execute year transition')!.props.onClick());
-    expect(mocks.executeTransition).toHaveBeenCalledWith(expect.objectContaining({
-      operation_id: 'test-operation-id',
-      expected_revision: 'reviewed-digest',
-      plan_digest: 'reviewed-digest',
-    }));
+    expect(mocks.executeTransition).toHaveBeenCalledWith(
+      expect.objectContaining({
+        operation_id: 'test-operation-id',
+        expected_revision: 'reviewed-digest',
+        plan_digest: 'reviewed-digest',
+      }),
+    );
     await act(async () => renderer.unmount());
   });
 });

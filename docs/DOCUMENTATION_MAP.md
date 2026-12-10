@@ -29,6 +29,11 @@ canonical backend repository link above and preserve the same relative path.
 
 ## Validation baseline
 
+For CBC year-transition subject eligibility, also read the backend
+`server/apps/cbc/data/ROLLOVER_POLICY.md`: it owns policy coverage, conditional
+mathematics, unknown-policy blockers and the backend-first deployment sequence.
+Task validation and known baseline check failures: `cbc-rollover-validation.md`.
+
 ```text
 npm run typecheck
 npm run lint
