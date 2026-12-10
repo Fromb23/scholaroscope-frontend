@@ -13,6 +13,11 @@ export interface LessonPlanReferenceLanguage {
 }
 
 export interface SchemeRequirementStatus {
+    capability?: 'SUPPORTED' | 'NOT_SUPPORTED' | 'UNKNOWN';
+    can_create_scheme?: boolean;
+    state?: string;
+    application_id?: number | null;
+    reusable_schemes?: { id: number; title: string }[];
     applies: boolean;
     organization_enabled: boolean;
     assignment_enabled: boolean;

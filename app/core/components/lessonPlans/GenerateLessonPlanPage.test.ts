@@ -80,7 +80,7 @@ describe('GenerateLessonPlanPage validation and error placement', () => {
   it('preserves scheme-first redirect behavior', () => {
     const pageSource = source();
 
-    expect(pageSource).toContain('router.push(schemeGenerationHref)');
+    expect(pageSource).toContain('leaveForScheme(schemeGenerationHref)');
     expect(pageSource).toContain('First document required: Scheme of Work');
   });
 

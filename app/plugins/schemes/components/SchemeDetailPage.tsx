@@ -291,7 +291,10 @@ export function SchemeDetailPage() {
   const [editingWeekId, setEditingWeekId] = useState<number | null>(null);
   const [expandedTeacherFields, setExpandedTeacherFields] = useState<Record<number, boolean>>({});
   const [expandedReflections, setExpandedReflections] = useState<Record<number, boolean>>({});
-  const [selectedCompatibleIds, setSelectedCompatibleIds] = useState<number[]>([]);
+  const [selectedCompatibleIds, setSelectedCompatibleIds] = useState<number[]>(() => {
+    const requested = Number(searchParams.get('cohort_subject'));
+    return Number.isSafeInteger(requested) && requested > 0 ? [requested] : [];
+  });
   const [applicationPickerOpen, setApplicationPickerOpen] = useState(searchParams.get('share') === '1');
   const [applyingClasses, setApplyingClasses] = useState(false);
   const sharing = useSchemeSharing(schemeId, applicationPickerOpen);
@@ -723,7 +726,7 @@ export function SchemeDetailPage() {
               </div>
               }
               <div className="mt-3 flex gap-2">
-                <Button type="button" size="sm" onClick={() => void applyToClasses()} disabled={applyingClasses || selectedCompatibleIds.length === 0}>
+                <Button type="button" size="sm" onClick={() => void applyToClasses()} disabled={applyingClasses || loadingClasses || selectedCompatibleIds.length === 0 || selectedCompatibleIds.some((id) => !compatibleClasses.some((item) => item.id === id && item.eligible !== false))}>
                   {applyingClasses ? 'Applying...' : 'Apply scheme'}
                 </Button>
                 <Button type="button" size="sm" variant="ghost" onClick={() => setApplicationPickerOpen(false)}>Cancel</Button>

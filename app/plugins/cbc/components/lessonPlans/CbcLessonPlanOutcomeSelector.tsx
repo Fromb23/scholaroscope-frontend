@@ -53,12 +53,24 @@ export function CbcLessonPlanOutcomeSelector({
         onChange([]);
     }, [cohortSubjectId, onChange]);
 
+    const [selectionNotice, setSelectionNotice] = useState(false);
+    useEffect(() => {
+        if (isLoading || error) return;
+        const ids = new Set(outcomes.map((item) => item.outcome_id));
+        const valid = value.filter((item) => ids.has(item.outcome_id));
+        if (valid.length !== value.length) {
+            setSelectionNotice(true);
+            onChange(valid);
+        }
+    }, [isLoading, error, outcomes, value, onChange]);
+
     if (isLoading) return <LoadingSpinner message="Loading curriculum scope..." fullScreen={false} />;
     if (error) return <Card><p className="text-sm text-red-700">Curriculum scope could not be loaded.</p><button type="button" onClick={() => void refetch()}>Retry</button></Card>;
     if (!profiles.length) return <Card><p>No curriculum content is available for this subject. Catalogue content or workspace visibility needs review.</p>{context.content_source_notices?.map((notice) => <p key={notice} className="text-sm theme-muted">{notice}</p>)}</Card>;
     return (
         <Card>
             <div className="space-y-4">
+                {selectionNotice ? <p role="status">Some saved content selections are no longer available. Review the curriculum scope before preparing your lesson.</p> : null}
                 <div>
                     <h2 className="font-semibold theme-text">Curriculum scope</h2>
                     <p className="mt-1 text-sm theme-muted">
