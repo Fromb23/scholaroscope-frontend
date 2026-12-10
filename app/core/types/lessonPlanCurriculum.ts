@@ -25,6 +25,7 @@ export interface SchemeRequirementStatus {
 }
 
 export interface LessonPlanCurriculumContext {
+    content_source_notices?: string[];
     operational_subject_profile_ids?: number[];
     cohort_subject: number;
     curriculum_type: string | null;

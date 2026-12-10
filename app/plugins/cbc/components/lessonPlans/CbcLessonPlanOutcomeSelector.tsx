@@ -26,7 +26,7 @@ export function CbcLessonPlanOutcomeSelector({
     const [subStrandId, setSubStrandId] = useState<number | ''>('');
     const [sourceProfileId, setSourceProfileId] = useState<number | null>(null);
     const profiles = useMemo(() => Array.from(new Map(outcomes.map((item) => [item.subject_profile.id, item.subject_profile])).values()), [outcomes]);
-    const activeProfileId = sourceProfileId ?? value[0]?.subject_profile_id ?? context.operational_subject_profile_ids?.[0] ?? profiles[0]?.id;
+    const activeProfileId = sourceProfileId ?? value[0]?.subject_profile_id ?? context.operational_subject_profile_ids?.[0] ?? outcomes.find((item) => item.is_operational_source)?.subject_profile.id ?? profiles[0]?.id;
     const sourceOutcomes = useMemo(() => outcomes.filter((item) => item.subject_profile.id === activeProfileId), [outcomes, activeProfileId]);
     const strands = useMemo(() => Array.from(new Map(sourceOutcomes.map((item) => [
         item.strand.id, { id: item.strand.id, name: item.strand.name },
@@ -55,7 +55,7 @@ export function CbcLessonPlanOutcomeSelector({
 
     if (isLoading) return <LoadingSpinner message="Loading curriculum scope..." fullScreen={false} />;
     if (error) return <Card><p className="text-sm text-red-700">Curriculum scope could not be loaded.</p><button type="button" onClick={() => void refetch()}>Retry</button></Card>;
-    if (!profiles.length) return <Card><p>No curriculum content is available for this subject. Ask your curriculum administrator to review catalogue content and workspace visibility.</p></Card>;
+    if (!profiles.length) return <Card><p>No curriculum content is available for this subject. Catalogue content or workspace visibility needs review.</p>{context.content_source_notices?.map((notice) => <p key={notice} className="text-sm theme-muted">{notice}</p>)}</Card>;
     return (
         <Card>
             <div className="space-y-4">
@@ -66,8 +66,8 @@ export function CbcLessonPlanOutcomeSelector({
                     </p>
                 </div>
                 <div className="grid gap-4 md:grid-cols-2">
-                    {profiles.length === 1 ? <div><p className="text-sm theme-muted">Content source</p><p>{profiles[0].name} · {profiles[0].level}</p><p className="text-sm theme-muted">Earlier-grade content is optional. Ask your curriculum administrator to review and approve an earlier source when needed.</p></div> : <Select label="Content source" value={activeProfileId ?? ''} options={profiles.map((profile) => ({
-                        value: profile.id ?? '', label: `${profile.name} · ${profile.level ?? ''}`,
+                    {profiles.length === 1 ? <div><p className="text-sm theme-muted">Content source</p><p>{profiles[0].name} · {profiles[0].level}</p><p className="text-sm theme-muted">Current-grade content is the default. Verified earlier-grade content is optional when available.</p></div> : <Select label="Content source" value={activeProfileId ?? ''} options={profiles.map((profile) => ({
+                        value: profile.id ?? '', label: `${profile.name} · ${profile.level ?? ''}${profile.id !== null && context.operational_subject_profile_ids?.includes(profile.id) ? ' — Current-grade content' : ' — Earlier-grade content'}`,
                     }))} onChange={(event) => {
                         setSourceProfileId(Number(event.target.value)); setStrandId(''); setSubStrandId(''); onChange([]);
                     }} />}
@@ -86,6 +86,7 @@ export function CbcLessonPlanOutcomeSelector({
                             .map(snapshot));
                     }} />
                 </div>
+                {context.content_source_notices?.map((notice) => <p key={notice} className="text-sm theme-muted">{notice}</p>)}
             </div>
         </Card>
     );
