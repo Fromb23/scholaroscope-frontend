@@ -6,7 +6,11 @@ import {
   AcademicYearTransitionModal,
   applyConfigurationToTransitionGroup,
 } from './AcademicYearTransitionModal';
-import type { AcademicYear, AcademicYearTransitionPreview } from '@/app/core/types/academic';
+import type {
+  AcademicYear,
+  AcademicYearTransitionPreview,
+  AcademicYearTransitionResult,
+} from '@/app/core/types/academic';
 
 const mocks = vi.hoisted(() => ({
   previewTransition: vi.fn(),
@@ -15,6 +19,12 @@ const mocks = vi.hoisted(() => ({
   resumeTransition: vi.fn(),
   reloadExistingTransitions: vi.fn(),
   workspaceGeneration: 1,
+  existingTransitions: [] as AcademicYearTransitionResult[],
+}));
+
+vi.mock('next/link', () => ({
+  default: ({ children, href }: { children: ReactNode; href: string }) =>
+    createElement('a', { href }, children),
 }));
 
 vi.mock('@/app/context/AuthContext', () => ({
@@ -33,7 +43,7 @@ vi.mock('@/app/core/hooks/useAcademic', () => ({
     reviewingLearners: false,
     executing: false,
     resuming: false,
-    existingTransitions: [],
+    existingTransitions: mocks.existingTransitions,
     loadingExistingTransitions: false,
     existingTransitionsError: null,
   }),
@@ -259,6 +269,7 @@ describe('AcademicYearTransitionModal bulk defaults and exceptions', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.workspaceGeneration = 1;
+    mocks.existingTransitions = [];
     mocks.previewTransition.mockResolvedValue(preview(false));
     mocks.reviewLearners.mockResolvedValue({
       count: 1,
@@ -613,4 +624,66 @@ describe('AcademicYearTransitionModal bulk defaults and exceptions', () => {
     );
     await act(async () => renderer.unmount());
   });
+  it.each(['close', 'workspace', 'complete'])(
+    'polls accepted work and stops at %s',
+    async (boundary) => {
+      vi.useFakeTimers();
+      const accepted = {
+        id: 91,
+        status: 'PENDING',
+        request_payload: { source_academic_year_id: 1 },
+        items: [],
+        summary: { PENDING: 1, IN_PROGRESS: 0, COMPLETED: 0, BLOCKED: 0 },
+        permitted_actions: { resume: true, fresh_review_required: false, view_results: true },
+        subject_readiness: {
+          status: 'READY',
+          pending_count: 0,
+          resolved_count: 0,
+          cancelled_count: 0,
+          items: [],
+        },
+      } as unknown as AcademicYearTransitionResult;
+      mocks.existingTransitions = [accepted];
+      mocks.reloadExistingTransitions.mockResolvedValue({ data: { results: [accepted] } });
+      const renderer = await renderModal();
+      expect(JSON.stringify(renderer.toJSON())).toContain(
+        'Accepted. Remaining cohorts are being processed.',
+      );
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1500);
+      });
+      expect(mocks.reloadExistingTransitions).toHaveBeenCalledTimes(1);
+      if (boundary === 'complete') {
+        mocks.reloadExistingTransitions.mockResolvedValue({
+          data: { results: [{ ...accepted, status: 'COMPLETED' }] },
+        });
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(2250);
+        });
+      } else if (boundary === 'workspace') {
+        mocks.workspaceGeneration += 1;
+        mocks.existingTransitions = [];
+        await act(async () =>
+          renderer.update(
+            createElement(AcademicYearTransitionModal, {
+              destinationYear,
+              academicYears: [destinationYear, sourceYear],
+              curriculumType: 'CBE',
+              onClose: vi.fn(),
+            }),
+          ),
+        );
+      } else {
+        await act(async () => renderer.unmount());
+      }
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(30000);
+      });
+      expect(mocks.reloadExistingTransitions).toHaveBeenCalledTimes(
+        boundary === 'complete' ? 2 : 1,
+      );
+      if (boundary !== 'close') await act(async () => renderer.unmount());
+      vi.useRealTimers();
+    },
+  );
 });

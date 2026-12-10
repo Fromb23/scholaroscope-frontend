@@ -131,3 +131,32 @@ and a digest-bound completion preview. Completion never replays progression.
 The client shows the backend effective date and current exclusions for learners
 or staffing, then requires explicit confirmation before completing available
 items through the typed academic API/hook path.
+
+
+## Asynchronous execution
+
+Acceptance saves the transition and returns its identity before cohorts finish.
+The modal shows accepted work separately from completion and reloads persisted
+results with backoff from 1.5 seconds to a maximum of 15 seconds. Terminal results
+stop polling. Modal closure, actor/workspace generation changes and logout cancel
+the active poll; late responses cannot restore the old view. Result query keys
+include organization, actor and workspace generation. Recovery retries the exact
+saved command until acceptance is acknowledged, then resumes the existing
+transition identity. Subject registration remains a separate reconciliation step.
+
+Backend operation and read-only inspection commands are documented in
+`schoolscope/server/docs/academic-year-execution-recovery.md` in the backend repo.
+
+
+Validation on 2026-12-10: 17 focused modal/protected-command tests passed,
+including accepted progress and terminal/closure/workspace polling boundaries.
+Full ESLint and TypeScript checks passed, including typecheck after the build
+attempt. The architecture chain remains blocked by existing expired error
+baselines; no baseline was changed. The single production build attempt was
+blocked by Turbopack rejecting the worktree's existing external node_modules
+junction. Dependencies and the Phase 3 checkout were left untouched.
+
+Accepted commands invalidate transition results. Other academic data refreshes
+when persisted completed-cohort counts advance, with actor and workspace
+identity included in transition cache keys. Temporary progress refresh failures
+leave the saved transition visible and retry automatically.

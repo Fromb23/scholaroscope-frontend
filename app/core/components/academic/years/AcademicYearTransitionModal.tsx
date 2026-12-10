@@ -130,7 +130,15 @@ function groupKey(item: AcademicYearTransitionPlanItem): string {
 }
 
 function resultMessage(item: AcademicYearTransitionResult['items'][number]): string {
-  if (item.status !== 'COMPLETED') return item.error?.message || 'This item still needs review.';
+  if (item.status === 'PENDING') return 'Waiting to process this cohort.';
+  if (item.status === 'IN_PROGRESS') return 'Processing this cohort.';
+  if (item.status === 'BLOCKED')
+    return (
+      item.error?.message ||
+      (item.error?.retryable
+        ? 'Processing paused. Resume the remaining cohorts.'
+        : 'Review this cohort before continuing.')
+    );
   if (item.kind === 'INTAKE')
     return 'Intake structure was reconciled without changing existing learners.';
   if (item.kind === 'TERMINAL')
@@ -147,6 +155,7 @@ interface AcademicYearTransitionModalProps {
 
 export function AcademicYearTransitionModal(props: AcademicYearTransitionModalProps) {
   const { activeOrg, user, activeOperatingContext, workspaceGeneration } = useAuth();
+  if (!activeOrg || !user) return null;
   const contextKey = `${activeOrg?.id}:${user?.id}:${activeOperatingContext}:${workspaceGeneration}:${props.destinationYear.id}:${props.destinationYear.curriculum}`;
   return <AcademicYearTransitionView key={contextKey} {...props} />;
 }
@@ -180,6 +189,7 @@ function AcademicYearTransitionView({
   const [reviewedRequest, setReviewedRequest] = useState<string | null>(null);
   const [reviewedContext, setReviewedContext] = useState<string | null>(null);
   const [result, setResult] = useState<AcademicYearTransitionResult | null>(null);
+  const [progressRefreshFailed, setProgressRefreshFailed] = useState(false);
   const [error, setError] = useState<AppError | null>(null);
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
   const [expandedConfigurations, setExpandedConfigurations] = useState<Set<string>>(new Set());
@@ -244,6 +254,40 @@ function AcademicYearTransitionView({
       setRequest(latest.request_payload);
     }
   }, [result, transition.existingTransitions, transition.loadingExistingTransitions]);
+
+  useEffect(() => {
+    if (!result || !['PENDING', 'IN_PROGRESS'].includes(result.status) || !activeOrg || !user)
+      return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout>;
+    let delay = 1500;
+    const poll = async () => {
+      let response;
+      try {
+        response = await transition.reloadExistingTransitions();
+      } catch {
+        if (!cancelled) {
+          setProgressRefreshFailed(true);
+          timer = setTimeout(() => void poll(), 15000);
+        }
+        return;
+      }
+      if (cancelled) return;
+      setProgressRefreshFailed(Boolean(response.error));
+      const current = response.data?.results.find((row) => row.id === result.id);
+      if (current) setResult(current);
+      if (current && !['PENDING', 'IN_PROGRESS'].includes(current.status)) return;
+      delay = Math.min(delay * 1.5, 15000);
+      timer = setTimeout(() => void poll(), delay);
+    };
+    timer = setTimeout(() => void poll(), delay);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+    // The keyed view resets all manual state on workspace/actor changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [result?.id, result?.status, contextKey]);
 
   const markRequest = (
     updater: (current: AcademicYearTransitionRequest) => AcademicYearTransitionRequest,
@@ -588,7 +632,15 @@ function AcademicYearTransitionView({
   ) : result ? (
     <div className="flex w-full flex-wrap items-center justify-between gap-3">
       <span className="text-sm text-gray-600">
-        Transition result: {result.status.toLowerCase()}
+        {['PENDING', 'IN_PROGRESS'].includes(result.status)
+          ? 'Accepted. Remaining cohorts are being processed.'
+          : `Transition result: ${result.status.toLowerCase()}`}
+        {progressRefreshFailed ? (
+          <span className="block" role="status">
+            Progress updates are temporarily unavailable. Your saved transition is safe; updates
+            will retry automatically.
+          </span>
+        ) : null}
       </span>
       <div className="flex gap-2">
         {result.permitted_actions.resume ? (

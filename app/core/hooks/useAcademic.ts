@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   academicYearAPI,
@@ -215,27 +215,39 @@ export const useAcademicYearTransition = (
   options: { includePendingSubjectSetups?: boolean } = {},
 ) => {
   const { organizationId } = useOrganizationContext();
+  const { user, workspaceGeneration } = useAuth();
   const qc = useQueryClient();
+  const observedProgress = useRef(new Map<number, number>());
+  useEffect(() => {
+    observedProgress.current.clear();
+  }, [organizationId, user?.id, workspaceGeneration]);
   const transitionResultsKey = [
     'academic-year-transition-results',
     organizationId,
+    user?.id,
+    workspaceGeneration,
     destinationYearId,
   ] as const;
   const pendingSubjectSetupsKey = [
     'academic-year-transition-pending-subjects',
     organizationId,
+    user?.id,
+    workspaceGeneration,
     destinationYearId,
   ] as const;
   const existingQuery = useQuery({
     queryKey: transitionResultsKey,
     queryFn: () => academicYearAPI.getTransitionResults(destinationYearId),
-    enabled: destinationYearId > 0,
+    enabled: Boolean(organizationId && user) && destinationYearId > 0,
     staleTime: 0,
   });
   const pendingSubjectSetupsQuery = useQuery({
     queryKey: pendingSubjectSetupsKey,
     queryFn: () => academicYearAPI.getPendingSubjectSetups(destinationYearId),
-    enabled: destinationYearId > 0 && Boolean(options.includePendingSubjectSetups),
+    enabled:
+      Boolean(organizationId && user) &&
+      destinationYearId > 0 &&
+      Boolean(options.includePendingSubjectSetups),
     staleTime: 0,
   });
 
@@ -248,6 +260,16 @@ export const useAcademicYearTransition = (
       qc.invalidateQueries({ queryKey: dashboardKeys.all }),
     ]);
   }, [organizationId, qc]);
+
+  useEffect(() => {
+    let changed = false;
+    for (const row of existingQuery.data?.results ?? []) {
+      const previous = observedProgress.current.get(row.id);
+      if (previous !== undefined && row.summary.COMPLETED > previous) changed = true;
+      observedProgress.current.set(row.id, row.summary.COMPLETED);
+    }
+    if (changed) void refreshAffectedData();
+  }, [existingQuery.data, refreshAffectedData]);
 
   const previewMutation = useMutation({
     mutationFn: (request: AcademicYearTransitionRequest) =>
@@ -271,17 +293,19 @@ export const useAcademicYearTransition = (
   const executeMutation = useMutation({
     mutationFn: (request: AcademicYearTransitionRequest) =>
       academicYearAPI.executeTransition(destinationYearId, request),
-    onSuccess: async () => {
+    onSuccess: async (result) => {
+      observedProgress.current.set(result.id, result.summary.COMPLETED);
       await qc.invalidateQueries({ queryKey: transitionResultsKey });
-      await refreshAffectedData();
+      if (result.status === 'COMPLETED') await refreshAffectedData();
     },
   });
   const resumeMutation = useMutation({
     mutationFn: (transitionId: number) =>
       academicYearAPI.resumeTransition(destinationYearId, transitionId),
-    onSuccess: async () => {
+    onSuccess: async (result) => {
+      observedProgress.current.set(result.id, result.summary.COMPLETED);
       await qc.invalidateQueries({ queryKey: transitionResultsKey });
-      await refreshAffectedData();
+      if (result.status === 'COMPLETED') await refreshAffectedData();
     },
   });
   const previewPendingMutation = useMutation({
