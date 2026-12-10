@@ -27,6 +27,7 @@ export function useCbcLessonPlanOutcomes(cohortSubjectId: number | null) {
         queryKey: [
             'cbc',
             'lesson-plan-outcomes',
+            'lineage-v1',
             activeOrg?.id ?? null,
             user?.id ?? null,
             activeOperatingContext,
