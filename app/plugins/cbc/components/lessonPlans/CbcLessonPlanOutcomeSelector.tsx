@@ -21,7 +21,7 @@ function snapshot(outcome: CbcLessonPlanOutcomeOption): PlannedOutcome {
 export function CbcLessonPlanOutcomeSelector({
     cohortSubjectId, value, onChange, context,
 }: LessonPlanOutcomeSelectorProps) {
-    const { data: outcomes = [], isLoading, error } = useCbcLessonPlanOutcomes(cohortSubjectId);
+    const { data: outcomes = [], isLoading, error, refetch } = useCbcLessonPlanOutcomes(cohortSubjectId);
     const [strandId, setStrandId] = useState<number | ''>('');
     const [subStrandId, setSubStrandId] = useState<number | ''>('');
     const [sourceProfileId, setSourceProfileId] = useState<number | null>(null);
@@ -54,7 +54,8 @@ export function CbcLessonPlanOutcomeSelector({
     }, [cohortSubjectId, onChange]);
 
     if (isLoading) return <LoadingSpinner message="Loading curriculum scope..." fullScreen={false} />;
-    if (error) return <Card><p className="text-sm text-red-700">Curriculum scope could not be loaded.</p></Card>;
+    if (error) return <Card><p className="text-sm text-red-700">Curriculum scope could not be loaded.</p><button type="button" onClick={() => void refetch()}>Retry</button></Card>;
+    if (!profiles.length) return <Card><p>No curriculum content is available for this subject. Ask your curriculum administrator to review catalogue content and workspace visibility.</p></Card>;
     return (
         <Card>
             <div className="space-y-4">
@@ -65,11 +66,11 @@ export function CbcLessonPlanOutcomeSelector({
                     </p>
                 </div>
                 <div className="grid gap-4 md:grid-cols-2">
-                    <Select label="Content source" value={activeProfileId ?? ''} options={profiles.map((profile) => ({
+                    {profiles.length === 1 ? <div><p className="text-sm theme-muted">Content source</p><p>{profiles[0].name} · {profiles[0].level}</p><p className="text-sm theme-muted">Earlier-grade content is optional. Ask your curriculum administrator to review and approve an earlier source when needed.</p></div> : <Select label="Content source" value={activeProfileId ?? ''} options={profiles.map((profile) => ({
                         value: profile.id ?? '', label: `${profile.name} · ${profile.level ?? ''}`,
                     }))} onChange={(event) => {
                         setSourceProfileId(Number(event.target.value)); setStrandId(''); setSubStrandId(''); onChange([]);
-                    }} />
+                    }} />}
                     <Select label="Strand" value={strandId} options={[
                         { value: '', label: 'Choose a strand' },
                         ...strands.map((item) => ({ value: item.id, label: item.name })),
