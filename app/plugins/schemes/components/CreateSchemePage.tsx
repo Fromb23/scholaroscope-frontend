@@ -1343,7 +1343,8 @@ function CreateSchemeWorkflow() {
                 <p className="mt-1 text-xs theme-subtle">Choose one or more server-authorized streams. Every choice is revalidated before applying the scheme.</p>
                 {compatibleApplicationsError ? <p className="mt-2 text-sm text-red-600">{compatibleApplicationsError} <Button type="button" onClick={() => setEligibilityRetry((value) => value + 1)}>Retry eligibility</Button></p> : null}
                 {compatibleApplicationsLoading ? <p className="mt-2 text-sm theme-subtle">Checking compatible classes…</p> : null}
-                {!compatibleApplicationsLoading && !compatibleApplicationsError && !compatibleApplicationOptions.some((option) => option.eligible !== false) ? <p>No eligible streams are available. Review the reasons below or ask your administrator to review this class subject.</p> : null}
+                {!compatibleApplicationsLoading && !compatibleApplicationsError && compatibleApplicationOptions.length > 0 && !compatibleApplicationOptions.some((option) => option.eligible !== false) ? <p>No eligible streams are available. Review the reasons below or ask your administrator to review this class subject.</p> : null}
+                {!compatibleApplicationsLoading && !compatibleApplicationsError && compatibleApplicationOptions.length === 0 ? <p>No matching streams were found for this class subject and term.</p> : null}
                 <div className="mt-3 grid gap-2 sm:grid-cols-2">
                   {compatibleApplicationOptions.map((option) => {
                     const checked = selectedApplicationIds.includes(option.id);

@@ -392,3 +392,15 @@ describe('teaching context and participation are independent', () => {
     expect(validateCreateSchemeStep({ ...validStepInput, hasEligibleStreams: true, hasSelectedStreams: true })).toEqual({ valid: true });
   });
 });
+
+
+describe('rejected stream visibility', () => {
+  it('keeps every backend candidate visible with reasons and permitted recovery', () => {
+    expect(source).toContain('compatibleApplicationOptions.map((option) =>');
+    expect(source).toContain('option.reason');
+    expect(source).toContain('option.action_key');
+    expect(source).toContain('compatibleApplicationOptions.length > 0 && !compatibleApplicationOptions.some');
+    expect(source).toContain('No matching streams were found for this class subject and term.');
+    expect(source).toContain('Ask your administrator to assign the scheme teacher to this stream.');
+  });
+});

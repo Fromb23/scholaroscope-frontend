@@ -69,3 +69,5 @@ Deployment and policy verification instructions are owned by backend
 then this frontend, and refresh reviewed previews. Recover pending commands using
 their saved identity before submitting a changed plan. No production commands
 were run during this work.
+
+Scheme assignment follow-up: rejected candidates remain visible with backend reasons and permitted recovery. Empty candidate and all-ineligible messages are distinct; stream-selection validation remains independent of class selection. Focused CreateSchemePage/API tests: 37 passed. TypeScript and scoped ESLint passed. Architecture check passes boundaries/pages/loading then stops at existing error-copy violations and expired baselines; no guard was suppressed.
