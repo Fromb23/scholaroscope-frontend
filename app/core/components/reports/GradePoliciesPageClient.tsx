@@ -4,6 +4,7 @@
 // Client island for generic report policy authoring.
 // ============================================================================
 
+import { useAcademicOptionScope } from '@/app/core/hooks/useAcademicOptionScope';
 import Link from 'next/link';
 import { useCallback, useMemo, useState } from 'react';
 import { Plus } from 'lucide-react';
@@ -49,7 +50,7 @@ export function GradePoliciesPageClient() {
         refetch, updatePolicy, deletePolicy,
     } = useGradePolicies(undefined, { enabled: canManagePolicies });
 
-    const { cohorts } = useCohorts();
+    const { cohorts } = useCohorts(useAcademicOptionScope('setup'));
     const { curricula } = useCurricula();
     const { terms } = useTerms();
     const { plugins } = usePlugins();

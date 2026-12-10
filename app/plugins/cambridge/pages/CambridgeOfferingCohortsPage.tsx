@@ -1,5 +1,6 @@
 'use client';
 
+import { useAcademicOptionScope } from '@/app/core/hooks/useAcademicOptionScope';
 import Link from 'next/link';
 import { FormEvent, useMemo, useState } from 'react';
 import { useParams, usePathname } from 'next/navigation';
@@ -47,7 +48,7 @@ export default function CambridgeOfferingCohortsPage() {
     error: assignmentsError,
   } = useCambridgeOfferingCohorts(offeringId, true);
   const { curricula, loading: curriculaLoading } = useCurricula();
-  const { cohorts, loading: cohortsLoading } = useCohorts(undefined, { enabled: true });
+  const { cohorts, loading: cohortsLoading } = useCohorts(useAcademicOptionScope('setup'), { enabled: true });
   const assignMutation = useAssignCambridgeOfferingToCohort();
   const deactivateMutation = useDeactivateCambridgeCohortSubject();
 

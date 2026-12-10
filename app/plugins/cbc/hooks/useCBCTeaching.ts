@@ -1,11 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 import { cbcTeachingLoadAPI } from '@/app/plugins/cbc/api/cbc';
 import type { MyCBCTeachingLoad } from '@/app/plugins/cbc/types/cbc';
+import { useAuth } from '@/app/context/AuthContext';
 
 export const useMyCBCTeachingLoad = () => {
+    const { activeOrg, user, activeOperatingContext, workspaceGeneration } = useAuth();
     const { data, isLoading, error } = useQuery<MyCBCTeachingLoad>({
-        queryKey: ['cbc', 'my-teaching-load'],
-        queryFn: cbcTeachingLoadAPI.myTeachingLoad,
+        queryKey: ['cbc', 'my-teaching-load', activeOrg?.id, user?.id, activeOperatingContext, workspaceGeneration],
+        queryFn: () => cbcTeachingLoadAPI.myTeachingLoad(),
         staleTime: 0,
     });
 

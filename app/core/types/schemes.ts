@@ -28,10 +28,21 @@ export interface SchemeNonBlockingExamNotes {
 }
 
 export interface CurriculumRangeInput {
-    start_strand_id: number;
-    start_substrand_id: number;
-    end_strand_id: number;
-    end_substrand_id: number;
+    start_strand_id?: number;
+    start_substrand_id?: number;
+    end_strand_id?: number;
+    end_substrand_id?: number;
+    sequence?: SchemeContentSequenceEntry[];
+}
+
+export interface SchemeContentSequenceEntry {
+    entry_id: string;
+    estimated_lessons?: number;
+    stream_ids?: number[];
+    follow_up_ids?: number[];
+    sub_strand_id: number;
+    coverage_state: 'TEACHER_CONFIRMED_UNFINISHED' | 'PLANNED_DELIVERY_UNCONFIRMED' | 'COVERAGE_UNKNOWN' | 'MASTERY_FOLLOW_UP' | 'RESOLVED';
+    deferred: boolean;
 }
 
 export interface GenerateSchemePayload {
@@ -65,6 +76,13 @@ export interface SchemeApplication {
 }
 
 export interface CompatibleCohortSubject {
+    reason_code?: string;
+    action_key?: string | null;
+    eligible?: boolean;
+    reason?: string | null;
+    existing_scheme_id?: number | null;
+    academic_year_name?: string;
+    operational_grade?: string;
     id: number;
     cohort_id: number;
     cohort_name: string;
@@ -90,6 +108,9 @@ export interface SchemeGenerationJob {
 }
 
 export interface SchemeEntry {
+    stream_coverage?: Array<{ cohort_subject_id: number; TAUGHT: number; PARTIALLY_TAUGHT: number; NOT_TAUGHT: number; NOT_CONFIRMED: number }>;
+    mutation?: { replayed: boolean; response_is_current: boolean };
+    scheme_revision?: number;
     id: number;
     scheme: number;
     week: number;
@@ -106,12 +127,15 @@ export interface SchemeEntry {
     learning_resources: string;
     assessment_methods: string;
     reflection: string;
+    can_regenerate?: boolean;
     curriculum_metadata: Record<string, unknown>;
     created_at: string;
     updated_at: string;
 }
 
 export interface SchemeWeek {
+    mutation?: { replayed: boolean; response_is_current: boolean };
+    scheme_revision?: number;
     id: number;
     scheme: number;
     week_number: number;
@@ -126,6 +150,10 @@ export interface SchemeWeek {
 }
 
 export interface SchemeOfWork {
+    can_edit?: boolean;
+    mutation?: { replayed: boolean; response_is_current: boolean };
+    revision: number;
+    approved_revision: number | null;
     id: number;
     cohort_subject: number | null;
     teacher: number | null;
@@ -301,6 +329,9 @@ export interface SchemeSubjectSubStrandOption {
 }
 
 export interface SchemeSubjectStrandOption {
+    is_operational_source?: boolean;
+    subject_profile_id?: number;
+    source_grade?: string;
     id: number;
     name: string;
     code?: string;
@@ -311,3 +342,18 @@ export interface SchemeSubjectStrandOption {
 export type SchemeListResponse =
     | SchemeOfWork[]
     | PaginatedResponse<SchemeOfWork>;
+
+export interface SchemeSuggestion {
+    source_contexts?: string[];
+    sub_strand_id: number;
+    source_grade: string;
+    source_profile_id: number;
+    title: string;
+    coverage_state: SchemeContentSequenceEntry['coverage_state'];
+    cohort_subject_id: number;
+    cohort_name: string;
+    affected_learner_count: number;
+    follow_up_ids: number[];
+    explanation: string;
+}
+export interface SchemeCommand { operation_id: string; expected_revision: number; }

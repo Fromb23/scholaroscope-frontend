@@ -2,7 +2,10 @@
 // app/hooks/useCohorts.ts - Cohorts Data Hooks
 // ============================================================================
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAuth } from '@/app/context/AuthContext';
+import type { OperationalScope } from '@/app/core/lib/academicScope';
 import { cohortsAPI, Cohort, CohortDetail, CohortStats } from '../api/cohorts';
 import { CohortSubject } from '../types/academic';
 import { StudentDetail } from '../types/student';
@@ -26,68 +29,31 @@ export function useCohorts(filters?: {
   level?: string;
   is_active?: boolean;
   search?: string;
+  scope?: OperationalScope;
+  term?: number;
 }, options?: { enabled?: boolean }) {
+  const { activeOrg, user, activeOperatingContext, workspaceGeneration } = useAuth();
   const enabled = options?.enabled ?? true;
-  const [cohorts, setCohorts] = useState<Cohort[]>([]);
-  const [loading, setLoading] = useState(enabled);
-  const [error, setError] = useState<string | null>(null);
-  const instructorAccess = useInstructorCohortAccess({ enabled });
-  const cohortTeachingProjectionBoundary = useMemo(
-    () => ({
-      hasTeachingProjection: instructorAccess.hasTeachingProjection,
-      hasManagementProjection: instructorAccess.hasManagementProjection,
-    }),
-    [instructorAccess.hasManagementProjection, instructorAccess.hasTeachingProjection]
-  );
-  const curriculum = filters?.curriculum;
-  const academicYear = filters?.academic_year;
-  const level = filters?.level;
-  const isActive = filters?.is_active;
-  const search = filters?.search;
-  const requestFilters = useMemo(
-    () => ({
-      curriculum,
-      academic_year: academicYear,
-      level,
-      is_active: isActive,
-      search,
-    }),
-    [academicYear, curriculum, isActive, level, search]
-  );
-  const allowedCohortIds = useMemo(
-    () => toIdSet(instructorAccess.cohortIdsKey),
-    [instructorAccess.cohortIdsKey]
-  );
-
-  const loadCohorts = useCallback(async () => {
-    if (!enabled) {
-      setCohorts([]);
-      setError(null);
-      setLoading(false);
-      return;
-    }
-
-    try {
-      setLoading(true);
-      setError(null);
-      const data = await cohortsAPI.getCohorts(requestFilters);
+  const access = useInstructorCohortAccess({ enabled });
+  const query = useQuery<Cohort[], Error>({
+    queryKey: ['academic', 'cohorts', 'list', activeOrg?.id, user?.id,
+      activeOperatingContext, workspaceGeneration, filters ?? {}, access.cohortIdsKey,
+      access.hasManagementProjection],
+    enabled: enabled && Boolean(activeOrg) && (!access.isLoading || access.hasManagementProjection),
+    queryFn: async () => {
+      const data = await cohortsAPI.getCohorts(filters);
       const allCohorts = Array.isArray(data) ? data : data.results ?? [];
-      setCohorts(
-        filterByTeachingProjection(allCohorts, allowedCohortIds, cohortTeachingProjectionBoundary)
-      );
-    } catch (err) {
-      setError(resolveErrorMessage(err as ApiError, 'Failed to fetch cohorts'));
-      setCohorts([]);
-    } finally {
-      setLoading(false);
-    }
-  }, [allowedCohortIds, cohortTeachingProjectionBoundary, enabled, requestFilters]);
-
-  useEffect(() => {
-    void loadCohorts();
-  }, [loadCohorts]);
-
-  return { cohorts, loading, error, reload: loadCohorts };
+      const allowedCohortIds = toIdSet(access.cohortIdsKey);
+      const cohortTeachingProjectionBoundary = {
+        hasTeachingProjection: access.hasTeachingProjection,
+        hasManagementProjection: access.hasManagementProjection,
+      };
+      return filterByTeachingProjection(allCohorts, allowedCohortIds, cohortTeachingProjectionBoundary);
+    },
+    staleTime: 30_000,
+  });
+  return { cohorts: query.data ?? [], loading: query.isLoading || (enabled && access.isLoading && !access.hasManagementProjection),
+    error: query.error?.message ?? null, reload: query.refetch };
 }
 
 export function useCohort(id: number) {
@@ -258,30 +224,17 @@ export function useCohortStudents(cohortId?: number) {
 }
 
 export function useCohortSubjects(cohortId?: number) {
-  const [subjects, setSubjects] = useState<CohortSubject[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const loadSubjects = useCallback(async () => {
-    if (!cohortId) return;
-    try {
-      setLoading(true);
-      setError(null);
-      const data = await cohortsAPI.getCohortSubjects(cohortId);
-      setSubjects(Array.isArray(data) ? data : (data as { results?: CohortSubject[] }).results ?? []);
-    } catch (err) {
-      setError(resolveErrorMessage(err as ApiError, 'Failed to fetch cohort subjects'));
-      setSubjects([]);
-    } finally {
-      setLoading(false);
-    }
-  }, [cohortId]);
-
-  useEffect(() => {
-    if (cohortId) {
-      void loadSubjects();
-    }
-  }, [cohortId, loadSubjects]);
-
-  return { subjects, loading, error, reload: loadSubjects };
+  const { activeOrg, user, activeOperatingContext, workspaceGeneration } = useAuth();
+  const query = useQuery<CohortSubject[], Error>({
+    queryKey: ['academic', 'cohorts', 'subjects', cohortId, activeOrg?.id, user?.id,
+      activeOperatingContext, workspaceGeneration],
+    enabled: Boolean(activeOrg && cohortId),
+    queryFn: async () => {
+      const data = await cohortsAPI.getCohortSubjects(cohortId!);
+      return Array.isArray(data) ? data : (data as { results?: CohortSubject[] }).results ?? [];
+    },
+    staleTime: 30_000,
+  });
+  return { subjects: query.data ?? [], loading: query.isLoading,
+    error: query.error?.message ?? null, reload: query.refetch };
 }

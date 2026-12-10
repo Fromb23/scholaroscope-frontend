@@ -112,6 +112,13 @@ export interface AcademicLifecycleTransition {
 }
 
 export interface AcademicLifecycleContext {
+    readiness?: {
+      academic_year_id: number;
+      state: 'READY' | 'PREPARING';
+      operationally_ready: boolean;
+      message: string;
+      blockers: Array<{ code: string; message: string; action: string }>;
+    } | null;
   mode: AcademicLifecycleMode;
   current_date?: string;
   today?: string;
@@ -1102,6 +1109,9 @@ export interface Cohort {
 }
 
 export interface CohortSubject {
+  academic_year_id?: number;
+  academic_year_name?: string;
+  display_label?: string;
   id: number;
   cohort: number;
   cohort_id?: number;
@@ -1358,6 +1368,7 @@ export interface InstructorCohortAccessAssignment {
 }
 
 export interface TeachingAssignment {
+  year_readiness?: { operationally_ready: boolean; message: string; blockers: Array<{ code: string; message: string; action: string }> } | null;
   source?: string | null;
   subject_source?: string | null;
   teaching_link_id?: number | null;

@@ -1,5 +1,6 @@
 'use client';
 
+import { useAcademicOptionScope } from '@/app/core/hooks/useAcademicOptionScope';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { AlertCircle } from 'lucide-react';
@@ -99,10 +100,11 @@ export function AssignSubjectToCohortModal({
     const [cohortTargets, setCohortTargets] = useState<CohortAssignmentTarget[]>([]);
     const [checkingTargets, setCheckingTargets] = useState(false);
 
+    const academicScope = useAcademicOptionScope('setup');
     const isCbcSeniorSubject = isCbcSeniorSchoolEntity(subject);
     const cbcPathwayApi = getRegisteredCbcPathwayApi();
     const { cohorts, loading: cohortsLoading } = useCohorts(
-        subject ? { curriculum: subject.curriculum } : undefined,
+        subject ? { ...academicScope, curriculum: subject.curriculum } : academicScope,
         { enabled: isOpen && Boolean(subject) }
     );
 

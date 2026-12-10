@@ -1,5 +1,6 @@
 'use client';
 
+import { useAcademicOptionScope } from '@/app/core/hooks/useAcademicOptionScope';
 import { useMemo, useState } from 'react';
 import { ArrowLeft, CheckCircle2, ChevronRight, Save } from 'lucide-react';
 import Link from 'next/link';
@@ -116,7 +117,7 @@ export default function NewStudentPage() {
     const [fieldErrors, setFieldErrors] = useState<FormFieldErrors<LearnerCreateField>>({});
     const [createdLearner, setCreatedLearner] = useState<CreatedLearnerState | null>(null);
 
-    const { cohorts } = useCohorts();
+    const { cohorts } = useCohorts(useAcademicOptionScope('teaching'));
 
     const [formData, setFormData] = useState({
         ...INITIAL_FORM_DATA,

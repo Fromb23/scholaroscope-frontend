@@ -101,7 +101,7 @@ function getTeachingAssignmentKey(assignment: Pick<
     return `${source}-${identity}`;
 }
 
-export function useInstructorMyCohorts(options?: { enabled?: boolean }) {
+export function useInstructorMyCohorts(options?: Parameters<typeof useMyTeachingLoad>[0]) {
     const { data, isLoading, error, refetch } = useMyTeachingLoad(options);
 
     const assignments = useMemo(
@@ -295,10 +295,6 @@ export function useInstructorMyCohorts(options?: { enabled?: boolean }) {
     const academicYearFilterMode = useMemo<InstructorAcademicYearFilterMode>(() => {
         if (cohortAssignments.some((assignment) => typeof assignment.academic_year_id === 'number')) {
             return 'id';
-        }
-
-        if (cohortAssignments.some((assignment) => Boolean(resolveAcademicYearName(assignment)))) {
-            return 'name';
         }
 
         return 'none';

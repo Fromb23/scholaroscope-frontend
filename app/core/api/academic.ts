@@ -553,6 +553,8 @@ export const subjectOfferingAPI = {
 
 // Cohorts
 export interface CohortQueryParams extends ListQueryParams {
+  scope?: 'current' | 'historical' | 'upcoming' | 'all';
+  term?: number;
   academic_year?: number;
   curriculum?: number;
   curriculum_type?: string;
@@ -664,6 +666,7 @@ export const cohortSubjectAPI = {
     cohort?: number | string;
     subject?: number | string;
     academic_year?: number | string;
+    scope?: 'current' | 'historical' | 'upcoming' | 'all';
   }) => {
     const response = await apiClient.get<CohortSubject[] | PaginatedResponse<CohortSubject>>(
       `${KERNEL_COHORT_SUBJECTS_BASE}/`,

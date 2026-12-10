@@ -34,6 +34,8 @@ import type {
   SchemeWeek,
   SchemeWeekType,
 } from '@/app/core/types/schemes';
+import { SchemeReviewPanel } from './SchemeReviewPanel';
+import { PrepareEntryLesson } from './PrepareEntryLesson';
 import { useAuth } from '@/app/context/AuthContext';
 import { formatTimestamp, getSchemeWeekTypeLabel } from '@/app/plugins/schemes/lib/workflow';
 import { TextAreaField } from '@/app/plugins/schemes/components/TextAreaField';
@@ -374,7 +376,7 @@ export function SchemeDetailPage() {
     [weeks],
   );
 
-  const readOnly = scheme?.is_historical ?? false;
+  const readOnly = Boolean(scheme?.is_historical || scheme?.approved_revision != null || scheme?.can_edit === false);
   const isTitleDirty = Boolean(scheme && titleDraft.trim() !== scheme.title.trim());
 
   const openWeek = useCallback((weekId: number) => {
@@ -738,6 +740,7 @@ export function SchemeDetailPage() {
           ) : null}
         </div>
 
+        <SchemeReviewPanel key={`${activeOrg?.id}-${scheme.id}`} scheme={scheme} onChanged={refetch} />
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_auto]">
           <Input
             label="Scheme title"
@@ -1015,6 +1018,13 @@ export function SchemeDetailPage() {
 
                                 <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
                                   <div className="space-y-3">
+                                    {!scheme.is_historical && scheme.can_edit !== false && Array.isArray(entry.curriculum_metadata?.outcome_ids) && entry.curriculum_metadata.outcome_ids.length > 0 ? <PrepareEntryLesson scheme={scheme} entry={entry} /> : null}
+                                    <details><summary>Delivery by stream</summary>
+                                      {scheme.applications.filter((application) => application.status === 'ACTIVE').map((application) => {
+                                        const coverage = entry.stream_coverage?.find((row) => row.cohort_subject_id === application.cohort_subject);
+                                        return <p key={application.id} className="text-xs theme-subtle">{application.cohort_name} · {coverage ? `${coverage.TAUGHT} taught, ${coverage.PARTIALLY_TAUGHT} partially taught, ${coverage.NOT_TAUGHT} confirmed not taught, ${coverage.NOT_CONFIRMED} delivery unconfirmed` : 'Coverage unknown; no confirmed delivery record'}</p>;
+                                      })}
+                                    </details>
                                     <ExpandableTextBlock label="Strand" value={entry.strand} />
                                     <ExpandableTextBlock
                                       label="Sub-strand"

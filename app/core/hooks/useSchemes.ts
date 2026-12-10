@@ -1,5 +1,9 @@
 'use client';
 
+import { useProtectedCommand } from '@/app/core/hooks/useProtectedCommand';
+import { useQuery } from '@tanstack/react-query';
+import { captureWorkspaceAuthority, isWorkspaceAuthorityCurrent } from '@/app/core/runtime/workspaceGeneration';
+import { useAuth } from '@/app/context/AuthContext';
 import { useCallback, useEffect, useState } from 'react';
 import { schemesAPI } from '@/app/core/api/schemes';
 import { withOperationalScope } from '@/app/core/lib/academicScope';
@@ -14,7 +18,6 @@ import type {
   SchemeComplianceResponse,
   SchemeListQueryParams,
   SchemeOfWork,
-  SchemeSubjectStrandOption,
   SchemeUpdatePayload,
   SchemeWeek,
   SchemeWeekUpdatePayload,
@@ -168,56 +171,35 @@ export function useGenerateScheme() {
 }
 
 export function useSchemeSubjectStrands(cohortSubjectId: number | null) {
-  const [strands, setStrands] = useState<SchemeSubjectStrandOption[]>([]);
-  const [loading, setLoading] = useState(Boolean(cohortSubjectId));
-  const [error, setError] = useState<string | null>(null);
-
-  const fetchStrands = useCallback(async () => {
-    if (!cohortSubjectId) {
-      setStrands([]);
-      setLoading(false);
-      setError(null);
-      return;
-    }
-
-    try {
-      setLoading(true);
-      const data = await schemesAPI.getSubjectStrands(cohortSubjectId);
-      setStrands(data);
-      setError(null);
-    } catch (err) {
-      setStrands([]);
-      setError(
-        resolveErrorMessage(
-          err as ApiError,
-          'We could not load the strand range for this class subject.',
-        ),
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [cohortSubjectId]);
-
-  useEffect(() => {
-    void fetchStrands();
-  }, [fetchStrands]);
-
-  return {
-    strands,
-    loading,
-    error,
-    refetch: fetchStrands,
-  };
+  const { user, activeOrg, workspaceGeneration } = useAuth();
+  const query = useQuery({ queryKey: ['scheme-strands', activeOrg?.id, user?.id, workspaceGeneration, cohortSubjectId],
+    queryFn: () => schemesAPI.getSubjectStrands(cohortSubjectId!), enabled: Boolean(user && activeOrg && cohortSubjectId) });
+  return { strands: query.data ?? [], loading: query.isLoading, error: query.error ? getSchemeDetailMessage(query.error as ApiError) : null, refetch: query.refetch };
 }
 
 export function useSchemeDetail(schemeId: number | null) {
+  const { workspaceGeneration, activeOrg, user } = useAuth();
+  const [loadedGeneration, setLoadedGeneration] = useState(workspaceGeneration);
+  const command = useProtectedCommand<{
+    operation_id: string; expected_revision: number; kind: 'scheme' | 'week' | 'entry'; targetId: number;
+    payload: SchemeUpdatePayload | SchemeWeekUpdatePayload | SchemeEntryUpdatePayload;
+  }, SchemeOfWork | SchemeWeek | SchemeEntry>({ domain: 'scheme-edit', recordId: schemeId,
+    execute: (content) => {
+      const payload = { ...content.payload, operation_id: content.operation_id, expected_revision: content.expected_revision };
+      if (content.kind === 'scheme') return schemesAPI.updateScheme(content.targetId, payload as SchemeUpdatePayload & import('@/app/core/types/schemes').SchemeCommand);
+      if (content.kind === 'week') return schemesAPI.updateWeek(content.targetId, payload as SchemeWeekUpdatePayload & import('@/app/core/types/schemes').SchemeCommand);
+      return schemesAPI.updateEntry(content.targetId, payload as SchemeEntryUpdatePayload & import('@/app/core/types/schemes').SchemeCommand);
+    },
+  });
+
   const [scheme, setScheme] = useState<SchemeOfWork | null>(null);
   const [weeks, setWeeks] = useState<SchemeWeek[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const fetchScheme = useCallback(async () => {
-    if (!schemeId) {
+    const authority = captureWorkspaceAuthority(activeOrg?.id);
+    if (!schemeId || !user?.id || !activeOrg?.id) {
       setScheme(null);
       setWeeks([]);
       setLoading(false);
@@ -230,29 +212,38 @@ export function useSchemeDetail(schemeId: number | null) {
         schemesAPI.getScheme(schemeId),
         schemesAPI.getSchemeWeeks(schemeId),
       ]);
+      if (!isWorkspaceAuthorityCurrent(authority)) return;
+      setLoadedGeneration(workspaceGeneration);
       setScheme(schemeData);
       setWeeks(weekData);
       setError(null);
     } catch (err) {
+      if (!isWorkspaceAuthorityCurrent(authority)) return;
       setScheme(null);
       setWeeks([]);
+      setLoadedGeneration(workspaceGeneration);
       setError(getSchemeDetailMessage(err as ApiError));
     } finally {
-      setLoading(false);
+      if (isWorkspaceAuthorityCurrent(authority)) setLoading(false);
     }
-  }, [schemeId]);
+  }, [schemeId, workspaceGeneration, activeOrg?.id, user?.id]);
 
   useEffect(() => {
+    setScheme(null);
+    setWeeks([]);
     void fetchScheme();
   }, [fetchScheme]);
 
   const updateScheme = async (payload: SchemeUpdatePayload): Promise<SchemeOfWork> => {
+    const authority = captureWorkspaceAuthority(activeOrg?.id);
     if (!schemeId) {
       throw new Error('No scheme selected.');
     }
 
     try {
-      const updated = await schemesAPI.updateScheme(schemeId, payload);
+      const updated = await command.submit((operation_id) => ({ operation_id, expected_revision: scheme?.revision ?? 0, kind: 'scheme', targetId: schemeId, payload })) as SchemeOfWork;
+      if (!isWorkspaceAuthorityCurrent(authority)) return updated;
+      if (updated.mutation?.response_is_current === false) { await fetchScheme(); return updated; }
       setScheme(updated);
       return updated;
     } catch (err) {
@@ -264,8 +255,12 @@ export function useSchemeDetail(schemeId: number | null) {
     weekId: number,
     payload: SchemeWeekUpdatePayload,
   ): Promise<SchemeWeek> => {
+    const authority = captureWorkspaceAuthority(activeOrg?.id);
     try {
-      const updated = await schemesAPI.updateWeek(weekId, payload);
+      const updated = await command.submit((operation_id) => ({ operation_id, expected_revision: scheme?.revision ?? 0, kind: 'week', targetId: weekId, payload })) as SchemeWeek;
+      if (!isWorkspaceAuthorityCurrent(authority)) return updated;
+      if (updated.mutation?.response_is_current === false) { await fetchScheme(); return updated; }
+      setScheme((current) => current ? { ...current, revision: updated.scheme_revision ?? current.revision } : current);
       setWeeks((current) => current.map((week) => (week.id === updated.id ? updated : week)));
       return updated;
     } catch (err) {
@@ -277,8 +272,11 @@ export function useSchemeDetail(schemeId: number | null) {
     entryId: number,
     payload: SchemeEntryUpdatePayload,
   ): Promise<SchemeEntry> => {
+    const authority = captureWorkspaceAuthority(activeOrg?.id);
     try {
-      const updated = await schemesAPI.updateEntry(entryId, payload);
+      const updated = await command.submit((operation_id) => ({ operation_id, expected_revision: scheme?.revision ?? 0, kind: 'entry', targetId: entryId, payload })) as SchemeEntry;
+      if (!isWorkspaceAuthorityCurrent(authority)) return updated;
+      if (updated.mutation?.response_is_current === false) { await fetchScheme(); return updated; }
       setScheme((current) => {
         if (!current) {
           return current;
@@ -286,6 +284,7 @@ export function useSchemeDetail(schemeId: number | null) {
 
         return {
           ...current,
+          revision: updated.scheme_revision ?? current.revision,
           entries: (current.entries ?? []).map((entry) =>
             entry.id === updated.id ? updated : entry,
           ),
@@ -312,9 +311,9 @@ export function useSchemeDetail(schemeId: number | null) {
   };
 
   return {
-    scheme,
-    weeks,
-    loading,
+    scheme: loadedGeneration === workspaceGeneration ? scheme : null,
+    weeks: loadedGeneration === workspaceGeneration ? weeks : [],
+    loading: loadedGeneration !== workspaceGeneration || loading,
     error,
     refetch: fetchScheme,
     updateScheme,
@@ -323,4 +322,37 @@ export function useSchemeDetail(schemeId: number | null) {
     downloadScheme: downloadSchemeDocx,
     downloadSchemeDocx,
   };
+}
+
+export function useSchemeSuggestions(cohortSubjectIds: number[]) {
+  const { activeOrg, user, workspaceGeneration } = useAuth();
+  return useQuery({
+    queryKey: ['scheme-suggestions', activeOrg?.id, user?.id, workspaceGeneration, cohortSubjectIds],
+    queryFn: async () => (await Promise.all(cohortSubjectIds.map((id) => schemesAPI.getContentSuggestions(id)))).flat(),
+    enabled: Boolean(activeOrg && user && cohortSubjectIds.length),
+  });
+}
+
+export function useSchemeReview(scheme: SchemeOfWork) {
+  return useProtectedCommand<import('@/app/core/types/schemes').SchemeCommand & {
+    action: 'approve' | 'reopen' | 'adapt'; entry_ids?: number[]; curriculum_range?: import('@/app/core/types/schemes').CurriculumRangeInput;
+  }, SchemeOfWork>({ domain: 'scheme-review', recordId: scheme.id,
+    execute: (content) => schemesAPI.reviewScheme(scheme.id, content) });
+}
+export function useSchemeVersions(schemeId: number, revision: number) {
+  const { user, activeOrg, workspaceGeneration } = useAuth();
+  return useQuery({ queryKey: ['scheme-versions', activeOrg?.id, user?.id, workspaceGeneration, schemeId, revision],
+    queryFn: () => schemesAPI.getVersions(schemeId), enabled: Boolean(user && activeOrg) });
+}
+export function usePrepareSchemeLesson(entryId: number) {
+  return useProtectedCommand<{ operation_id: string; cohort_subject: number; expected_revision: number }, { id: number }>({
+    domain: 'scheme-lesson', recordId: entryId,
+    execute: (content) => schemesAPI.prepareLesson(entryId, content.cohort_subject, content.operation_id, content.expected_revision),
+  });
+}
+
+export function useSchemePlanningTerms(cohortSubjectId: number | null) {
+  const { activeOrg, user, workspaceGeneration } = useAuth();
+  return useQuery({ queryKey: ['scheme-planning-terms', activeOrg?.id, user?.id, workspaceGeneration, cohortSubjectId],
+    queryFn: () => schemesAPI.getPlanningTerms(cohortSubjectId!), enabled: Boolean(activeOrg && user && cohortSubjectId) });
 }

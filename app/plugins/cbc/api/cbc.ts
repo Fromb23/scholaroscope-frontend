@@ -511,9 +511,9 @@ export const bulkEvidenceAPI = {
 };
 
 export const cbcTeachingLoadAPI = {
-  myTeachingLoad: async () => {
+  myTeachingLoad: async (params?: import('@/app/core/lib/academicScope').OperationalScopeParams) => {
     const response = await apiClient.get<MyCBCTeachingLoad>(
-      '/cbc/teaching-sessions/my_teaching_load/'
+      '/cbc/teaching-sessions/my_teaching_load/', { params }
     );
     return response.data;
   },

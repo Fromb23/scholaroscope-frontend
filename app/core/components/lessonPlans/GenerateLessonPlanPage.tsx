@@ -1,5 +1,6 @@
 'use client';
 
+import { teachingContextLabel } from '@/app/core/lib/academicScope';
 import type { FormEvent } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -74,7 +75,7 @@ export function GenerateLessonPlanPage() {
         isSelfManagedTeachingAdmin,
         isLoading: assignmentsLoading,
         error: assignmentsError,
-    } = useInstructorCohortAccess();
+    } = useInstructorCohortAccess({ scope: 'current' });
     const {
         createLessonPlan,
         submitting: creatingLessonPlan,
@@ -138,10 +139,12 @@ export function GenerateLessonPlanPage() {
                 .filter((assignment) => (
                     assignment.cohort_subject_id
                     && assignment.subject_offering_status !== 'DROPPED_HISTORICAL'
+                    && assignment.is_current_year
+                    && assignment.year_readiness?.operationally_ready !== false
                 ))
                 .map((assignment) => ({
                     value: String(assignment.cohort_subject_id),
-                    label: `${assignment.cohort_name} • ${assignment.subject_name}`,
+                    label: teachingContextLabel(assignment),
                     curriculumId: assignment.curriculum_id ?? null,
                     curriculumType: assignment.curriculum_type ?? null,
                     cohortId: assignment.cohort_id,

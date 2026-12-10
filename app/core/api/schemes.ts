@@ -1,3 +1,4 @@
+import type { SchemeCommand, SchemeSuggestion, CurriculumRangeInput } from '@/app/core/types/schemes';
 import { apiClient } from '@/app/core/api/client';
 import { downloadBlob, getDownloadFileName, normalizeBlobError } from '@/app/core/api/downloads';
 import { withOperationalScope } from '@/app/core/lib/academicScope';
@@ -20,6 +21,8 @@ import type {
   SchemeApplication,
   CompatibleCohortSubject,
 } from '@/app/core/types/schemes';
+
+import type { Term } from '@/app/core/types/academic';
 
 export const SCHEMES_BASE_PATH = '/schemes';
 
@@ -90,6 +93,18 @@ export const schemesAPI = {
     return response.data;
   },
 
+  getContentSuggestions: async (cohortSubjectId: number): Promise<SchemeSuggestion[]> => {
+    return (await apiClient.get<SchemeSuggestion[]>(`${SCHEMES_BASE_PATH}/content-suggestions/`, { params: { cohort_subject_id: cohortSubjectId } })).data;
+  },
+  reviewScheme: async (id: number, command: SchemeCommand & { action: 'approve' | 'reopen' | 'adapt'; entry_ids?: number[]; curriculum_range?: CurriculumRangeInput }): Promise<SchemeOfWork> => {
+    return (await apiClient.post<SchemeOfWork>(`${SCHEMES_BASE_PATH}/${id}/review/`, command)).data;
+  },
+  getVersions: async (id: number): Promise<Array<{ revision: number; snapshot: SchemeOfWork }>> => {
+    return (await apiClient.get<Array<{ revision: number; snapshot: SchemeOfWork }>>(`${SCHEMES_BASE_PATH}/${id}/versions/`)).data;
+  },
+  prepareLesson: async (id: number, cohortSubject: number, operationId: string, expectedRevision: number): Promise<{ id: number }> => {
+    return (await apiClient.post<{ id: number }>(`${SCHEMES_BASE_PATH}/entries/${id}/prepare-lesson/`, { cohort_subject: cohortSubject, operation_id: operationId, expected_revision: expectedRevision })).data;
+  },
   getScheme: async (id: number): Promise<SchemeOfWork> => {
     const response = await apiClient.get<SchemeOfWork>(`${SCHEMES_BASE_PATH}/${id}/`);
     return response.data;
@@ -107,15 +122,19 @@ export const schemesAPI = {
     return response.data;
   },
 
+  getPlanningTerms: async (cohortSubjectId: number): Promise<Term[]> =>
+    (await apiClient.get<Term[]>(`${SCHEMES_BASE_PATH}/planning-terms/`, { params: { cohort_subject_id: cohortSubjectId } })).data,
   getGenerationCompatibleCohortSubjects: async (
     cohortSubjectId: number,
     lessonsPerWeek?: number,
+    termId?: number,
   ): Promise<CompatibleCohortSubject[]> => {
     const response = await apiClient.get<CompatibleCohortSubject[]>(
       `${SCHEMES_BASE_PATH}/compatible-cohort-subjects/`,
       {
         params: {
           cohort_subject_id: cohortSubjectId,
+          ...(termId ? { term: termId } : {}),
           ...(lessonsPerWeek ? { lessons_per_week: lessonsPerWeek } : {}),
         },
       },
@@ -135,12 +154,12 @@ export const schemesAPI = {
     await apiClient.delete(`${SCHEMES_BASE_PATH}/${id}/applications/${applicationId}/`);
   },
 
-  updateScheme: async (id: number, payload: SchemeUpdatePayload): Promise<SchemeOfWork> => {
+  updateScheme: async (id: number, payload: SchemeUpdatePayload & SchemeCommand): Promise<SchemeOfWork> => {
     const response = await apiClient.patch<SchemeOfWork>(`${SCHEMES_BASE_PATH}/${id}/`, payload);
     return response.data;
   },
 
-  updateWeek: async (id: number, payload: SchemeWeekUpdatePayload): Promise<SchemeWeek> => {
+  updateWeek: async (id: number, payload: SchemeWeekUpdatePayload & SchemeCommand): Promise<SchemeWeek> => {
     const response = await apiClient.patch<SchemeWeek>(
       `${SCHEMES_BASE_PATH}/weeks/${id}/`,
       payload,
@@ -148,7 +167,7 @@ export const schemesAPI = {
     return response.data;
   },
 
-  updateEntry: async (id: number, payload: SchemeEntryUpdatePayload): Promise<SchemeEntry> => {
+  updateEntry: async (id: number, payload: SchemeEntryUpdatePayload & SchemeCommand): Promise<SchemeEntry> => {
     const response = await apiClient.patch<SchemeEntry>(
       `${SCHEMES_BASE_PATH}/entries/${id}/`,
       payload,

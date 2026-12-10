@@ -106,7 +106,7 @@ export function SessionForm({ currentYear }: SessionFormProps) {
     const router = useRouter();
     const { activeOperatingContext, capabilities } = useAuth();
     const { createSession } = useSessions();
-    const { cohortSubjectIds } = useInstructorCohortAccess();
+    const { cohortSubjectIds } = useInstructorCohortAccess({ scope: 'current' });
     const { curricula } = useCurricula();
 
     const cohortFilters = useMemo(

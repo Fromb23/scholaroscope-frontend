@@ -63,6 +63,7 @@ export interface LearningOutcome {
 }
 
 export interface CbcLessonPlanOutcomeOption {
+    is_operational_source?: boolean;
   plugin: 'cbc';
   outcome_id: number;
   code: string;
@@ -78,6 +79,7 @@ export interface CbcLessonPlanOutcomeOption {
   subject_profile: {
     id: number | null;
     name: string;
+    level?: string;
   };
 }
 
@@ -515,6 +517,7 @@ export interface OutcomeConfidence {
 }
 
 export interface CBCTeachingAssignment {
+  academic_year_id?: number;
   cohort_subject_id: number;
   cohort_id: number;
   cohort_name: string;

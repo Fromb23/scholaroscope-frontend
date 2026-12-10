@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Card } from '@/app/components/ui/Card';
 import { LoadingSpinner } from '@/app/components/ui/LoadingSpinner';
 import { Select } from '@/app/components/ui/Select';
@@ -19,18 +19,22 @@ function snapshot(outcome: CbcLessonPlanOutcomeOption): PlannedOutcome {
 }
 
 export function CbcLessonPlanOutcomeSelector({
-    cohortSubjectId, value, onChange,
+    cohortSubjectId, value, onChange, context,
 }: LessonPlanOutcomeSelectorProps) {
     const { data: outcomes = [], isLoading, error } = useCbcLessonPlanOutcomes(cohortSubjectId);
     const [strandId, setStrandId] = useState<number | ''>('');
     const [subStrandId, setSubStrandId] = useState<number | ''>('');
-    const strands = useMemo(() => Array.from(new Map(outcomes.map((item) => [
+    const [sourceProfileId, setSourceProfileId] = useState<number | null>(null);
+    const profiles = useMemo(() => Array.from(new Map(outcomes.map((item) => [item.subject_profile.id, item.subject_profile])).values()), [outcomes]);
+    const activeProfileId = sourceProfileId ?? value[0]?.subject_profile_id ?? context.operational_subject_profile_ids?.[0] ?? profiles[0]?.id;
+    const sourceOutcomes = useMemo(() => outcomes.filter((item) => item.subject_profile.id === activeProfileId), [outcomes, activeProfileId]);
+    const strands = useMemo(() => Array.from(new Map(sourceOutcomes.map((item) => [
         item.strand.id, { id: item.strand.id, name: item.strand.name },
-    ])).values()), [outcomes]);
-    const subStrands = useMemo(() => Array.from(new Map(outcomes
+    ])).values()), [sourceOutcomes]);
+    const subStrands = useMemo(() => Array.from(new Map(sourceOutcomes
         .filter((item) => item.strand.id === strandId)
         .map((item) => [item.sub_strand.id, { id: item.sub_strand.id, name: item.sub_strand.name }])
-    ).values()), [outcomes, strandId]);
+    ).values()), [sourceOutcomes, strandId]);
 
     useEffect(() => {
         const first = value[0];
@@ -39,7 +43,15 @@ export function CbcLessonPlanOutcomeSelector({
             setSubStrandId(first.sub_strand_id);
         }
     }, [value]);
-    useEffect(() => { setStrandId(''); setSubStrandId(''); onChange([]); }, [cohortSubjectId, onChange]);
+    const previousCohortSubjectId = useRef(cohortSubjectId);
+    useEffect(() => {
+        if (previousCohortSubjectId.current === cohortSubjectId) return;
+        previousCohortSubjectId.current = cohortSubjectId;
+        setSourceProfileId(null);
+        setStrandId('');
+        setSubStrandId('');
+        onChange([]);
+    }, [cohortSubjectId, onChange]);
 
     if (isLoading) return <LoadingSpinner message="Loading curriculum scope..." fullScreen={false} />;
     if (error) return <Card><p className="text-sm text-red-700">Curriculum scope could not be loaded.</p></Card>;
@@ -53,6 +65,11 @@ export function CbcLessonPlanOutcomeSelector({
                     </p>
                 </div>
                 <div className="grid gap-4 md:grid-cols-2">
+                    <Select label="Content source" value={activeProfileId ?? ''} options={profiles.map((profile) => ({
+                        value: profile.id ?? '', label: `${profile.name} · ${profile.level ?? ''}`,
+                    }))} onChange={(event) => {
+                        setSourceProfileId(Number(event.target.value)); setStrandId(''); setSubStrandId(''); onChange([]);
+                    }} />
                     <Select label="Strand" value={strandId} options={[
                         { value: '', label: 'Choose a strand' },
                         ...strands.map((item) => ({ value: item.id, label: item.name })),

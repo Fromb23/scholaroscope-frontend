@@ -1,5 +1,7 @@
 'use client';
 
+import { teachingContextLabel } from '@/app/core/lib/academicScope';
+import { useAcademicOptionScope } from '@/app/core/hooks/useAcademicOptionScope';
 import { resolveErrorMessage } from '@/app/core/errors';
 
 import { useEffect, useMemo, useState } from 'react';
@@ -289,7 +291,7 @@ export function SchemesPage() {
   const { curricula } = useCurricula();
   const { terms, loading: termsLoading } = useTerms();
   const { subjects } = useSubjects();
-  const { cohorts } = useCohorts();
+  const { cohorts } = useCohorts(useAcademicOptionScope('browse'));
   const { instructors } = useInstructors({ enabled: isInstitutionalAdminSupervisor });
   const selectedInstructorId = useMemo(() => {
     if (!instructorFilter.startsWith('id:')) {
@@ -335,7 +337,7 @@ export function SchemesPage() {
               id: assignment.cohort_subject_id as number,
               cohortId: assignment.cohort_id,
               cohortName: assignment.cohort_name,
-              label: `${assignment.cohort_name} - ${assignment.subject_name}`,
+              label: teachingContextLabel(assignment),
             },
           ])
       ).values()

@@ -22,10 +22,10 @@ function compact(value: Record<string, unknown>) {
 }
 
 export function useProjectDeployments(filters: ProjectFilters = {}) {
-  const { activeOrg } = useAuth();
+  const { activeOrg, user, activeOperatingContext, workspaceGeneration } = useAuth();
   const normalized = compact(filters as Record<string, unknown>);
   return useQuery({
-    queryKey: projectKeys.deployments(activeOrg?.id ?? null, normalized),
+    queryKey: [...projectKeys.deployments(activeOrg?.id ?? null, normalized), user?.id, activeOperatingContext, workspaceGeneration],
     queryFn: async () => unwrapProjectList(await projectsAPI.listDeployments(normalized)),
     enabled: Boolean(activeOrg),
     staleTime: 30_000,
@@ -33,10 +33,10 @@ export function useProjectDeployments(filters: ProjectFilters = {}) {
 }
 
 export function useProjectWorkspaces(filters: Record<string, unknown> = {}) {
-  const { activeOrg } = useAuth();
+  const { activeOrg, user, activeOperatingContext, workspaceGeneration } = useAuth();
   const normalized = compact(filters);
   return useQuery({
-    queryKey: projectKeys.workspaces(activeOrg?.id ?? null, normalized),
+    queryKey: [...projectKeys.workspaces(activeOrg?.id ?? null, normalized), user?.id, activeOperatingContext, workspaceGeneration],
     queryFn: async () => unwrapProjectList(await projectsAPI.listWorkspaces(normalized)),
     enabled: Boolean(activeOrg),
     staleTime: 30_000,
@@ -44,27 +44,27 @@ export function useProjectWorkspaces(filters: Record<string, unknown> = {}) {
 }
 
 export function useProjectWorkspace(definitionVersion: number | null) {
-  const { activeOrg } = useAuth();
+  const { activeOrg, user, activeOperatingContext, workspaceGeneration } = useAuth();
   return useQuery({
-    queryKey: projectKeys.workspace(activeOrg?.id ?? null, definitionVersion),
+    queryKey: [...projectKeys.workspace(activeOrg?.id ?? null, definitionVersion), user?.id, activeOperatingContext, workspaceGeneration],
     queryFn: () => projectsAPI.getWorkspace(definitionVersion as number),
     enabled: Boolean(activeOrg && definitionVersion),
   });
 }
 
 export function useProjectDeployment(id: number | null) {
-  const { activeOrg } = useAuth();
+  const { activeOrg, user, activeOperatingContext, workspaceGeneration } = useAuth();
   return useQuery({
-    queryKey: projectKeys.detail(activeOrg?.id ?? null, id),
+    queryKey: [...projectKeys.detail(activeOrg?.id ?? null, id), user?.id, activeOperatingContext, workspaceGeneration],
     queryFn: () => projectsAPI.getDeployment(id as number),
     enabled: Boolean(activeOrg && id),
   });
 }
 
 export function useProjectGroup(deploymentId: number | null, groupId: number | null) {
-  const { activeOrg } = useAuth();
+  const { activeOrg, user, activeOperatingContext, workspaceGeneration } = useAuth();
   return useQuery({
-    queryKey: projectKeys.related(activeOrg?.id ?? null, deploymentId, `group-${groupId}`),
+    queryKey: [...projectKeys.related(activeOrg?.id ?? null, deploymentId, `group-${groupId}`), user?.id, activeOperatingContext, workspaceGeneration],
     queryFn: async () => {
       const group = await projectsAPI.getGroup(groupId as number);
       if (group.deployment !== deploymentId) throw new Error('Project group scope mismatch');
@@ -89,21 +89,21 @@ export function useProjectRelated(
   id: number | null,
   requested: ReadonlySet<ProjectRelatedResource>,
 ) {
-  const { activeOrg } = useAuth();
+  const { activeOrg, user, activeOperatingContext, workspaceGeneration } = useAuth();
   const organizationId = activeOrg?.id ?? null;
   const enabled = Boolean(organizationId && id);
   const participants = useQuery({
-    queryKey: projectKeys.related(organizationId, id, 'participants'),
+    queryKey: [...projectKeys.related(organizationId, id, 'participants'), user?.id, activeOperatingContext, workspaceGeneration],
     queryFn: () => projectsAPI.participants(id as number),
     enabled: enabled && requested.has('participants'),
   });
   const groups = useQuery({
-    queryKey: projectKeys.related(organizationId, id, 'groups'),
+    queryKey: [...projectKeys.related(organizationId, id, 'groups'), user?.id, activeOperatingContext, workspaceGeneration],
     queryFn: async () => unwrapProjectList(await projectsAPI.groups(id as number)),
     enabled: enabled && requested.has('groups'),
   });
   const historicalGroups = useQuery({
-    queryKey: projectKeys.related(organizationId, id, 'historical-groups'),
+    queryKey: [...projectKeys.related(organizationId, id, 'historical-groups'), user?.id, activeOperatingContext, workspaceGeneration],
     queryFn: async () => {
       const rows = unwrapProjectList(await projectsAPI.historicalGroups(id as number));
       return rows.filter((group) => group.lifecycle_state === 'HISTORICAL');
@@ -111,33 +111,33 @@ export function useProjectRelated(
     enabled: enabled && requested.has('historicalGroups'),
   });
   const evidence = useQuery({
-    queryKey: projectKeys.related(organizationId, id, 'evidence'),
+    queryKey: [...projectKeys.related(organizationId, id, 'evidence'), user?.id, activeOperatingContext, workspaceGeneration],
     queryFn: async () => unwrapProjectList(await projectsAPI.evidence(id as number)),
     enabled: enabled && requested.has('evidence'),
   });
   const evidenceTypes = useQuery({
-    queryKey: projectKeys.related(organizationId, id, 'evidence-type-contract'),
+    queryKey: [...projectKeys.related(organizationId, id, 'evidence-type-contract'), user?.id, activeOperatingContext, workspaceGeneration],
     queryFn: projectsAPI.evidenceTypeContract,
     enabled: enabled && requested.has('evidenceTypes'),
     staleTime: 5 * 60_000,
   });
   const evaluations = useQuery({
-    queryKey: projectKeys.related(organizationId, id, 'evaluations'),
+    queryKey: [...projectKeys.related(organizationId, id, 'evaluations'), user?.id, activeOperatingContext, workspaceGeneration],
     queryFn: async () => unwrapProjectList(await projectsAPI.evaluations(id as number)),
     enabled: enabled && requested.has('evaluations'),
   });
   const results = useQuery({
-    queryKey: projectKeys.related(organizationId, id, 'results'),
+    queryKey: [...projectKeys.related(organizationId, id, 'results'), user?.id, activeOperatingContext, workspaceGeneration],
     queryFn: () => projectsAPI.results(id as number),
     enabled: enabled && requested.has('results'),
   });
   const checklist = useQuery({
-    queryKey: projectKeys.related(organizationId, id, 'checklist'),
+    queryKey: [...projectKeys.related(organizationId, id, 'checklist'), user?.id, activeOperatingContext, workspaceGeneration],
     queryFn: () => projectsAPI.checklist(id as number),
     enabled: enabled && requested.has('checklist'),
   });
   const observations = useQuery({
-    queryKey: projectKeys.related(organizationId, id, 'class-observations'),
+    queryKey: [...projectKeys.related(organizationId, id, 'class-observations'), user?.id, activeOperatingContext, workspaceGeneration],
     queryFn: async () => unwrapProjectList(await projectsAPI.classObservations(id as number)),
     enabled: enabled && requested.has('observations'),
   });
@@ -155,7 +155,7 @@ export function useProjectRelated(
 }
 
 export function useProjectAction(deploymentId: number) {
-  const { activeOrg } = useAuth();
+  const { activeOrg, user, activeOperatingContext, workspaceGeneration } = useAuth();
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({
@@ -181,7 +181,7 @@ export function useProjectAction(deploymentId: number) {
     onError: async () => {
       // A lifecycle conflict can mean another actor changed the authoritative row.
       await queryClient.invalidateQueries({
-        queryKey: projectKeys.detail(activeOrg?.id ?? null, deploymentId),
+        queryKey: [...projectKeys.detail(activeOrg?.id ?? null, deploymentId), user?.id, activeOperatingContext, workspaceGeneration],
         exact: true,
       });
     },
@@ -189,7 +189,7 @@ export function useProjectAction(deploymentId: number) {
 }
 
 export function useProjectCatchUpReview(deploymentId: number, participantId: number | null) {
-  const { activeOrg } = useAuth();
+  const { activeOrg, user, activeOperatingContext, workspaceGeneration } = useAuth();
   const queryClient = useQueryClient();
   const queryKey = projectKeys.related(
     activeOrg?.id ?? null,
@@ -207,7 +207,7 @@ export function useProjectCatchUpReview(deploymentId: number, participantId: num
     onSuccess: async (data) => {
       queryClient.setQueryData(queryKey, data);
       await queryClient.invalidateQueries({
-        queryKey: projectKeys.related(activeOrg?.id ?? null, deploymentId, 'participants'),
+        queryKey: [...projectKeys.related(activeOrg?.id ?? null, deploymentId, 'participants'), user?.id, activeOperatingContext, workspaceGeneration],
       });
     },
   });
@@ -215,17 +215,17 @@ export function useProjectCatchUpReview(deploymentId: number, participantId: num
 }
 
 export function useProjectCatalogue(filters: Record<string, unknown> = {}) {
-  const { activeOrg } = useAuth();
+  const { activeOrg, user, activeOperatingContext, workspaceGeneration } = useAuth();
   const normalized = compact(filters);
   return useQuery({
-    queryKey: projectKeys.catalogue(activeOrg?.id ?? null, normalized),
+    queryKey: [...projectKeys.catalogue(activeOrg?.id ?? null, normalized), user?.id, activeOperatingContext, workspaceGeneration],
     queryFn: async () => unwrapProjectList(await projectsAPI.catalogue(normalized)),
     enabled: Boolean(activeOrg),
   });
 }
 
 export function useRegisterOfficialProject(definitionVersion: number | null) {
-  const { activeOrg } = useAuth();
+  const { activeOrg, user, activeOperatingContext, workspaceGeneration } = useAuth();
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({
@@ -238,7 +238,7 @@ export function useRegisterOfficialProject(definitionVersion: number | null) {
     onSuccess: (response) => {
       response.deployments.forEach((deployment) => {
         queryClient.setQueryData(
-          projectKeys.detail(activeOrg?.id ?? null, deployment.id),
+          [...projectKeys.detail(activeOrg?.id ?? null, deployment.id), user?.id, activeOperatingContext, workspaceGeneration],
           deployment,
         );
       });
@@ -250,9 +250,9 @@ export function useRegisterOfficialProject(definitionVersion: number | null) {
 }
 
 export function useProjectImports() {
-  const { activeOrg } = useAuth();
+  const { activeOrg, user, activeOperatingContext, workspaceGeneration } = useAuth();
   return useQuery({
-    queryKey: projectKeys.imports(activeOrg?.id ?? null),
+    queryKey: [...projectKeys.imports(activeOrg?.id ?? null), user?.id, activeOperatingContext, workspaceGeneration],
     queryFn: async () => unwrapProjectList(await projectsAPI.imports()),
     enabled: Boolean(activeOrg),
   });
@@ -264,7 +264,7 @@ export function useProjectMutationInvalidation() {
 }
 
 export function useProjectResourceMutations(deploymentId: number) {
-  const { activeOrg } = useAuth();
+  const { activeOrg, user, activeOperatingContext, workspaceGeneration } = useAuth();
   const queryClient = useQueryClient();
   const invalidate = useProjectMutationInvalidation();
   const options = { onSettled: () => invalidate() };
@@ -316,7 +316,7 @@ export function useProjectResourceMutations(deploymentId: number) {
       mutationFn: (taskId: number) => projectsAPI.activateTask(deploymentId, taskId),
       onSuccess: async () => {
         await queryClient.invalidateQueries({
-          queryKey: projectKeys.detail(activeOrg?.id ?? null, deploymentId),
+          queryKey: [...projectKeys.detail(activeOrg?.id ?? null, deploymentId), user?.id, activeOperatingContext, workspaceGeneration],
           refetchType: 'active',
         });
       },
@@ -449,9 +449,9 @@ export function useProjectResourceMutations(deploymentId: number) {
 }
 
 export function useMissingProjectStreams(definitionVersion: number | null) {
-  const { activeOrg } = useAuth();
+  const { activeOrg, user, activeOperatingContext, workspaceGeneration } = useAuth();
   return useQuery({
-    queryKey: projectKeys.related(activeOrg?.id ?? null, definitionVersion, 'missing-streams'),
+    queryKey: [...projectKeys.related(activeOrg?.id ?? null, definitionVersion, 'missing-streams'), user?.id, activeOperatingContext, workspaceGeneration],
     queryFn: () => projectsAPI.missingStreams(definitionVersion as number),
     enabled: Boolean(activeOrg && definitionVersion),
   });
