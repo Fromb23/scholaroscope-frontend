@@ -74,6 +74,8 @@ export interface SchemeApplication {
     is_origin: boolean;
     applied_at: string;
     detached_at: string | null;
+    teaching_assignment_source?: string;
+    teaching_assignment_source_id?: number | null;
     cohort_name_snapshot: string;
     subject_name_snapshot: string;
     teacher_name_snapshot: string;
