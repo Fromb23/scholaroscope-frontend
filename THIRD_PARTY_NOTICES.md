@@ -16,10 +16,8 @@ The audit read exact versions and declared licences from `package-lock.json`:
 
 | Component | Resolved version | Declared licence |
 |---|---:|---|
-| `@sentry/nextjs` | 10.40.0 | MIT |
 | `@tanstack/react-query` | 5.91.3 | MIT |
 | `axios` | 1.13.2 | MIT |
-| `eslint-plugin-prettier` | 5.5.5 | MIT |
 | `lucide-react` | 0.562.0 | ISC |
 | `next` | 16.1.3 | MIT |
 | `react` | 19.2.3 | MIT |

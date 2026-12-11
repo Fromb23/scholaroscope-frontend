@@ -32,7 +32,6 @@ import {
     getLessonPlanTeacherLabel,
     sortLessonPlans,
     type LessonPlanGroup,
-    type LessonPlanGroupSection,
 } from '@/app/core/lib/lessonPlanGrouping';
 import { resolveLessonPlanLifecycleActions } from '@/app/core/lib/lessonPlanLifecycleActions';
 import { useCurricula, useTerms, useSubjects } from '@/app/core/hooks/useAcademic';
@@ -133,98 +132,6 @@ function buildLessonPlanGroups(
     showInstructorContext = true,
 ): LessonPlanGroup[] {
     return buildSharedLessonPlanGroups(lessonPlans, groupingMode, showInstructorContext);
-}
-
-export function buildLegacyLessonPlanGroups(
-    lessonPlans: LessonPlan[],
-    groupingMode: AdminGroupingMode,
-    showInstructorContext = true,
-): LessonPlanGroup[] {
-    const groups = new Map<string, {
-        label: string;
-        description: string;
-        itemCount: number;
-        sections: Map<string, LessonPlanGroupSection>;
-    }>();
-
-    lessonPlans.forEach((lessonPlan) => {
-        const cohortLabel = lessonPlan.cohort_name?.trim() || 'Unassigned class';
-        const subjectLabel = lessonPlan.subject_name?.trim() || 'Unassigned subject';
-        const instructorLabel = teacherLabel(lessonPlan);
-        let groupKey = `cohort:${lessonPlan.cohort ?? cohortLabel}`;
-        let groupLabel = cohortLabel;
-        let groupDescription = "Class view starts from learners' classroom context.";
-        let sectionKey = `subject:${lessonPlan.subject ?? subjectLabel}`;
-        let sectionLabel = subjectLabel;
-        let sectionDescription = showInstructorContext
-            ? `${instructorLabel} ownership stays visible on each lesson plan card.`
-            : 'Lesson plans for this class subject.';
-
-        if (groupingMode === 'instructor') {
-            groupKey = `teacher:${lessonPlan.teacher ?? instructorLabel}`;
-            groupLabel = instructorLabel;
-            groupDescription = 'Instructor view starts from teacher workload.';
-            sectionKey = `class-subject:${lessonPlan.cohort ?? cohortLabel}:${lessonPlan.subject ?? subjectLabel}`;
-            sectionLabel = `${cohortLabel} · ${subjectLabel}`;
-            sectionDescription = 'Class and subject context for this instructor.';
-        } else if (groupingMode === 'subject') {
-            groupKey = `subject:${lessonPlan.subject ?? subjectLabel}`;
-            groupLabel = subjectLabel;
-            groupDescription = 'Subject view highlights where the teaching load sits across classes.';
-            sectionKey = `class-teacher:${lessonPlan.cohort ?? cohortLabel}:${lessonPlan.teacher ?? instructorLabel}`;
-            sectionLabel = `${cohortLabel} · ${instructorLabel}`;
-            sectionDescription = showInstructorContext
-                ? 'Class and instructor context for this subject.'
-                : 'Class context for this subject.';
-        }
-
-        if (!groups.has(groupKey)) {
-            groups.set(groupKey, {
-                label: groupLabel,
-                description: groupDescription,
-                itemCount: 0,
-                sections: new Map<string, LessonPlanGroupSection>(),
-            });
-        }
-
-        const group = groups.get(groupKey);
-        if (!group) {
-            return;
-        }
-
-        group.itemCount += 1;
-
-        if (!group.sections.has(sectionKey)) {
-            group.sections.set(sectionKey, {
-                key: sectionKey,
-                label: sectionLabel,
-                description: sectionDescription,
-                items: [],
-            });
-        }
-
-        const section = group.sections.get(sectionKey);
-        if (!section) {
-            return;
-        }
-
-        section.items.push(lessonPlan);
-    });
-
-    return Array.from(groups.entries())
-        .map(([key, group]) => ({
-            key,
-            label: group.label,
-            description: group.description,
-            itemCount: group.itemCount,
-            sections: Array.from(group.sections.values())
-                .map((section) => ({
-                    ...section,
-                    items: sortLessonPlans(section.items),
-                }))
-                .sort((left, right) => left.label.localeCompare(right.label)),
-        }))
-        .sort((left, right) => left.label.localeCompare(right.label));
 }
 
 function LessonPlanActions({
