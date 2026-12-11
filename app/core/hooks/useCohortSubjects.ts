@@ -4,7 +4,7 @@ import { academicKeys } from '@/app/core/lib/queryKeys';
 import { useAuth } from '@/app/context/AuthContext';
 import type { CohortSubject } from '@/app/core/types/academic';
 
-export interface CohortSubjectExtended extends CohortSubject {
+interface CohortSubjectExtended extends CohortSubject {
   academic_year?: number;
   is_current_year?: boolean;
 }

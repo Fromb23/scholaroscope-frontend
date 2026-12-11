@@ -49,7 +49,7 @@ export interface TeachingActionItem {
     assessmentScore?: AssessmentScore;
 }
 
-export interface TeachingActionQueueInput {
+interface TeachingActionQueueInput {
     sessions?: Session[];
     sessionReminders?: SessionLifecycleReminder[];
     assignmentWork?: AssignmentTeachingTodayItem[];
@@ -807,9 +807,7 @@ export function getSessionTeachingObjectKey(sessionId: number): string {
     return sessionObjectKey(sessionId);
 }
 
-export function getAssignmentTeachingObjectKey(assignmentId: number): string {
-    return assignmentObjectKey(assignmentId);
-}
+
 
 export function getAssessmentTeachingObjectKey(assessmentId: number | string): string {
     return assessmentObjectKey(assessmentId);

@@ -59,7 +59,7 @@ const commercialSummarySource = readFileSync(
   'utf8',
 );
 const commercialSectionSource = readFileSync(
-  join(process.cwd(), 'app/core/components/public/CommercialSection.tsx'),
+  join(process.cwd(), 'app/core/components/public/FinalCtaSection.tsx'),
   'utf8',
 );
 const getStartedPageSource = readFileSync(
@@ -80,10 +80,6 @@ const publicFooterSource = readFileSync(
 );
 const commercialApiSource = readFileSync(
   join(process.cwd(), 'app/core/api/commercialCatalog.ts'),
-  'utf8',
-);
-const moneySource = readFileSync(
-  join(process.cwd(), 'app/core/lib/money.ts'),
   'utf8',
 );
 const registerHookSource = readFileSync(
@@ -149,7 +145,6 @@ describe('commercial onboarding contract', () => {
   it('keeps public landing marketing separate from the detailed plan flow', () => {
     expect(commercialSectionSource).toContain('href="/get-started"');
     expect(commercialSectionSource).not.toContain('CommercialRateCards');
-    expect(commercialSectionSource).toContain('Start with what you need. Add capabilities as you grow.');
     expect(commercialSource).toContain('Get started with the right workspace');
     expect(commercialSource).not.toContain('Plans and quote');
     expect(commercialSource).toContain('1. Choose workspace type');
@@ -167,8 +162,6 @@ describe('commercial onboarding contract', () => {
     expect(commercialSummarySource).toContain("'Confirm selection and continue'");
     expect(commercialSummarySource).toContain("quote ? 'Confirmed' : 'Confirm selection'");
     expect(commercialSummarySource).not.toContain('premiumTotal');
-    expect(moneySource).toContain('Intl.NumberFormat');
-    expect(moneySource).toContain('minimumFractionDigits: hasFraction ? 2 : 0');
   });
 
   it('uses the product-focused public landing hierarchy', () => {

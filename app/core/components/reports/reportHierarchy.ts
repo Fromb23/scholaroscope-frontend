@@ -10,7 +10,7 @@ import {
   Users,
 } from 'lucide-react';
 
-export interface ReportHierarchyItem {
+interface ReportHierarchyItem {
   key: string;
   name: string;
   href: string;
@@ -19,7 +19,7 @@ export interface ReportHierarchyItem {
   group: 'primary' | 'secondary' | 'maintenance';
 }
 
-export interface ReportHierarchyStep {
+interface ReportHierarchyStep {
   level: string;
   question: string;
 }

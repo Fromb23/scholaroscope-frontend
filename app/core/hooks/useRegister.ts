@@ -19,7 +19,7 @@ import {
     type FormFieldErrors,
 } from '@/app/core/forms';
 
-export interface RegisterForm {
+interface RegisterForm {
     first_name: string;
     last_name: string;
     email: string;
@@ -28,10 +28,10 @@ export interface RegisterForm {
     org_type: WorkspaceMode;
 }
 
-export type RegisterField = 'first_name' | 'last_name' | 'email' | 'password' | 'workspace_name';
-export type RegisterFieldErrors = FormFieldErrors<RegisterField>;
+type RegisterField = 'first_name' | 'last_name' | 'email' | 'password' | 'workspace_name';
+type RegisterFieldErrors = FormFieldErrors<RegisterField>;
 
-export interface SuspendedOrg {
+interface SuspendedOrg {
     id: number;
     name: string;
     slug: string;

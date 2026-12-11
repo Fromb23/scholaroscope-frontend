@@ -9,7 +9,7 @@ import { useMyTeachingLoad } from '@/app/core/hooks/useInstructorCohortAccess';
 
 export type InstructorAcademicYearFilterMode = 'id' | 'name' | 'none';
 
-export type InstructorMyCohort = Record<string, unknown> & {
+type InstructorMyCohort = Record<string, unknown> & {
     id: number;
     name: string;
     curriculum_id: number | null;

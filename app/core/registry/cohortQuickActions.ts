@@ -6,7 +6,7 @@ interface SearchParamsLike {
     get: (key: string) => string | null;
 }
 
-export interface CohortQuickActionArgs {
+interface CohortQuickActionArgs {
     searchParams: SearchParamsLike;
     curricula: Curriculum[];
     selectedCurriculumId?: number;
@@ -20,7 +20,7 @@ export interface CohortQuickActionArgs {
     updateFilters: (updates: { curriculum?: string }) => void;
 }
 
-export interface CohortQuickActionState {
+interface CohortQuickActionState {
     isActive: boolean;
     returnTo: string | null;
     curriculum: Curriculum | null;

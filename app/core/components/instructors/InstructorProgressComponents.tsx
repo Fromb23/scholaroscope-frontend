@@ -32,7 +32,7 @@ interface SessionGroup {
     sessions: Session[];
 }
 
-export interface PlanningReviewScope {
+interface PlanningReviewScope {
     startDate: string;
     endDate: string;
     termId?: number;

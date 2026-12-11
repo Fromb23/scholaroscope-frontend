@@ -24,13 +24,13 @@ export interface UserProfile {
     last_login: string | null;
 }
 
-export interface ProfileUpdatePayload {
+interface ProfileUpdatePayload {
     first_name?: string;
     last_name?: string;
     phone?: string;
 }
 
-export interface ChangePasswordPayload {
+interface ChangePasswordPayload {
     old_password: string;
     new_password: string;
     new_password2: string;

@@ -1,18 +1,18 @@
 import type { LessonPlanStatus } from '@/app/core/types/lessonPlans';
 
-export type LessonPlanPrimaryAction =
+type LessonPlanPrimaryAction =
   | 'review'
   | 'schedule'
   | 'openScheduledLesson'
   | null;
 
-export interface LessonPlanLifecycleActionContext {
+interface LessonPlanLifecycleActionContext {
   status: LessonPlanStatus;
   canCreateTeachingRecords: boolean;
   hasScheduledSession?: boolean;
 }
 
-export interface LessonPlanLifecycleActions {
+interface LessonPlanLifecycleActions {
   canReview: boolean;
   canEdit: boolean;
   canSchedule: boolean;

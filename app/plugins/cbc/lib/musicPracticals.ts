@@ -1,39 +1,14 @@
 import type {
-    MusicEvidenceCategory,
-    MusicEvidenceType,
-    MusicPracticalLearnerRow,
+MusicEvidenceCategory,MusicPracticalLearnerRow
 } from '@/app/core/types/session';
 
 const CBC_CURRICULUM_TYPES = new Set(['CBE', 'CBC']);
 const MUSIC_SUBJECT_CODE = 'MUSIC';
 const MUSIC_SUBJECT_NAME = 'music';
 
-export const MUSIC_PRACTICAL_EVIDENCE_TYPES: MusicEvidenceType[] = [
-    'REHEARSAL_LOG',
-    'PERFORMANCE_RECORDING',
-    'VOCAL_TECHNIQUE',
-    'INSTRUMENTAL_TECHNIQUE',
-    'RHYTHM_ACCURACY',
-    'PITCH_ACCURACY',
-    'EXPRESSION_INTERPRETATION',
-    'ENSEMBLE_PARTICIPATION',
-    'COMPOSITION_OR_ARRANGEMENT',
-    'NOTATION_OR_SCORE',
-    'LISTENING_RESPONSE',
-    'SELF_ASSESSMENT',
-    'PEER_FEEDBACK',
-    'TEACHER_OBSERVATION',
-    'PORTFOLIO_ENTRY',
-];
 
-export const MUSIC_PRACTICAL_MATRIX_COLUMNS: MusicEvidenceCategory[] = [
-    'performance',
-    'technique',
-    'rhythm_pitch',
-    'expression',
-    'notation',
-    'reflection',
-];
+
+
 
 function normalizeValue(value: string | null | undefined): string {
     return String(value ?? '')
@@ -42,7 +17,7 @@ function normalizeValue(value: string | null | undefined): string {
         .replace(/\s+/g, ' ');
 }
 
-export function isMusicSubject(subject: {
+function isMusicSubject(subject: {
     subject_code?: string | null;
     subject_name?: string | null;
 }): boolean {

@@ -7,7 +7,7 @@
 
 'use client';
 
-import { createContext, useContext, useState, useCallback, type ReactNode } from 'react';
+import { createContext,useState,useCallback,type ReactNode } from 'react';
 
 interface CambridgeContextType {
   selectedNormalizedSubjectId: number | null;
@@ -33,10 +33,4 @@ export function CambridgeProvider({ children }: { children: ReactNode }) {
       {children}
     </CambridgeContext.Provider>
   );
-}
-
-export function useCambridgeContext() {
-  const ctx = useContext(CambridgeContext);
-  if (!ctx) throw new Error('useCambridgeContext must be used within CambridgeProvider');
-  return ctx;
 }

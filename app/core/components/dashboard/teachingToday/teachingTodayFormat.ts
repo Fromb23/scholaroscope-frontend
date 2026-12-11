@@ -126,7 +126,7 @@ export function formatShortDateKey(value: string): string {
     });
 }
 
-export function formatTime(value: string | null): string {
+function formatTime(value: string | null): string {
     if (!value) return 'TBA';
 
     const parsed = new Date(`1970-01-01T${value}`);

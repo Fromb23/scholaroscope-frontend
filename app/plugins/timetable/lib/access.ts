@@ -10,7 +10,7 @@ type TimetableCapabilities = {
   };
 } | null | undefined;
 
-export const TIMETABLE_PERMISSIONS = {
+const TIMETABLE_PERMISSIONS = {
   viewOwn: 'timetable.view_own',
   viewWorkspace: 'timetable.view_workspace',
   manage: 'timetable.manage',
@@ -25,7 +25,7 @@ function getCapability(
     ?? null;
 }
 
-export function hasTimetableCapability(
+function hasTimetableCapability(
   capabilities: TimetableCapabilities,
   capabilityKey: 'timetable.enabled' | 'timetable.learning' | 'timetable.print',
 ): boolean {

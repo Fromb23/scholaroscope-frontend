@@ -128,7 +128,7 @@ function projectionFrom(params: URLSearchParams, fallback: ReportProjection): Re
   return LEGACY_PROJECTIONS[requested] ?? fallback;
 }
 
-export function canonicalReportPath(object: ReportObject): string {
+function canonicalReportPath(object: ReportObject): string {
   switch (object.type) {
     case 'workspace': return '/reports';
     case 'cohort': return `/reports/cohorts/${object.cohortId}`;
@@ -141,7 +141,7 @@ export function canonicalReportPath(object: ReportObject): string {
   }
 }
 
-export function isProjectionAllowed(object: ReportObject, projection: ReportProjection): boolean {
+function isProjectionAllowed(object: ReportObject, projection: ReportProjection): boolean {
   return OBJECT_PROJECTIONS[object.type].has(projection);
 }
 
@@ -224,7 +224,7 @@ function setText(params: URLSearchParams, key: string, value?: string): void {
   if (value?.trim()) params.set(key, value.trim());
 }
 
-export function serializeReportIntent(intent: ReportIntent): URLSearchParams {
+function serializeReportIntent(intent: ReportIntent): URLSearchParams {
   const params = new URLSearchParams();
   params.set('projection', intent.projection);
   setPositive(params, 'curriculum', intent.period?.curriculumId);

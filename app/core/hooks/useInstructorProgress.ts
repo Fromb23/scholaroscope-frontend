@@ -14,12 +14,12 @@ import { schemesAPI } from '@/app/core/api/schemes';
 import type { Session } from '@/app/core/types/session';
 import type { InstructorSchemeDrilldownItem } from '@/app/core/types/schemes';
 
-export interface SessionStats {
+interface SessionStats {
     total: number;
     thisMonth: number;
 }
 
-export interface AttendanceStats {
+interface AttendanceStats {
     total: number;
     present: number;
     absent: number;
@@ -32,7 +32,7 @@ export interface InstructorProgressScope {
     cohortId?: number;
 }
 
-export interface InstructorProgressSectionErrors {
+interface InstructorProgressSectionErrors {
     sessions: string | null;
     schemes: string | null;
 }
@@ -74,7 +74,7 @@ function getTeachingAssignmentIdentityValue(assignment: TeachingAssignmentIdenti
     );
 }
 
-export function getTeachingAssignmentKey(assignment: TeachingAssignmentIdentity) {
+function getTeachingAssignmentKey(assignment: TeachingAssignmentIdentity) {
     const source =
         normalizeTeachingSource(assignment.source) ||
         normalizeTeachingSource(assignment.subject_source) ||

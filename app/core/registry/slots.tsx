@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext } from 'react';
+import { createContext } from 'react';
 
 type SlotMap = Record<string, React.ReactNode>;
 
@@ -25,23 +25,3 @@ export function RegistrySlotProvider({ children }: { children: React.ReactNode }
 }
 
 // Explicit provider for cases where the caller owns the slot map directly.
-export function SlotProvider({
-    slots,
-    children,
-}: {
-    slots: SlotMap;
-    children: React.ReactNode;
-}) {
-    return <SlotContext.Provider value={slots}>{children}</SlotContext.Provider>;
-}
-
-export function Slot({
-    name,
-    children,
-}: {
-    name: string;
-    children?: React.ReactNode;
-}) {
-    const slots = useContext(SlotContext);
-    return <>{slots[name] ?? children ?? null}</>;
-}

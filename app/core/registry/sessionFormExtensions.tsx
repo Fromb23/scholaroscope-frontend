@@ -3,7 +3,7 @@ import type { ComponentType } from 'react';
 import type { Curriculum, Term } from '@/app/core/types/academic';
 import type { CohortSubjectOption, SessionFormData } from '@/app/core/types/session';
 
-export interface SessionFormExtensionContext {
+interface SessionFormExtensionContext {
     formData: SessionFormData;
     selectedSubjectOption: CohortSubjectOption | null;
     selectedCurriculum: Curriculum | null;
@@ -18,7 +18,7 @@ export interface SessionFormExtensionComponentProps extends SessionFormExtension
     ) => void;
 }
 
-export interface SessionFormExtension {
+interface SessionFormExtension {
     key: string;
     priority?: number;
     supports: (context: SessionFormExtensionContext) => boolean;
@@ -35,10 +35,4 @@ export function registerSessionFormExtension(extension: SessionFormExtension): v
 
     _extensions.push(extension);
     _extensions.sort((left, right) => (left.priority ?? 100) - (right.priority ?? 100));
-}
-
-export function getSessionFormExtensions(
-    context: SessionFormExtensionContext,
-): SessionFormExtension[] {
-    return _extensions.filter((extension) => extension.supports(context));
 }

@@ -1,24 +1,14 @@
 'use client';
 
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect,useState,type FormEvent } from 'react';
 import Modal from '@/app/components/ui/Modal';
 import { Button } from '@/app/components/ui/Button';
 import { Select } from '@/app/components/ui/Select';
 import { useTypeToConfirm } from '@/app/core/hooks/useTypeToConfirm';
 import {
-    LearnerDeleteEligibility,
-    StudentCohortEnrollment,
-    StudentStatuses,
+LearnerDeleteEligibility,StudentStatuses
 } from '@/app/core/types/student';
 
-const END_REASONS = [
-    { value: 'COMPLETED', label: 'Completed Cohort' },
-    { value: 'GRADUATED', label: 'Graduated' },
-    { value: 'TRANSFERRED', label: 'Transferred to Another Cohort' },
-    { value: 'WRONG_ASSIGNMENT', label: 'Wrong Assignment (Admin Correction)' },
-    { value: 'WITHDRAWN', label: 'Withdrawn from Cohort' },
-    { value: 'PROMOTED', label: 'Promoted to Next Level' },
-];
 
 function todayIso(): string {
     return new Date().toISOString().slice(0, 10);
@@ -218,87 +208,8 @@ export function EnrollModal({
     );
 }
 
-// ── Transfer Modal ────────────────────────────────────────────────────────
 
-// ── Unenroll Modal ────────────────────────────────────────────────────────
 
-interface UnenrollModalProps {
-    isOpen: boolean;
-    onClose: () => void;
-    onSubmit: (data: { end_reason: string; effective_to: string; notes: string }) => Promise<void>;
-    enrollment: StudentCohortEnrollment | null;
-    studentName: string;
-    activeSubjectNames: string[];
-    loading: boolean;
-}
-
-export function UnenrollModal({
-    isOpen,
-    onClose,
-    onSubmit,
-    enrollment,
-    studentName,
-    activeSubjectNames,
-    loading,
-}: UnenrollModalProps) {
-    const [endReason, setEndReason] = useState('');
-    const [effectiveTo, setEffectiveTo] = useState(todayIso());
-    const [notes, setNotes] = useState('');
-
-    const handleSubmit = async (e: FormEvent) => {
-        e.preventDefault();
-        await onSubmit({ end_reason: endReason, effective_to: effectiveTo, notes });
-        setEndReason('');
-        setEffectiveTo(todayIso());
-        setNotes('');
-        onClose();
-    };
-
-    return (
-        <Modal isOpen={isOpen} onClose={onClose} title="Unenroll Learner">
-            <form onSubmit={handleSubmit} className="space-y-4">
-                <ImpactSummary
-                    currentCohort={enrollment?.cohort_name}
-                    subjectNames={activeSubjectNames}
-                    attendanceText="The learner leaves the active class list after the effective date. Historical attendance and reports remain available."
-                />
-                <p className="text-sm text-gray-700">
-                    Learner: <strong>{studentName}</strong>
-                </p>
-                <Select
-                    label="Reason"
-                    value={endReason}
-                    onChange={e => setEndReason(e.target.value)}
-                    required
-                    options={[{ value: '', label: 'Select a reason' }, ...END_REASONS]}
-                />
-                <div>
-                    <label className="mb-1 block text-sm font-medium text-gray-700">Effective Date</label>
-                    <input
-                        type="date"
-                        value={effectiveTo}
-                        onChange={e => setEffectiveTo(e.target.value)}
-                        required
-                        className="w-full rounded-lg border border-gray-300 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    />
-                </div>
-                <textarea
-                    value={notes}
-                    onChange={e => setNotes(e.target.value)}
-                    rows={3}
-                    className="w-full rounded-lg border border-gray-300 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    placeholder="Additional notes (optional)"
-                />
-                <div className="flex justify-end gap-2 pt-2">
-                    <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
-                    <Button type="submit" variant="danger" disabled={loading || !endReason || !effectiveTo}>
-                        {loading ? 'Unenrolling...' : 'Unenroll Learner'}
-                    </Button>
-                </div>
-            </form>
-        </Modal>
-    );
-}
 
 // ── Delete Workflow Modal ─────────────────────────────────────────────────
 

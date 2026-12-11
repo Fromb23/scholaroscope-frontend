@@ -259,17 +259,3 @@ export const StudentStatuses = [
   { value: 'WITHDRAWN', label: 'Withdrawn' },
   { value: 'ARCHIVED', label: 'Archived' },
 ];
-
-export const EnrollmentTypes = [
-  { value: 'PRIMARY', label: 'Primary Enrollment' },
-  { value: 'ELECTIVE', label: 'Elective Subject' },
-  { value: 'REMEDIAL', label: 'Remedial Class' },
-  { value: 'ADVANCED', label: 'Advanced Placement' },
-  { value: 'TRANSFER', label: 'Transfer' },
-];
-
-export const TransferTypes = [
-  { value: 'UPGRADE', label: 'Upgrade to next level' },
-  { value: 'TRANSFER', label: 'Transfer to different cohort' },
-  { value: 'ADDITIONAL', label: 'Add additional cohort' },
-];

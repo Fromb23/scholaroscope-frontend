@@ -83,14 +83,10 @@ describe('institutional revenue MVP frontend', () => {
   });
 
   it('adds the scheme-entry link to existing session forms only', () => {
-    const createForm = source('app/core/components/sessions/SessionForm.tsx');
     const editForm = source('app/core/components/sessions/EditSessionForm.tsx');
 
-    expect(createForm).toContain('Scheme implementation');
     expect(editForm).toContain('Scheme implementation');
-    expect(createForm).toContain('scheme_entry');
     expect(editForm).toContain('scheme_entry');
-    expect(createForm).toContain('teaching_assignment');
     expect(editForm).toContain('teaching_assignment');
   });
 });

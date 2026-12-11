@@ -21,19 +21,3 @@ export function useModalState<T>(): UseModalStateReturn<T> {
         close: () => setTarget(null),
     };
 }
-
-// For modals that open without a target (e.g. create modal)
-interface UseFlagModalReturn {
-    isOpen: boolean;
-    open: () => void;
-    close: () => void;
-}
-
-export function useFlagModal(): UseFlagModalReturn {
-    const [isOpen, setIsOpen] = useState(false);
-    return {
-        isOpen,
-        open: () => setIsOpen(true),
-        close: () => setIsOpen(false),
-    };
-}

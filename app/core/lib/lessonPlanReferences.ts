@@ -5,32 +5,11 @@ import type {
     ReferencePagePayload,
 } from '@/app/core/types/lessonPlans';
 
-export function hasPositiveInteger(value: number | ''): value is number {
+function hasPositiveInteger(value: number | ''): value is number {
     return typeof value === 'number' && Number.isInteger(value) && value > 0;
 }
 
-export function emptyReferencePage(): ReferencePageInput {
-    return {
-        resource_title: '',
-        author: '',
-        publisher: '',
-        edition: '',
-        year: null,
-        resource_type: '',
-        chapter: '',
-        topic_label: '',
-        page_start: '',
-        page_end: '',
-        notes: '',
-        keywords: [],
-        strand_id: null,
-        strand_name: '',
-        sub_strand_id: null,
-        sub_strand_name: '',
-        outcome_id: null,
-        outcome_code: '',
-    };
-}
+
 
 export function referenceRecordToInput(
     reference: LessonPlanReferenceRecord,
@@ -57,7 +36,7 @@ export function referenceRecordToInput(
     };
 }
 
-export function isReferencePageStarted(reference: ReferencePageInput): boolean {
+function isReferencePageStarted(reference: ReferencePageInput): boolean {
     return (
         reference.resource_title.trim().length > 0
         || Boolean(reference.chapter?.trim())
@@ -77,7 +56,7 @@ export function isReferencePageComplete(reference: ReferencePageInput): boolean 
     );
 }
 
-export function normalizeReferencePage(
+function normalizeReferencePage(
     reference: ReferencePageInput,
     plannedOutcomes: Map<number, PlannedOutcome>,
 ): ReferencePageInput {
@@ -198,34 +177,5 @@ export function validateReferencePages(
     return {
         error: null,
         payload,
-    };
-}
-
-export function getReferenceOutcomeCoverage(
-    references: ReferencePageInput[],
-    plannedOutcomes: PlannedOutcome[],
-): {
-    completeReferenceCount: number;
-    coveredOutcomeIds: Set<number>;
-    missingOutcomes: PlannedOutcome[];
-} {
-    const coveredOutcomeIds = new Set<number>();
-    let completeReferenceCount = 0;
-
-    references.forEach((reference) => {
-        if (!isReferencePageComplete(reference) || !reference.outcome_id) {
-            return;
-        }
-
-        completeReferenceCount += 1;
-        coveredOutcomeIds.add(reference.outcome_id);
-    });
-
-    return {
-        completeReferenceCount,
-        coveredOutcomeIds,
-        missingOutcomes: plannedOutcomes.filter(
-            (outcome) => !coveredOutcomeIds.has(outcome.outcome_id),
-        ),
     };
 }

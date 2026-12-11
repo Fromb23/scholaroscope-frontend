@@ -13,9 +13,9 @@ describe('attendance learner subject options', () => {
     expect(source).toContain("updateQuery({ subject: null, cohortSubject: null, cohort_subject: null })");
   });
 
-  it('declares the learner subject options API endpoint', () => {
-    const source = readFileSync(join(process.cwd(), 'app/core/api/academic.ts'), 'utf8');
+  it('declares the active learner report scope endpoint', () => {
+    const source = readFileSync(join(process.cwd(), 'app/core/api/reporting.ts'), 'utf8');
 
-    expect(source).toContain('/academic/learners/${learnerId}/subject-options/');
+    expect(source).toContain('/reporting/learners/${learnerId}/available-scopes/');
   });
 });

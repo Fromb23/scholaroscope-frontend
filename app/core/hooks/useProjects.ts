@@ -1,11 +1,11 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation,useQuery,useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/app/context/AuthContext';
-import { projectsAPI, unwrapProjectList } from '@/app/core/api/projects';
+import { projectsAPI,unwrapProjectList } from '@/app/core/api/projects';
 import { projectKeys } from '@/app/core/lib/queryKeys';
 import { useProtectedCommand } from '@/app/core/hooks/useProtectedCommand';
-import type { ProjectClassObservation, ProjectFilters, ProjectTaskEvaluation, RegisterOfficialProjectPayload } from '@/app/core/types/projects';
+import type { ProjectClassObservation,ProjectTaskEvaluation,RegisterOfficialProjectPayload } from '@/app/core/types/projects';
 
 type ProjectProtectedCommand = {
   command: string;
@@ -21,16 +21,7 @@ function compact(value: Record<string, unknown>) {
   );
 }
 
-export function useProjectDeployments(filters: ProjectFilters = {}) {
-  const { activeOrg, user, activeOperatingContext, workspaceGeneration } = useAuth();
-  const normalized = compact(filters as Record<string, unknown>);
-  return useQuery({
-    queryKey: [...projectKeys.deployments(activeOrg?.id ?? null, normalized), user?.id, activeOperatingContext, workspaceGeneration],
-    queryFn: async () => unwrapProjectList(await projectsAPI.listDeployments(normalized)),
-    enabled: Boolean(activeOrg),
-    staleTime: 30_000,
-  });
-}
+
 
 export function useProjectWorkspaces(filters: Record<string, unknown> = {}) {
   const { activeOrg, user, activeOperatingContext, workspaceGeneration } = useAuth();

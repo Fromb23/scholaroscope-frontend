@@ -93,7 +93,6 @@ const statsUsageFiles = walk('app').filter((relativePath) => {
   const normalizedPath = normalizePath(relativePath);
   if (!normalizedPath.endsWith('.tsx')) return false;
   if (normalizedPath === statsCardPath) return false;
-  if (normalizedPath === 'app/core/components/DesktopOnly.tsx') return false;
   return read(relativePath).includes('<StatsCard');
 });
 

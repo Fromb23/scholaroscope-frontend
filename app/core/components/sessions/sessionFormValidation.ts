@@ -1,7 +1,7 @@
 import type { FormFieldErrors } from '@/app/core/forms';
 import type { CohortSubjectOption, SessionFormData } from '@/app/core/types/session';
 
-export type SessionCreateField =
+type SessionCreateField =
   | 'cohort'
   | 'cohort_subject'
   | 'session_date'
@@ -12,7 +12,7 @@ export type SessionCreateField =
   | 'venue'
   | string;
 
-export interface SessionCreateValidationArgs {
+interface SessionCreateValidationArgs {
   formData: SessionFormData;
   selectedCohort: number;
   selectedSubjectOption: CohortSubjectOption | null;

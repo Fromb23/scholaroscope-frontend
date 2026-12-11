@@ -14,7 +14,7 @@ export type ReportExportType =
   | 'learner_roster'
   | 'scheme_of_work';
 
-export const REPORT_EXPORT_FORMATS = {
+const REPORT_EXPORT_FORMATS = {
   learner_term_progress: ['pdf'],
   learner_subject: ['pdf'],
   learner_overview: ['pdf'],
@@ -31,11 +31,4 @@ export const REPORT_EXPORT_FORMATS = {
 
 export function allowedReportExportFormats(reportType: ReportExportType): readonly ReportExportFormat[] {
   return REPORT_EXPORT_FORMATS[reportType];
-}
-
-export function reportExportFormatAllowed(
-  reportType: ReportExportType,
-  format: ReportExportFormat,
-): boolean {
-  return allowedReportExportFormats(reportType).includes(format);
 }

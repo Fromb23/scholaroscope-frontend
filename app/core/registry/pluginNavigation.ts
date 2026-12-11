@@ -12,7 +12,7 @@ export interface NavItem {
     children?: NavItem[];
 }
 
-export type PluginNavigationSlot =
+type PluginNavigationSlot =
     | 'admin.primary.afterDashboard'
     | 'admin.primary.afterAssessments'
     | 'admin.secondary.beforeSettings'

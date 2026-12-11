@@ -20,13 +20,7 @@ export interface EnrolledStudent {
     phone: string;
 }
 
-export interface AvailableStudent {
-    id: number;
-    admission_number: string;
-    full_name: string;
-    primary_cohort_name?: string;
-    email: string;
-}
+
 
 interface EnrolledStudentsPayload {
     cohort_name: string;

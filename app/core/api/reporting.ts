@@ -1,50 +1,44 @@
-import { GradePolicy, ComputedGradeDTO } from '../types/gradePolicy';
-import { apiClient, refreshAccessToken } from './client';
+import { apiClient,refreshAccessToken } from './client';
 import { getAccessToken } from '@/app/core/auth/tokenStore';
-import { getDownloadFileName, normalizeBlobError } from './downloads';
+import { getDownloadFileName,normalizeBlobError } from './downloads';
 import {
-  AttendanceSummary,
-  AttendanceRiskLevel,
-  ClassSubjectReportPayload,
-  CohortSubjectReportTermsResponse,
-  GradeSummary,
-  CohortSummary,
-  SubjectSummary,
-  AssessmentTypeSummary,
-  DashboardOverview,
-  StudentReportCard,
-  ClassSummary,
-  SubjectAnalysis,
-  AttendanceScopeReportPayload,
-  LongitudinalStudentData,
-  InstructorOverview,
-  InstructorCohortSubjectOverview,
-  InstructorCohortSubjectLearnersReport,
-  InstructorCohortSubjectPerformanceReport,
-  InstructorCohortSubjectTeachingActivityReport,
-  InstructorAttendanceRiskItem,
-  InstructorAttendanceRiskResponse,
-  LearnerOverviewReportPayload,
-  LearnerTermProgressReportPayload,
-  LearnerAssignmentReportPayload,
-  LearnerAssignmentReportQueryParams,
-  LearnerAssessmentReportPayload,
-  LearnerAssessmentReportQueryParams,
-  LearnerAvailableReportScopesPayload,
-  LearnerSubjectReportPayload,
-  TeacherPerformanceReflectionItem,
-  TeacherPerformanceReportPayload,
-  ComputeResponse,
-  ReportComputeJob,
-  ReportComputeMode,
-  ReportComputeProgressEvent,
-  ReportComputeReadiness,
-  ReportExportFormat,
-  ReportFilters,
-  CbcTeacherReview,
-  HistoricalReportParticipant,
-  HistoricalReportPeriod,
-  HistoricalTeachingScope,
+AttendanceRiskLevel,
+ClassSubjectReportPayload,
+CohortSubjectReportTermsResponse,AssessmentTypeSummary,
+DashboardOverview,
+StudentReportCard,
+ClassSummary,
+SubjectAnalysis,
+AttendanceScopeReportPayload,
+LongitudinalStudentData,
+InstructorOverview,
+InstructorCohortSubjectOverview,
+InstructorCohortSubjectLearnersReport,
+InstructorCohortSubjectPerformanceReport,
+InstructorCohortSubjectTeachingActivityReport,
+InstructorAttendanceRiskItem,
+InstructorAttendanceRiskResponse,
+LearnerOverviewReportPayload,
+LearnerTermProgressReportPayload,
+LearnerAssignmentReportPayload,
+LearnerAssignmentReportQueryParams,
+LearnerAssessmentReportPayload,
+LearnerAssessmentReportQueryParams,
+LearnerAvailableReportScopesPayload,
+LearnerSubjectReportPayload,
+TeacherPerformanceReflectionItem,
+TeacherPerformanceReportPayload,
+ComputeResponse,
+ReportComputeJob,
+ReportComputeMode,
+ReportComputeProgressEvent,
+ReportComputeReadiness,
+ReportExportFormat,
+ReportFilters,
+CbcTeacherReview,
+HistoricalReportParticipant,
+HistoricalReportPeriod,
+HistoricalTeachingScope
 } from '@/app/core/types/reporting';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000/api';
@@ -338,131 +332,22 @@ async function fetchReportDownload(
 // ============================================================================
 // Attendance Summary API
 // ============================================================================
-export const attendanceSummaryAPI = {
-  getAll: async (params: ReportFilters | undefined, authorityMode: ReportAuthorityMode) => {
-    const response = await apiClient.get<AttendanceSummary[]>('/reporting/attendance-summaries/', {
-      params: { ...(params ?? {}), authority_mode: authorityMode },
-    });
-    return response.data;
-  },
 
-  getByStudent: async (studentId: number) => {
-    const response = await apiClient.get<AttendanceSummary[]>(
-      '/reporting/attendance-summaries/by_student/',
-      { params: { student_id: studentId } },
-    );
-    return response.data;
-  },
-
-  getByTerm: async (termId: number) => {
-    const response = await apiClient.get<AttendanceSummary[]>(
-      '/reporting/attendance-summaries/by_term/',
-      { params: { term_id: termId } },
-    );
-    return response.data;
-  },
-
-  getByCohort: async (cohortId: number, termId: number) => {
-    const response = await apiClient.get<AttendanceSummary[]>(
-      '/reporting/attendance-summaries/by_cohort/',
-      { params: { cohort_id: cohortId, term_id: termId } },
-    );
-    return response.data;
-  },
-
-  compute: async (termId: number) => {
-    const response = await apiClient.post<ComputeResponse>(
-      '/reporting/attendance-summaries/compute/',
-      { term_id: termId },
-    );
-    return response.data;
-  },
-};
 
 // ============================================================================
 // Grade Summary API
 // ============================================================================
-export const gradeSummaryAPI = {
-  getAll: async (params: ReportFilters | undefined, authorityMode: ReportAuthorityMode) => {
-    const response = await apiClient.get<GradeSummary[]>('/reporting/grade-summaries/', { params: { ...(params ?? {}), authority_mode: authorityMode } });
-    return response.data;
-  },
 
-  getByStudent: async (studentId: number) => {
-    const response = await apiClient.get<GradeSummary[]>('/reporting/grade-summaries/by_student/', {
-      params: { student_id: studentId },
-    });
-    return response.data;
-  },
-
-  getByTerm: async (termId: number) => {
-    const response = await apiClient.get<GradeSummary[]>('/reporting/grade-summaries/by_term/', {
-      params: { term_id: termId },
-    });
-    return response.data;
-  },
-
-  getByCohort: async (cohortId: number, termId: number) => {
-    const response = await apiClient.get<GradeSummary[]>('/reporting/grade-summaries/by_cohort/', {
-      params: { cohort_id: cohortId, term_id: termId },
-    });
-    return response.data;
-  },
-
-  getClassRanking: async (termId: number, cohortSubjectId: number) => {
-    const response = await apiClient.get<GradeSummary[]>(
-      '/reporting/grade-summaries/class_ranking/',
-      { params: { term_id: termId, cohort_subject_id: cohortSubjectId } },
-    );
-    return response.data;
-  },
-
-  compute: async (termId: number) => {
-    const response = await apiClient.post<ComputeResponse>('/reporting/grade-summaries/compute/', {
-      term_id: termId,
-    });
-    return response.data;
-  },
-};
 
 // ============================================================================
 // Cohort Summary API
 // ============================================================================
-export const cohortSummaryAPI = {
-  getAll: async (params: ReportFilters | undefined, authorityMode: ReportAuthorityMode) => {
-    const response = await apiClient.get<CohortSummary[]>('/reporting/cohort-summaries/', {
-      params: { ...(params ?? {}), authority_mode: authorityMode },
-    });
-    return response.data;
-  },
 
-  compute: async (termId: number) => {
-    const response = await apiClient.post<ComputeResponse>('/reporting/cohort-summaries/compute/', {
-      term_id: termId,
-    });
-    return response.data;
-  },
-};
 
 // ============================================================================
 // Subject Summary API
 // ============================================================================
-export const subjectSummaryAPI = {
-  getAll: async (params: ReportFilters | undefined, authorityMode: ReportAuthorityMode) => {
-    const response = await apiClient.get<SubjectSummary[]>('/reporting/subject-summaries/', {
-      params: { ...(params ?? {}), authority_mode: authorityMode },
-    });
-    return response.data;
-  },
 
-  compute: async (termId: number) => {
-    const response = await apiClient.post<ComputeResponse>(
-      '/reporting/subject-summaries/compute/',
-      { term_id: termId },
-    );
-    return response.data;
-  },
-};
 
 // ============================================================================
 // Assessment Type Summary API
@@ -1433,85 +1318,5 @@ export const reportsAPI = {
       { params: { student_id: studentId, authority_mode: authorityMode } },
     );
     return response.data;
-  },
-};
-
-export const policyAPI = {
-  // Grade Policies
-  getGradePolicies: async (params?: ReportFilters) => {
-    const { data } = await apiClient.get<GradePolicy[]>('/reporting/grade-policies/', {
-      params,
-    });
-    return data;
-  },
-
-  getGradePolicy: async (id: number) => {
-    const { data } = await apiClient.get<GradePolicy>(`/reporting/grade-policies/${id}/`);
-    return data;
-  },
-
-  createGradePolicy: async (payload: Partial<GradePolicy>) => {
-    const { data } = await apiClient.post<GradePolicy>('/reporting/grade-policies/', payload);
-    return data;
-  },
-
-  updateGradePolicy: async (id: number, payload: Partial<GradePolicy>) => {
-    const { data } = await apiClient.patch<GradePolicy>(
-      `/reporting/grade-policies/${id}/`,
-      payload,
-    );
-    return data;
-  },
-
-  deleteGradePolicy: async (id: number) => {
-    await apiClient.delete(`/reporting/grade-policies/${id}/`);
-  },
-
-  duplicateGradePolicy: async (id: number) => {
-    const { data } = await apiClient.post<GradePolicy>(
-      `/reporting/grade-policies/${id}/duplicate/`,
-    );
-    return data;
-  },
-
-  getPolicyForContext: async (filters: ReportFilters) => {
-    const { data } = await apiClient.get<GradePolicy>(
-      '/reporting/grade-policies/get_policy_for_context/',
-      { params: filters },
-    );
-    return data;
-  },
-
-  // Computed Grades (auditable policy results)
-  getComputedGrades: async (filters?: ReportFilters) => {
-    const { data } = await apiClient.get<ComputedGradeDTO[]>('/reporting/computed-grades/', {
-      params: filters,
-    });
-    return data;
-  },
-
-  getComputedGrade: async (id: number) => {
-    const { data } = await apiClient.get<ComputedGradeDTO>(`/reporting/computed-grades/${id}/`);
-    return data;
-  },
-
-  computeGradesWithPolicy: async (payload: {
-    term_id: number;
-    cohort_id?: number;
-    policy_id?: number;
-  }) => {
-    const { data } = await apiClient.post<ComputeResponse>(
-      '/reporting/computed-grades/compute_with_policy/',
-      payload,
-    );
-    return data;
-  },
-
-  getComputedGradesByStudent: async (studentId: number) => {
-    const { data } = await apiClient.get<ComputedGradeDTO[]>(
-      '/reporting/computed-grades/by_student/',
-      { params: { student_id: studentId } },
-    );
-    return data;
   },
 };

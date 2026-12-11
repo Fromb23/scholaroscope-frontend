@@ -1,12 +1,11 @@
 'use client';
 
-import { Badge } from '@/app/components/ui/Badge';
 import { Card } from '@/app/components/ui/Card';
 import type {
-  ReportCardTone,
-  ReportRiskLevel,
-  SubjectSummaryStatus,
-  TeacherVisibilityStatus,
+ReportCardTone,
+ReportRiskLevel,
+SubjectSummaryStatus,
+TeacherVisibilityStatus,
 } from '@/app/core/types/reporting';
 
 export function formatReportPercent(value: number | null | undefined): string {
@@ -27,7 +26,7 @@ export function toneToBadgeVariant(tone: ReportCardTone) {
   return 'default' as const;
 }
 
-export function toneToSurfaceClass(tone: ReportCardTone): string {
+function toneToSurfaceClass(tone: ReportCardTone): string {
   if (tone === 'success') return 'theme-success-surface';
   if (tone === 'warning') return 'theme-warning-surface';
   if (tone === 'danger') return 'theme-danger-surface';
@@ -92,14 +91,4 @@ export function ReportMetricCard({
       <p className="mt-2 text-sm theme-subtle">{note}</p>
     </Card>
   );
-}
-
-export function ReportStatusBadge({
-  label,
-  tone,
-}: {
-  label: string;
-  tone: ReportCardTone;
-}) {
-  return <Badge variant={toneToBadgeVariant(tone)}>{label}</Badge>;
 }

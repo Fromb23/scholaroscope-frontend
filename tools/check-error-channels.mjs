@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 
 const root = process.cwd();
@@ -15,12 +15,10 @@ const AUTO_DISMISS_BASELINE = {
   'app/core/components/academic/subjects/SubjectsPage.tsx': 1,
   'app/core/components/assessments/CreateAssessmentPage.tsx': 1,
   'app/core/components/assessments/EditAssessmentPage.tsx': 1,
-  'app/core/components/curricula/CurriculumFormModal.tsx': 1,
   'app/core/components/lessonPlans/LessonPlanDetailPage.tsx': 7,
   'app/core/components/lessonPlans/LessonPlansPage.tsx': 2,
   'app/core/components/sessions/RescheduleLessonModal.tsx': 1,
   'app/core/components/sessions/SessionDetailPage.tsx': 1,
-  'app/core/components/sessions/SessionForm.tsx': 1,
   'app/core/components/settings/SettingsComponents.tsx': 1,
   'app/plugins/announcements/components/AnnouncementsPage.tsx': 1,
   'app/plugins/cbc/components/teaching/CBCEvidenceEntryPage.tsx': 1,
@@ -85,21 +83,14 @@ for (const file of walk(appRoot)) {
   }
 }
 
-const thinWrapperChecks = [
-  {
-    path: 'app/components/ui/errors/NetworkErrorState.tsx',
-    pattern: /return\s*<ErrorState\s+error=\{error\}\s+onRetry=\{onRetry\}\s+className=\{className\}\s*\/>\s*;/,
-  },
-  {
-    path: 'app/components/ui/errors/PermissionErrorState.tsx',
-    pattern: /return\s*<ErrorState\s+error=\{error\}\s+onRetry=\{onRetry\}\s+className=\{className\}\s*\/>\s*;/,
-  },
-];
-
-for (const check of thinWrapperChecks) {
-  const source = readFileSync(path.join(root, check.path), 'utf8');
-  if (check.pattern.test(source)) {
-    failures.push(`${check.path} is a pass-through ErrorState wrapper without channel-specific behavior.`);
+// These unused wrappers were retired by the second-audit cleanup. Keep the
+// shared ErrorState as the owning surface and prevent their reintroduction.
+for (const retiredPath of [
+  'app/components/ui/errors/NetworkErrorState.tsx',
+  'app/components/ui/errors/PermissionErrorState.tsx',
+]) {
+  if (existsSync(path.join(root, retiredPath))) {
+    failures.push(`${retiredPath} is retired; use the shared ErrorState surface.`);
   }
 }
 

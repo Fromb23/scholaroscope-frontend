@@ -3,7 +3,7 @@
 import { forwardRef, ReactNode } from 'react';
 import { AlertCircle, CheckCircle2, Info, Loader, ShieldAlert, X } from 'lucide-react';
 
-export type ActionStateBannerVariant = 'info' | 'warning' | 'error' | 'success' | 'loading' | 'blocked';
+type ActionStateBannerVariant = 'info' | 'warning' | 'error' | 'success' | 'loading' | 'blocked';
 
 interface ActionStateBannerProps {
   variant: ActionStateBannerVariant;

@@ -58,15 +58,9 @@ export function actionableTargets(
 }
 
 // Retained for callers during the transition from the old single-target flow.
-export function initialEligibleTarget(
-  targets: EligibleProjectTarget[],
-  action: OfficialProjectWorkflowAction,
-): string {
-  const actionable = actionableTargets(targets, action);
-  return actionable.length === 1 ? String(actionable[0].id) : '';
-}
 
-export function buildRegistrationPayload(
+
+function buildRegistrationPayload(
   targets: EligibleProjectTarget[],
   startsAt: string,
   deadlineAt: string,

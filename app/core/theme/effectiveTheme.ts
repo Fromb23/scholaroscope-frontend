@@ -138,7 +138,7 @@ export const DEFAULT_EFFECTIVE_THEME: EffectiveThemeResponse = {
   is_customized: false,
 };
 
-export interface ThemeStyleTarget {
+interface ThemeStyleTarget {
   style: {
     setProperty: (name: string, value: string) => void;
   };
@@ -179,7 +179,7 @@ function rgbToHex(red: number, green: number, blue: number): string {
     .toUpperCase()}`;
 }
 
-export function mixHex(color: string, mixColor: string, amount: number): string {
+function mixHex(color: string, mixColor: string, amount: number): string {
   const safeColor = normalizeHex(color, DEFAULT_THEME_TOKENS.primary);
   const safeMix = normalizeHex(mixColor, '#FFFFFF');
   const [red, green, blue] = hexToRgb(safeColor);

@@ -32,7 +32,7 @@ import type {
     ScheduleLessonResponse,
 } from '@/app/core/types/lessonPlans';
 
-export const LESSON_PLANS_BASE_PATH = '/lesson-plans';
+const LESSON_PLANS_BASE_PATH = '/lesson-plans';
 
 export const lessonPlanAPI = {
     getAll: async (params?: LessonPlanQueryParams): Promise<LessonPlan[] | PaginatedResponse<LessonPlan>> => {

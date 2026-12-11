@@ -1,10 +1,10 @@
 import type { TeacherPerformanceReflectionItem } from '../../types/reporting';
 
-export const REFLECTION_PREVIEW_CHAR_LIMIT = 200;
+const REFLECTION_PREVIEW_CHAR_LIMIT = 200;
 export const MISSING_REFLECTION_TEXT_WARNING =
   'Full reflection text is not available in this report payload.';
 
-export type PreparedTeacherReflectionItem = TeacherPerformanceReflectionItem & {
+type PreparedTeacherReflectionItem = TeacherPerformanceReflectionItem & {
   canExpand: boolean;
   fullText: string | null;
   hasFullText: boolean;
@@ -43,7 +43,7 @@ function findReflectionPreviewBoundary(value: string, preferredLimit: number): n
   return value.length;
 }
 
-export function buildReflectionPreviewText(value: string): {
+function buildReflectionPreviewText(value: string): {
   canExpand: boolean;
   previewText: string;
 } {
@@ -78,7 +78,7 @@ export function buildReflectionPreviewText(value: string): {
   };
 }
 
-export function getReflectionSortTimestamp(item: TeacherPerformanceReflectionItem): number {
+function getReflectionSortTimestamp(item: TeacherPerformanceReflectionItem): number {
   const parsedTimestamp = Date.parse(item.session_date || item.created_at);
   return Number.isFinite(parsedTimestamp) ? parsedTimestamp : 0;
 }

@@ -9,28 +9,7 @@ import type {
     CbcResultLearnerSummary,
 } from '@/app/plugins/cbc/types/cbc';
 
-export function useCbcAssessmentReportResults(filters?: CbcAssessmentReportResultFilters) {
-    const query = useQuery<PaginatedResponse<CbcAssessmentReportResult>>({
-        queryKey: cbcKeys.assessmentReportResults.list(filters),
-        queryFn: async () => {
-            const response = await cbcAPI.getAssessmentReportResults(filters);
-            return Array.isArray(response)
-                ? { count: response.length, next: null, previous: null, results: response }
-                : response;
-        },
-        staleTime: 60 * 1000,
-    });
 
-    return {
-        results: query.data?.results ?? [],
-        count: query.data?.count ?? 0,
-        next: query.data?.next ?? null,
-        previous: query.data?.previous ?? null,
-        loading: query.isLoading,
-        error: query.error ?? null,
-        refetch: query.refetch,
-    };
-}
 
 export function useCbcResultCohortOverview(filters?: CbcAssessmentReportResultFilters) {
     const query = useQuery<CbcResultCohortOverview[]>({

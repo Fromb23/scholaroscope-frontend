@@ -1,6 +1,6 @@
 import type { CurriculumType } from '@/app/core/types/academic';
 
-export interface AcademicLevelOption {
+interface AcademicLevelOption {
   value: string;
   label: string;
 }

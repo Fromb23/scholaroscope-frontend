@@ -5,7 +5,7 @@ import { groupingAPI } from '@/app/core/api/grouping';
 import { useAuth } from '@/app/context/AuthContext';
 import type { GroupingContextType } from '@/app/core/types/grouping';
 
-export function groupingKey(orgId: number | null, type: GroupingContextType, id: number) {
+function groupingKey(orgId: number | null, type: GroupingContextType, id: number) {
   return ['grouping', orgId, type, id] as const;
 }
 

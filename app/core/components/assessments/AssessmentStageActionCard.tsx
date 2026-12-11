@@ -29,7 +29,7 @@ const ASSESSMENT_STAGES = [
     'Reflected',
 ] as const;
 
-export type AssessmentStageLabel = typeof ASSESSMENT_STAGES[number];
+type AssessmentStageLabel = typeof ASSESSMENT_STAGES[number];
 
 export function getAssessmentCurrentStage(args: {
     isDraft: boolean;

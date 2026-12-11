@@ -2,77 +2,61 @@ import { apiClient } from '@/app/core/api/client';
 import { withClientMutationId } from '@/app/core/lib/clientMutationId';
 import { withOperationalScope } from '@/app/core/lib/academicScope';
 import type {
-    Assignment,
-    AssignmentAudienceCommand,
-    AssignmentBulkReviewPayload,
-    AssignmentBulkReviewResponse,
-    AssignmentCreatePayload,
-    AssignmentDeleteRecordPayload,
-    AssignmentDeleteRecordResponse,
-    AssignmentAutoGenerateGroupsPayload,
-    AssignmentAutoGenerateGroupsResponse,
-    AssignmentEligibleLearnersParams,
-    AssignmentEligibleLearnersResponse,
-    AssignmentEvidenceBridgePayload,
-    AssignmentEvidenceBridgeResponse,
-    AssignmentEvaluation,
-    AssignmentEvaluationCreatePayload,
-    AssignmentEvaluationFilters,
-    AssignmentEvaluationListResponse,
-    AssignmentEvaluationUpdatePayload,
-    AssignmentFilters,
-    AssignmentListResponse,
-    AssignmentOutcome,
-    AssignmentOutcomeCreatePayload,
-    AssignmentPublishPayload,
-    AssignmentPublishResponse,
-    AssignmentRestoreEvidenceResponse,
-    AssignmentGroup,
-    AssignmentGroupCopyFromPayload,
-    AssignmentGroupCopyFromResponse,
-    AssignmentGroupCreatePayload,
-    AssignmentGroupCreateResponse,
-    AssignmentGroupBulkMemberCreatePayload,
-    AssignmentGroupBulkMemberCreateResponse,
-    AssignmentGroupEvidenceBridgePayload,
-    AssignmentGroupEvidenceBridgeResponse,
-    AssignmentGroupEvaluation,
-    AssignmentGroupEvaluationCreatePayload,
-    AssignmentGroupEvaluationFilters,
-    AssignmentGroupEvaluationListResponse,
-    AssignmentGroupEvaluationUpdatePayload,
-    AssignmentGroupListResponse,
-    AssignmentGroupMember,
-    AssignmentGroupReuseSourceListResponse,
-    AssignmentGroupMemberCreatePayload,
-    AssignmentGroupMemberMovePayload,
-    AssignmentGroupMemberParticipationPayload,
-    AssignmentGroupSubmission,
-    AssignmentGroupSubmissionCreatePayload,
-    AssignmentGroupSubmissionListResponse,
-    AssignmentGroupWorkReviewPayload,
-    AssignmentGroupWorkReviewResult,
-    AssignmentGroupUpdatePayload,
-    AssignmentLifecycleState,
-    AssignmentRecipient,
-    AssignmentRecipientCreatePayload,
-    AssignmentRecipientListResponse,
-    AssignmentRecipientSelectionPayload,
-    AssignmentSubmission,
-    AssignmentSubmissionCreatePayload,
-    AssignmentSubmissionListResponse,
-    AssignmentTeachingTodayResponse,
-    AssignmentUpdatePayload,
+Assignment,
+AssignmentAudienceCommand,
+AssignmentBulkReviewPayload,
+AssignmentBulkReviewResponse,
+AssignmentCreatePayload,
+AssignmentDeleteRecordPayload,
+AssignmentDeleteRecordResponse,
+AssignmentAutoGenerateGroupsPayload,
+AssignmentAutoGenerateGroupsResponse,
+AssignmentEligibleLearnersParams,
+AssignmentEligibleLearnersResponse,
+AssignmentEvidenceBridgePayload,
+AssignmentEvidenceBridgeResponse,
+AssignmentEvaluation,
+AssignmentEvaluationCreatePayload,
+AssignmentEvaluationFilters,
+AssignmentEvaluationListResponse,
+AssignmentEvaluationUpdatePayload,
+AssignmentFilters,
+AssignmentListResponse,AssignmentPublishPayload,
+AssignmentPublishResponse,
+AssignmentRestoreEvidenceResponse,
+AssignmentGroup,
+AssignmentGroupCopyFromPayload,
+AssignmentGroupCopyFromResponse,
+AssignmentGroupCreatePayload,
+AssignmentGroupCreateResponse,
+AssignmentGroupBulkMemberCreatePayload,
+AssignmentGroupBulkMemberCreateResponse,AssignmentGroupListResponse,
+AssignmentGroupMember,
+AssignmentGroupReuseSourceListResponse,
+AssignmentGroupMemberCreatePayload,
+AssignmentGroupMemberMovePayload,
+AssignmentGroupMemberParticipationPayload,
+AssignmentGroupSubmission,
+AssignmentGroupSubmissionCreatePayload,
+AssignmentGroupSubmissionListResponse,
+AssignmentGroupWorkReviewPayload,
+AssignmentGroupWorkReviewResult,
+AssignmentGroupUpdatePayload,
+AssignmentLifecycleState,
+AssignmentRecipient,AssignmentRecipientListResponse,
+AssignmentRecipientSelectionPayload,
+AssignmentSubmission,
+AssignmentSubmissionCreatePayload,
+AssignmentSubmissionListResponse,
+AssignmentTeachingTodayResponse,
+AssignmentUpdatePayload
 } from '@/app/core/types/assignments';
 import type { AcademicPolicyBrief } from '@/app/core/types/policyGuidance';
 
 const ASSIGNMENTS_BASE = '/assignments';
-const ASSIGNMENT_OUTCOMES_BASE = '/assignment-outcomes';
-const ASSIGNMENT_RECIPIENTS_BASE = '/assignment-recipients';
 const ASSIGNMENT_SUBMISSIONS_BASE = '/assignment-submissions';
 const ASSIGNMENT_EVALUATIONS_BASE = '/assignment-evaluations';
 const ASSIGNMENT_GROUPS_BASE = '/assignment-groups';
-const ASSIGNMENT_GROUP_EVALUATIONS_BASE = '/assignment-group-evaluations';
 
 export const assignmentsAPI = {
     list: async (params?: AssignmentFilters): Promise<AssignmentListResponse> => {
@@ -289,34 +273,9 @@ export const assignmentsAPI = {
     },
 };
 
-export const assignmentOutcomeAPI = {
-    list: async (params?: { assignment?: number }): Promise<AssignmentOutcome[]> => {
-        const response = await apiClient.get<AssignmentOutcome[]>(`${ASSIGNMENT_OUTCOMES_BASE}/`, {
-            params,
-        });
-        return response.data;
-    },
 
-    create: async (data: AssignmentOutcomeCreatePayload & { assignment: number }): Promise<AssignmentOutcome> => {
-        const response = await apiClient.post<AssignmentOutcome>(`${ASSIGNMENT_OUTCOMES_BASE}/`, data);
-        return response.data;
-    },
-};
 
-export const assignmentRecipientAPI = {
-    list: async (params?: { assignment?: number; student?: number }): Promise<AssignmentRecipientListResponse> => {
-        const response = await apiClient.get<AssignmentRecipientListResponse>(
-            `${ASSIGNMENT_RECIPIENTS_BASE}/`,
-            { params }
-        );
-        return response.data;
-    },
 
-    create: async (data: AssignmentRecipientCreatePayload): Promise<AssignmentRecipient> => {
-        const response = await apiClient.post<AssignmentRecipient>(`${ASSIGNMENT_RECIPIENTS_BASE}/`, data);
-        return response.data;
-    },
-};
 
 export const assignmentSubmissionAPI = {
     list: async (params?: {
@@ -475,57 +434,6 @@ export const assignmentGroupAPI = {
         const response = await apiClient.post<AssignmentGroupWorkReviewResult>(
             `${ASSIGNMENT_GROUPS_BASE}/${groupId}/review-group-work/`,
             data
-        );
-        return response.data;
-    },
-};
-
-export const assignmentGroupEvaluationAPI = {
-    list: async (
-        params?: AssignmentGroupEvaluationFilters
-    ): Promise<AssignmentGroupEvaluationListResponse> => {
-        const response = await apiClient.get<AssignmentGroupEvaluationListResponse>(
-            `${ASSIGNMENT_GROUP_EVALUATIONS_BASE}/`,
-            { params }
-        );
-        return response.data;
-    },
-
-    getById: async (id: number): Promise<AssignmentGroupEvaluation> => {
-        const response = await apiClient.get<AssignmentGroupEvaluation>(
-            `${ASSIGNMENT_GROUP_EVALUATIONS_BASE}/${id}/`
-        );
-        return response.data;
-    },
-
-    create: async (
-        data: AssignmentGroupEvaluationCreatePayload
-    ): Promise<AssignmentGroupEvaluation> => {
-        const response = await apiClient.post<AssignmentGroupEvaluation>(
-            `${ASSIGNMENT_GROUP_EVALUATIONS_BASE}/`,
-            withClientMutationId(data, 'assignment-group-evaluation')
-        );
-        return response.data;
-    },
-
-    update: async (
-        id: number,
-        data: AssignmentGroupEvaluationUpdatePayload
-    ): Promise<AssignmentGroupEvaluation> => {
-        const response = await apiClient.patch<AssignmentGroupEvaluation>(
-            `${ASSIGNMENT_GROUP_EVALUATIONS_BASE}/${id}/`,
-            data
-        );
-        return response.data;
-    },
-
-    bridgeToEvidence: async (
-        id: number,
-        data?: AssignmentGroupEvidenceBridgePayload
-    ): Promise<AssignmentGroupEvidenceBridgeResponse> => {
-        const response = await apiClient.post<AssignmentGroupEvidenceBridgeResponse>(
-            `${ASSIGNMENT_GROUP_EVALUATIONS_BASE}/${id}/bridge-to-evidence/`,
-            withClientMutationId(data ?? {}, 'assignment-group-evidence')
         );
         return response.data;
     },

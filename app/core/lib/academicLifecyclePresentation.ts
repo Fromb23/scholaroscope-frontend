@@ -5,7 +5,7 @@ import type {
 
 export type LifecycleActorKind = 'admin' | 'instructor' | 'self_managed';
 
-export interface LifecyclePresentation {
+interface LifecyclePresentation {
   shouldRender: boolean;
   title: string;
   message: string;

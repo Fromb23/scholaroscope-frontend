@@ -23,7 +23,7 @@ interface ThemeContextValue {
   isCustom: boolean;
 }
 
-export const THEME_MODE_STORAGE_KEY = 'scholaroscope_theme_mode';
+const THEME_MODE_STORAGE_KEY = 'scholaroscope_theme_mode';
 const LEGACY_THEME_STORAGE_KEY = 'scholaroscope_theme';
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);

@@ -24,7 +24,7 @@ import type {
 
 import type { Term } from '@/app/core/types/academic';
 
-export const SCHEMES_BASE_PATH = '/schemes';
+const SCHEMES_BASE_PATH = '/schemes';
 
 async function downloadSchemeFile(
   id: number,
