@@ -26,14 +26,14 @@ export function TeachingTodayHeader({
     const contexts = context.academicContexts;
     return (
         <header className="theme-card rounded-lg border theme-border p-4 sm:p-5">
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                 <div className="min-w-0">
                     <div className="flex items-center gap-3">
                         <div className="rounded-lg p-2 theme-info-surface text-[color:var(--color-primary)]">
                             <CalendarDays className="h-5 w-5" />
                         </div>
                         <div className="min-w-0">
-                            <h1 className="text-2xl font-semibold theme-text sm:text-3xl">
+                            <h1 className="text-xl font-semibold theme-text sm:text-2xl">
                                 Teaching Today
                             </h1>
                             <p className="mt-1 text-sm theme-muted">
