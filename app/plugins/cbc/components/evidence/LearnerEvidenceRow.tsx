@@ -20,6 +20,7 @@ const EVALUATION_LABELS: Record<EvaluationType, string> = {
 };
 
 interface Props {
+    readOnly?: boolean;
     learner: SessionLearner;
     evidence: EvidenceRecord[];
     isAdding: boolean;
@@ -38,6 +39,7 @@ interface Props {
 }
 
 export function LearnerEvidenceRow({
+    readOnly = false,
     learner, evidence, isAdding, isHighlighted,
     evalType, numericScore, narrative, formError, createPending,
     onStartAdding, onEvalTypeChange, onNumericScoreChange,
@@ -67,7 +69,7 @@ export function LearnerEvidenceRow({
                             {evidence.length} observation{evidence.length !== 1 ? 's' : ''}
                         </Badge>
                     )}
-                    {!isAdding && (
+                    {!readOnly && !isAdding && (
                         <Button
                             variant={hasEvidence ? 'ghost' : 'secondary'}
                             size="sm"
@@ -80,7 +82,7 @@ export function LearnerEvidenceRow({
                 </div>
             </div>
 
-            {hasEvidence && !isAdding && (
+            {hasEvidence && (readOnly || !isAdding) && (
                 <div className="theme-surface border-t px-4 pb-3 theme-border">
                     <div className="space-y-2 pt-2">
                         {evidence.map(ev => (
@@ -101,7 +103,7 @@ export function LearnerEvidenceRow({
                 </div>
             )}
 
-            {isAdding && (
+            {!readOnly && isAdding && (
                 <div className="border-t border-blue-500/20 bg-blue-500/10 p-4">
                     <h4 className="mb-3 flex items-center gap-2 font-semibold theme-text">
                         <FileText className="h-4 w-4 text-blue-600" />
