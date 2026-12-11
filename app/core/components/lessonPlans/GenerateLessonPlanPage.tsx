@@ -78,6 +78,7 @@ export function GenerateLessonPlanPage() {
     const entryId = Number(searchParams.get('scheme_entry')) || null;
     const applicationId = Number(searchParams.get('scheme_application')) || null;
     const entryContext = useSchemePreparation(entryId, applicationId);
+    const [preparationWeek, setPreparationWeek] = useState<number | null>(null);
     const [reconciliationEntry, setReconciliationEntry] = useState<number | null>(null);
     const [reconciliationChoices, setReconciliationChoices] = useState<Array<{ id: number; label: string }>>([]);
     const { curricula } = useCurricula();
@@ -275,7 +276,7 @@ export function GenerateLessonPlanPage() {
     const aiGenerationAvailable = aiGenerationAvailability === true;
     const schemeRequirement = !curriculumLoading && !curriculumError ? curriculumContext?.scheme_requirement ?? null : null;
     const entryCommand = useCreateSchemePreparation(entryId, applicationId ?? schemeRequirement?.application_id ?? null);
-    useEffect(() => { setReconciliationEntry(null); setReconciliationChoices([]); }, [selectedCohortSubjectId, selectedTermId, workspaceGeneration]);
+    useEffect(() => { setReconciliationEntry(null); setReconciliationChoices([]); setPreparationWeek(null); }, [selectedCohortSubjectId, selectedTermId, workspaceGeneration]);
     const preparationEntries = usePreparationEntries(!entryId ? schemeRequirement?.scheme_id ?? null : null,
         !entryId ? schemeRequirement?.application_id ?? null : null);
     const schemeFirstBlocked = Boolean(
@@ -485,6 +486,7 @@ export function GenerateLessonPlanPage() {
                     expected_revision: preparationEntries.data!.revision,
                     scheme_application: schemeRequirement.application_id!,
                     scheme_revision: preparationEntries.data!.revision,
+                    ...(preparationWeek ? { scheme_week: preparationWeek } : {}),
                     ...(reconciliationEntry ? { scheme_entry: reconciliationEntry } : {}) }))
                 : await createLessonPlan(payload);
         setDraftLessonPlan({
@@ -926,6 +928,9 @@ export function GenerateLessonPlanPage() {
                             {!entryId && planningTerms.data ? <Select label="Term" value={String(selectedTermId ?? '')}
                                 onChange={(event) => setRequestedTermId(Number(event.target.value) || null)}
                                 options={planningTerms.data.map((term) => ({ value: String(term.id), label: term.name }))} /> : null}
+                            {!entryId && preparationEntries.data ? <Select label="Preparation week" value={preparationWeek ? String(preparationWeek) : ''}
+                                onChange={event => { setPreparationWeek(Number(event.target.value) || null); setReconciliationEntry(null); setReconciliationChoices([]); }}
+                                options={[{ value: '', label: 'Current teaching week (calendar)' }, ...(preparationEntries.data.calendar_weeks ?? []).filter(week => week.can_prepare).map(week => ({ value: String(week.id), label: `${week.start_date} - ${week.end_date}` }))]} /> : null}
                             {!entryId && reconciliationChoices.length > 0 ? <Select
                                 label="Which planned lesson are you preparing?"
                                 value={String(reconciliationEntry ?? '')}

@@ -171,6 +171,7 @@ export interface SchemeWeek {
 }
 
 export interface SchemeOfWork {
+    calendar_weeks?: { id: number; start_date: string; end_date: string; is_current: boolean; can_prepare: boolean; explanation: string }[];
     can_edit?: boolean;
     can_approve?: boolean;
     can_reopen?: boolean;
