@@ -10,6 +10,14 @@ export interface ErrorCodeCopyEntry {
 }
 
 export const ERROR_CODE_COPY: Record<string, ErrorCodeCopyEntry> = {
+  scheme_application_exists: {
+    kind: 'conflict',
+    title: 'Scheme already exists',
+    message: 'A scheme already exists for this class subject and term.',
+    actionLabel: 'Open existing scheme',
+    retryable: false,
+    severity: 'info',
+  },
   attendance_revision_conflict: {
     kind: 'conflict',
     title: 'Attendance changed while you were working.',

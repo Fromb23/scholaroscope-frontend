@@ -26,14 +26,14 @@ export function SchemeReviewPanel({ scheme, onChanged }: { scheme: SchemeOfWork;
     finally { setBusy(false); }
   }
   return <section className="space-y-3 rounded border theme-border p-4">
-    <h2 className="font-semibold">Teacher review and versions</h2>
-    <p>{scheme.approved_revision != null ? 'Approved scheme. Reopen for a reviewed revision before changing upcoming work.' : 'Editable draft. Review the content and calendar before approval.'}</p>
+    <h2 className="font-semibold">Revision tools and version history</h2>
+    <p>{scheme.approved_revision != null ? 'Approved scheme. Reopen for a reviewed revision before changing upcoming work.' : 'Draft content can be revised here. Formal approval requires an independent authorized reviewer.'}</p>
     {error ? <p role="alert">{error}</p> : null}
-    {!scheme.is_historical && scheme.can_edit !== false ? <div className="flex flex-wrap gap-2">
-      <Button type="button" disabled={busy} onClick={() => void save(scheme.approved_revision != null ? 'reopen' : 'approve')}>
+    {!scheme.is_historical && (scheme.can_edit === true || scheme.can_approve === true || scheme.can_reopen === true) ? <div className="flex flex-wrap gap-2">
+      {(scheme.approved_revision != null ? scheme.can_reopen : scheme.can_approve) === true ? <Button type="button" disabled={busy} onClick={() => void save(scheme.approved_revision != null ? 'reopen' : 'approve')}>
         {busy ? 'Saving reviewed scheme...' : scheme.approved_revision != null ? 'Reopen for reviewed revision' : 'Approve reviewed draft'}
-      </Button>
-      {scheme.approved_revision == null ? <Button type="button" disabled={busy} onClick={() => { setSequence([]); setSelected([]); setConfirmed(false); setEditing(!editing); }}>Review content sequence</Button> : null}
+      </Button> : null}
+      {scheme.approved_revision == null && scheme.can_edit === true ? <Button type="button" disabled={busy} onClick={() => { setSequence([]); setSelected([]); setConfirmed(false); setEditing(!editing); }}>Review content sequence</Button> : null}
       {command.hasPendingOperation ? <Button type="button" disabled={busy} onClick={() => void command.resolvePendingOperation().then(() => onChanged()).catch(() => setError('Retry could not be confirmed. Keep this pending action and refresh.'))}>Recover pending review</Button> : null}
     </div> : null}
     {editing ? <>

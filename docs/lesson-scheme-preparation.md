@@ -42,3 +42,32 @@ precede this client. Rollback is a paired code revert; retain existing history.
 Resumed verification (2026-12-11): 17 focused preparation/context/draft tests
 passed; TypeScript and scoped ESLint passed. Architecture again stopped at the
 existing error-copy baseline after boundary, thin-page and loading checks passed.
+
+
+## Scheme workflow cleanup (December 2026)
+
+Creation retains its heading while context loads and across wizard steps. The
+manual title remains protected from asynchronous defaults; semantic page titles
+follow the current scheme title. Detail uses the stored title, compact class
+context, a planning sentence, collapsed secondary metadata and the existing
+responsive ActionMenu. The main list and Learning Weeks structure are preserved.
+A labelled selector navigates exact application IDs with existing URL state.
+Formal approval/reopening use server capabilities; revision tools and history
+remain available separately. Calendar meaning is read-only; notes remain editable.
+Existing applications block creation early and carry exact application links;
+late conflicts retain their domain context through generation jobs.
+
+Validation: 96 focused frontend scheme/API/error tests and scoped ESLint passed.
+TypeScript passed before production build generated unrelated route checks.
+Architecture passes boundaries, thin pages and loading, then stops at the known
+expired error-copy baseline. Turbopack build cannot follow this worktree's
+external node_modules symlink. Webpack compiled, then failed on existing params
+Promise types in CBC outcomes/add and revenue cycles/statements routes; subsequent
+typecheck reports those same generated route errors. No baseline was modified.
+Browser attempt using installed headless Edge produced no screenshot; a subsequent
+hidden browser launch was rejected by automatic tool policy. Desktop/narrow visual
+inspection, menu interaction and authenticated loading/error rendering remain
+unverified. No visual verification claim is made.
+
+Backend must deploy first. No migration is required; preserve receipts and approved
+history on rollback. No lesson-plan redesign is included.

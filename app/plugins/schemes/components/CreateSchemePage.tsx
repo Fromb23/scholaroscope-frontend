@@ -1,4 +1,5 @@
 'use client';
+import { useSemanticPageTitle } from '@/app/core/pageIdentity/PageTitleProvider';
 
 import { captureWorkspaceAuthority, isWorkspaceAuthorityCurrent } from '@/app/core/runtime/workspaceGeneration';
 import { resolveErrorMessage } from '@/app/core/errors';
@@ -237,6 +238,7 @@ function CreateSchemeWorkflow() {
   const eligibilityContextRef = useRef<string | null>(null);
   const [selectedTeacherId, setSelectedTeacherId] = useState('');
   const [title, setTitle] = useState('');
+  useSemanticPageTitle(title.trim() || 'Create Draft Scheme');
   const [titleTouched, setTitleTouched] = useState(false);
   const [lessonsPerWeek, setLessonsPerWeek] = useState('1');
   const [lessonDurationMinutes, setLessonDurationMinutes] = useState('40');
@@ -982,7 +984,10 @@ function CreateSchemeWorkflow() {
     (currentStep === 2 && termCalendarLoading) ||
     (currentStep === 3 && strandsLoading);
 
+  const existingApplication = compatibleApplicationOptions.find((item) => item.id === resolvedSelectedCohortSubjectId && item.existing_scheme_id);
+
   const handleNext = () => {
+    if (existingApplication) return;
     const result = validateStep(currentStep);
     if (!result.valid) {
       handleValidationFailure(result);
@@ -1055,6 +1060,7 @@ function CreateSchemeWorkflow() {
         ),
       });
       if (generated.status !== 'COMPLETED' || !generated.result_payload.scheme) {
+        if (generated.error_payload.error && typeof generated.error_payload.error === 'object') throw { response: { data: generated.error_payload } };
         const detail = typeof generated.error_payload.detail === 'string'
           ? generated.error_payload.detail
           : 'Scheme generation failed. Please retry.';
@@ -1067,6 +1073,11 @@ function CreateSchemeWorkflow() {
     } catch (err) {
       if (!isWorkspaceAuthorityCurrent(generationAuthority)) return;
       if (err instanceof Error && err.name === 'AbortError') return;
+      const conflict = (err as { response?: { data?: { error?: { code?: string; context?: { scheme_id?: number; application_id?: number } } } } }).response?.data?.error;
+      if (conflict?.code === 'scheme_application_exists' && conflict.context?.scheme_id) {
+        setCompatibleApplicationOptions((current) => current.map((item) => item.id === resolvedSelectedCohortSubjectId ? { ...item, eligible: false, existing_scheme_id: conflict.context!.scheme_id, existing_application_id: conflict.context!.application_id } : item));
+        setCurrentStep(1); clearError(); setGenerationFailure(null); return;
+      }
       setGenerationFailure(
         resolveErrorMessage(err, 'We could not generate the draft scheme.'),
       );
@@ -1119,7 +1130,7 @@ function CreateSchemeWorkflow() {
   const assistantContext = useMemo(
     () => ({
       pageKey: 'schemes.create',
-      pageTitle: 'Create Draft Scheme',
+      pageTitle: title.trim() || 'Create Draft Scheme',
       state: {
         is_loading: loading,
         assistant_default_mode: 'minimized',
@@ -1142,6 +1153,7 @@ function CreateSchemeWorkflow() {
     }),
     [
       currentStep,
+      title,
       learningWeekSummary.activeLearningWeekCount,
       lessonsPerWeekValue,
       loading,
@@ -1168,11 +1180,11 @@ function CreateSchemeWorkflow() {
   }
 
   if (loading && currentStep === 1) {
-    return <LoadingSpinner message="Loading scheme setup..." fullScreen={false} />;
+    return <div className="space-y-4"><h1 className="text-2xl font-bold theme-text">{title.trim() || 'Create Draft Scheme'}</h1><LoadingSpinner message="Loading scheme setup..." fullScreen={false} /></div>;
   }
 
   if (adminContextError) {
-    return <ErrorState message={adminContextError} fullScreen={false} />;
+    return <div className="space-y-4"><h1 className="text-2xl font-bold theme-text">{title.trim() || 'Create Draft Scheme'}</h1><ErrorState message={adminContextError} fullScreen={false} /></div>;
   }
 
   const visibleError = generationFailure ? null : stepError?.message || generateError || null;
@@ -1189,7 +1201,7 @@ function CreateSchemeWorkflow() {
       </div>
 
       <div>
-        <h1 className="text-2xl font-bold theme-text">Create Draft Scheme</h1>
+        <h1 className="text-2xl font-bold theme-text">{title.trim() || 'Create Draft Scheme'}</h1>
         <p className="mt-1 text-sm theme-subtle">
           Set the teaching context, review the term calendar, and choose the strand range before generating the draft.
         </p>
@@ -1222,6 +1234,7 @@ function CreateSchemeWorkflow() {
         </div>
       ) : null}
 
+      {existingApplication ? <div role="status" className="rounded-lg border theme-border p-4"><p>A scheme already exists for this class subject and term.</p><Link className="underline" href={`/schemes/${existingApplication.existing_scheme_id}?application=${existingApplication.existing_application_id ?? ''}`}>Open existing scheme</Link></div> : null}
       {currentStep === 1 ? (
         <Card className="space-y-6">
           <div>
@@ -1643,25 +1656,17 @@ function CreateSchemeWorkflow() {
                         <div className="min-w-0 space-y-2">
                           <div className="flex flex-wrap items-center gap-2">
                             <p className="text-sm font-semibold theme-text">Week {week.week_number}</p>
-                            <Badge variant={exceptional ? 'warning' : 'success'} size="sm">
-                              {getSchemeWeekTypeLabel(week.week_type)}
-                            </Badge>
-                            <Badge
-                              variant={week.affects_learning ? 'warning' : 'default'}
-                              size="sm"
-                            >
-                              {week.affects_learning ? 'Affects learning' : 'Active learning'}
-                            </Badge>
+                            {exceptional ? <Badge variant="default" size="sm">{getSchemeWeekTypeLabel(week.week_type)}</Badge> : null}
                           </div>
                           <p className="text-sm theme-text">
-                            {week.label}
+                            {exceptional ? week.label : ''}
                           </p>
                           <p className="text-sm theme-subtle">
-                            {week.notes.trim() || 'No additional calendar note'}
+                            {week.notes.trim()}
                           </p>
                         </div>
                         <div className="text-xs theme-subtle">
-                          {exceptional ? 'Locked from term setup' : 'Teaching week'}
+                          {exceptional ? 'Term calendar' : ''}
                         </div>
                       </div>
                     </div>
@@ -1979,7 +1984,7 @@ function CreateSchemeWorkflow() {
 
         <div className="flex flex-col gap-3 sm:flex-row">
           {generationFailure ? null : currentStep < 4 ? (
-            <Button type="button" onClick={handleNext} disabled={currentStep === 1 && compatibleApplicationsLoading}>
+            <Button type="button" onClick={handleNext} disabled={Boolean(existingApplication) || (currentStep === 1 && compatibleApplicationsLoading)}>
               Next
               <ChevronRight className="h-4 w-4" />
             </Button>

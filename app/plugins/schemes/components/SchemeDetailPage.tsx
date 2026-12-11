@@ -1,20 +1,20 @@
 'use client';
-import { SchemeClassList } from './SchemeClassList';
 
 import { resolveErrorMessage } from '@/app/core/errors';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useParams, usePathname, useSearchParams } from 'next/navigation';
+import { useParams, usePathname, useSearchParams, useRouter } from 'next/navigation';
 import {
   ArrowLeft,
   ChevronDown,
   ChevronUp,
-  Download,
   Link2,
-  NotebookPen,
   Save,
+  NotebookPen,
 } from 'lucide-react';
+import { ActionMenu } from '@/app/components/ui/ActionMenu';
+import { useSemanticPageTitle } from '@/app/core/pageIdentity/PageTitleProvider';
 import Modal from '@/app/components/ui/Modal';
 import { Badge } from '@/app/components/ui/Badge';
 import { Button } from '@/app/components/ui/Button';
@@ -44,15 +44,6 @@ const REFLECTION_NOTICE =
   'Reflections are auto-filled from lesson reflections recorded after taught outcomes or learner performance evidence. You can review them here.';
 const EXPANDED_WEEK_STORAGE_PREFIX = 'scholaroscope.schemes.detail.expandedWeek.v1';
 
-const WEEK_TYPE_OPTIONS: { value: SchemeWeekType; label: string }[] = [
-  { value: 'TEACHING', label: 'Teaching' },
-  { value: 'MIDTERM_BREAK', label: 'Midterm Break' },
-  { value: 'MIDTERM_EXAM', label: 'Midterm Exams' },
-  { value: 'ENTRY_EXAM', label: 'Entry Exams' },
-  { value: 'EXIT_EXAM', label: 'End Term Exams' },
-  { value: 'HOLIDAY', label: 'Holiday' },
-  { value: 'OTHER', label: 'Other' },
-];
 
 interface EntryDraftState {
   learning_experiences: string;
@@ -164,26 +155,10 @@ function getWeekSummary(entries: SchemeEntry[]) {
   };
 }
 
-function getWeekStatusVariant(week: SchemeWeek): 'success' | 'warning' | 'default' {
-  if (week.week_type === 'TEACHING') {
-    return 'success';
-  }
-
-  if (week.affects_learning) {
-    return 'warning';
-  }
-
+function getWeekStatusVariant(): 'default' {
   return 'default';
 }
 
-function MetaItem({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-lg bg-gray-50 px-3 py-3">
-      <p className="text-xs font-medium uppercase tracking-wide text-gray-500">{label}</p>
-      <p className="mt-1 text-sm theme-text">{value || 'Not set'}</p>
-    </div>
-  );
-}
 
 function ExpandableTextBlock({
   label,
@@ -278,6 +253,7 @@ export function SchemeDetailPage() {
     downloadSchemeDocx,
   } = useSchemeDetail(schemeId, searchParams.get('application'));
 
+  const [titleEditorOpen, setTitleEditorOpen] = useState(false);
   const [titleDraft, setTitleDraft] = useState('');
   const [savingTitle, setSavingTitle] = useState(false);
   const [savingWeekId, setSavingWeekId] = useState<number | null>(null);
@@ -302,7 +278,9 @@ export function SchemeDetailPage() {
   const loadingClasses = sharing.targets.isFetching;
   const classesError = sharing.targets.error ? resolveErrorMessage(sharing.targets.error, 'Compatible classes could not be loaded.') : null;
 
+  const router = useRouter();
   const serverTitle = scheme?.title;
+  useSemanticPageTitle(serverTitle || 'Scheme of Work');
   useEffect(() => {
     if (serverTitle !== undefined) setTitleDraft(serverTitle);
   }, [schemeId, serverTitle]);
@@ -413,6 +391,7 @@ export function SchemeDetailPage() {
       setSavingTitle(true);
       await updateScheme({ title: titleDraft.trim() });
       setActionSuccess('Scheme title saved.');
+      setTitleEditorOpen(false);
     } catch (err) {
       setActionError(resolveErrorMessage(err, 'Could not save the scheme title.'));
     } finally {
@@ -436,7 +415,7 @@ export function SchemeDetailPage() {
       setActionError(null);
       setSavingWeekId(week.id);
       openWeek(week.id);
-      await updateWeek(week.id, draft);
+      await updateWeek(week.id, { notes: draft.notes });
       setWeekDrafts((current) => {
         const next = { ...current };
         delete next[week.id];
@@ -623,43 +602,18 @@ export function SchemeDetailPage() {
         <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
           <div className="space-y-3">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-bold theme-text">{scheme.title}</h1><p>Selected class: {selectedApplication?.cohort_name || scheme.cohort_name}</p>
+              <h1 className="min-w-0 break-words text-2xl font-bold theme-text">{scheme.title}</h1>
               <Badge variant={scheme.is_historical ? 'warning' : 'success'}>
                 {scheme.status_display}
               </Badge>
               {scheme.is_historical ? <Badge variant="warning">Historical record</Badge> : null}
             </div>
             <p className="text-sm theme-subtle">
-              {scheme.subject_name} · {scheme.cohort_name || scheme.level_label} ·{' '}
-              {scheme.term_name}
+              {activeApplications.length <= 1 ? `${selectedApplication?.cohort_name || scheme.cohort_name} · ` : ''}{scheme.term_name} · {scheme.academic_year_name}
             </p>
           </div>
 
           <div className="flex flex-wrap gap-2">
-            <Badge variant="blue">{scheme.entries_count} lesson drafts</Badge>
-            <Badge variant="default">{scheme.active_learning_week_count} active weeks</Badge>
-            <Badge variant="default">{scheme.lessons_per_week} lessons/week</Badge>
-            <Badge variant="default">{scheme.lesson_duration_minutes} min lessons</Badge>
-            {scheme.exceptional_week_count > 0 ? (
-              <Badge variant="warning">{scheme.exceptional_week_count} exceptional weeks</Badge>
-            ) : null}
-            {!readOnly ? (
-              <Button type="button" variant="secondary" onClick={() => void openApplicationPicker()}>
-                <Link2 className="h-4 w-4" />
-                Use with another class
-              </Button>
-            ) : null}
-            {scheme.cohort_subject ? (
-              <Link href={`/schemes/create?${new URLSearchParams({
-                cohort_subject: String(scheme.cohort_subject),
-                returnTo: currentReturnTo,
-              })}`}>
-                <Button type="button" variant="secondary">
-                  <NotebookPen className="h-4 w-4" />
-                  Create independent copy
-                </Button>
-              </Link>
-            ) : null}
             {filteredLessonPlansHref ? (
               <Link href={filteredLessonPlansHref}>
                 <Button type="button" variant="secondary">
@@ -668,49 +622,25 @@ export function SchemeDetailPage() {
                 </Button>
               </Link>
             ) : null}
-            <Button
-              type="button"
-              onClick={() => void handleDownloadDocx()}
-              disabled={downloadingDocx}
-            >
-              <Download className="h-4 w-4" />
-              {downloadingDocx ? 'Downloading...' : 'Download Word document'}
-            </Button>
+            <ActionMenu ariaLabel="More scheme actions" items={[
+              { label: downloadingDocx ? 'Downloading...' : 'Download Word document', disabled: downloadingDocx, onSelect: () => void handleDownloadDocx() },
+              ...(!readOnly ? [{ label: 'Use with another class', onSelect: () => void openApplicationPicker() }, { label: 'Edit title', onSelect: () => setTitleEditorOpen(true) }] : []),
+              { label: 'Create independent copy', href: `/schemes/new?${new URLSearchParams({ cohort_subject: String(selectedApplication?.cohort_subject ?? scheme.cohort_subject), returnTo: currentReturnTo })}` },
+            ]} />
           </div>
         </div>
 
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-          <MetaItem label="School / Organization" value={activeOrg?.name ?? 'Current workspace'} />
-          <MetaItem label="Curriculum" value={scheme.curriculum_name} />
-          <MetaItem label="Subject" value={scheme.subject_name} />
-          <MetaItem label="Grade / Class" value={selectedApplication?.cohort_name || scheme.cohort_name || scheme.level_label} />
-          <MetaItem label="Term" value={scheme.term_name} />
-          <MetaItem label="Academic Year" value={scheme.academic_year_name} />
-          <MetaItem label="Teacher" value={scheme.teacher_name} />
-          <MetaItem
-            label="Weekly teaching periods"
-            value={`${scheme.lessons_per_week} lessons per week`}
-          />
-          <MetaItem
-            label="Lesson duration"
-            value={`${scheme.lesson_duration_minutes} minutes`}
-          />
-          <MetaItem
-            label="Planned lesson rows"
-            value={String(scheme.total_lesson_slots ?? scheme.entries_count)}
-          />
-          <MetaItem label="Last updated" value={formatTimestamp(scheme.updated_at)} />
-        </div>
+        <p className="text-sm theme-subtle">{scheme.entries_count} planned lessons · {scheme.active_learning_week_count} teaching weeks · {scheme.lessons_per_week} periods/week · {scheme.lesson_duration_minutes} minutes</p>
+        <details><summary className="cursor-pointer text-sm font-medium focus-visible:outline-2">Scheme details</summary><dl className="mt-3 grid gap-3 sm:grid-cols-2"><div><dt className="text-xs theme-subtle">Teacher</dt><dd>{scheme.teacher_name}</dd></div><div><dt className="text-xs theme-subtle">Last updated</dt><dd>{formatTimestamp(scheme.updated_at)}</dd></div></dl></details>
 
-        <div className="rounded-xl border theme-border p-4">
-          <SchemeClassList applications={activeApplications} pathname={pathname} returnTo={safeReturnTo ?? '/schemes'} selectedId={selectedApplication?.id} />
-<p className="mt-3 text-sm theme-subtle">Switch classes to view their lessons and coverage. Delivery evidence is separate for each class; scheme content is shared.</p>
+        {activeApplications.length > 1 || applicationPickerOpen ? <div className="rounded-xl border theme-border p-4">
+          {activeApplications.length > 1 ? <Select label="Class" value={String(selectedApplication?.id ?? '')} options={activeApplications.map((item) => ({ value: String(item.id), label: item.cohort_name }))} onChange={(event) => { const query = new URLSearchParams(searchParams.toString()); query.set('application', event.target.value); router.push(`${pathname}?${query}`); }} /> : null}
           {applicationPickerOpen ? (
             <div className="mt-4 rounded-lg bg-gray-50 p-3">
               <p className="text-sm font-medium theme-text">Compatible assigned classes</p>
               {loadingClasses ? <p>Loading eligible classes...</p> : classesError ? <p role="alert">{classesError}</p> : <div className="mt-2 space-y-2">
                 {compatibleClasses.filter((item) => item.eligible !== false).length === 0 ? <p className="text-sm theme-subtle">No additional compatible classes are available.</p> : null}
-                {compatibleClasses.map((item) => (
+                {compatibleClasses.filter((item) => !activeApplications.some((application) => application.cohort_subject === item.id)).map((item) => (
                   <label key={item.id} className="flex items-center gap-2 text-sm theme-text">
                     <input
                       type="checkbox"
@@ -733,10 +663,10 @@ export function SchemeDetailPage() {
               </div>
             </div>
           ) : null}
-        </div>
+        </div> : null}
 
         <SchemeReviewPanel key={`${activeOrg?.id}-${scheme.id}`} scheme={scheme} onChanged={refetch} />
-        <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_auto]">
+        <Modal isOpen={titleEditorOpen} onClose={() => setTitleEditorOpen(false)} title="Edit scheme title">        <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_auto]">
           <Input
             label="Scheme title"
             value={titleDraft}
@@ -753,7 +683,7 @@ export function SchemeDetailPage() {
               {savingTitle ? 'Saving...' : 'Save title'}
             </Button>
           </div>
-        </div>
+        </div></Modal>
 
         {readOnly ? (
           <div className="rounded-xl border border-yellow-200 bg-yellow-50 px-4 py-4 text-sm text-yellow-900">
@@ -801,7 +731,7 @@ export function SchemeDetailPage() {
                         <h3 className="text-base font-semibold theme-text">
                           Week {week.week_number}
                         </h3>
-                        <Badge variant={getWeekStatusVariant(week)}>
+                        <Badge variant={getWeekStatusVariant()}>
                           {week.label || getSchemeWeekTypeLabel(week.week_type)}
                         </Badge>
                         {summary.hasReflection ? (
@@ -858,56 +788,10 @@ export function SchemeDetailPage() {
                       {editing ? (
                         <div className="rounded-xl border theme-border bg-gray-50 px-4 py-4">
                           <div className="grid gap-4 xl:grid-cols-2">
-                            <Select
-                              label="Week type"
-                              value={draft.week_type}
-                              onChange={(event) =>
-                                setWeekDrafts((current) => ({
-                                  ...current,
-                                  [week.id]: {
-                                    ...draft,
-                                    week_type: event.target.value as SchemeWeekType,
-                                  },
-                                }))
-                              }
-                              disabled={readOnly}
-                              options={WEEK_TYPE_OPTIONS}
-                            />
-                            <Select
-                              label="Affects learning"
-                              value={String(draft.affects_learning)}
-                              onChange={(event) =>
-                                setWeekDrafts((current) => ({
-                                  ...current,
-                                  [week.id]: {
-                                    ...draft,
-                                    affects_learning: event.target.value === 'true',
-                                  },
-                                }))
-                              }
-                              disabled={readOnly}
-                              options={[
-                                { value: 'false', label: 'No, keep active learning' },
-                                { value: 'true', label: 'Yes, reduce active learning' },
-                              ]}
-                            />
+<p className="text-sm theme-subtle">{getSchemeWeekTypeLabel(week.week_type)} ? Managed in the term calendar</p>
                           </div>
 
                           <div className="mt-4 grid gap-4">
-                            <Input
-                              label="Week label"
-                              value={draft.label}
-                              onChange={(event) =>
-                                setWeekDrafts((current) => ({
-                                  ...current,
-                                  [week.id]: {
-                                    ...draft,
-                                    label: event.target.value,
-                                  },
-                                }))
-                              }
-                              disabled={readOnly}
-                            />
                             <TextAreaField
                               label="Week notes"
                               value={draft.notes}
@@ -1191,10 +1075,10 @@ export function SchemeDetailPage() {
                           <h3 className="text-base font-semibold theme-text">
                             Week {week.week_number}
                           </h3>
-                          <Badge variant={getWeekStatusVariant(week)}>
+                          <Badge variant={getWeekStatusVariant()}>
                             {week.label || getSchemeWeekTypeLabel(week.week_type)}
                           </Badge>
-                          <Badge variant={week.affects_learning ? 'warning' : 'default'}>
+                          <Badge variant="default">
                             {week.affects_learning ? 'Affects learning' : 'Context only'}
                           </Badge>
                         </div>
@@ -1248,56 +1132,10 @@ export function SchemeDetailPage() {
                         {editing ? (
                           <div className="rounded-xl border theme-border bg-gray-50 px-4 py-4">
                             <div className="grid gap-4 xl:grid-cols-2">
-                              <Select
-                                label="Week type"
-                                value={draft.week_type}
-                                onChange={(event) =>
-                                  setWeekDrafts((current) => ({
-                                    ...current,
-                                    [week.id]: {
-                                      ...draft,
-                                      week_type: event.target.value as SchemeWeekType,
-                                    },
-                                  }))
-                                }
-                                disabled={readOnly}
-                                options={WEEK_TYPE_OPTIONS}
-                              />
-                              <Select
-                                label="Affects learning"
-                                value={String(draft.affects_learning)}
-                                onChange={(event) =>
-                                  setWeekDrafts((current) => ({
-                                    ...current,
-                                    [week.id]: {
-                                      ...draft,
-                                      affects_learning: event.target.value === 'true',
-                                    },
-                                  }))
-                                }
-                                disabled={readOnly}
-                                options={[
-                                  { value: 'false', label: 'No, keep active learning' },
-                                  { value: 'true', label: 'Yes, reduce active learning' },
-                                ]}
-                              />
+<p className="text-sm theme-subtle">{getSchemeWeekTypeLabel(week.week_type)} ? Managed in the term calendar</p>
                             </div>
 
                             <div className="mt-4 grid gap-4">
-                              <Input
-                                label="Week label"
-                                value={draft.label}
-                                onChange={(event) =>
-                                  setWeekDrafts((current) => ({
-                                    ...current,
-                                    [week.id]: {
-                                      ...draft,
-                                      label: event.target.value,
-                                    },
-                                  }))
-                                }
-                                disabled={readOnly}
-                              />
                               <TextAreaField
                                 label="Week notes"
                                 value={draft.notes}

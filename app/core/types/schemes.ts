@@ -88,6 +88,7 @@ export interface CompatibleCohortSubject {
     eligible?: boolean;
     reason?: string | null;
     existing_scheme_id?: number | null;
+    existing_application_id?: number | null;
     academic_year_name?: string;
     operational_grade?: string;
     id: number;
@@ -158,6 +159,8 @@ export interface SchemeWeek {
 
 export interface SchemeOfWork {
     can_edit?: boolean;
+    can_approve?: boolean;
+    can_reopen?: boolean;
     mutation?: { replayed: boolean; response_is_current: boolean };
     revision: number;
     approved_revision: number | null;

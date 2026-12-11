@@ -156,7 +156,7 @@ export function useGenerateScheme() {
         'We could not generate the draft scheme.',
       );
       setError(message);
-      throw new Error(message);
+      throw err;
     } finally {
       setSubmitting(false);
     }
