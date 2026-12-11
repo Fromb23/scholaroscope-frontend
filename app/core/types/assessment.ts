@@ -494,12 +494,7 @@ export interface StudentScoresResponse {
 
 // ── Derived helpers (pure functions — no API calls) ───────────────────────
 
-export interface GradeInfo {
-  grade: string;
-  label: string;
-  percentage: string;
-  color: 'success' | 'info' | 'warning' | 'danger';
-}
+
 
 export function getAssessmentTypeLabel(type: string): string {
   return ASSESSMENT_TYPE_LABELS[type as AssessmentType]
@@ -526,7 +521,7 @@ export function getAssessmentObjectiveText(
 
 
 
-export interface ScoreStats {
+interface ScoreStats {
   average: number;
   highest: number;
   lowest: number;
