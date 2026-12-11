@@ -171,7 +171,8 @@ authenticated application end-to-end check. Architecture validation passed
 boundaries, thin pages and loading, then stopped at existing error-copy
 violations and expired October 2026 baselines. Browser assets and tooling
 remain outside the repository.
-## Calm Teaching Today dashboard
+
+## Management teaching dashboard presentation
 
 The instructor dashboard now renders one active section (Today, Learner work,
 Attendance or Support) in a single surface. The existing teaching-action queue
@@ -212,3 +213,47 @@ browser screenshots and authenticated interaction verification remain unperforme
 no connected browser automation tool or authenticated fixture was available.
 React component interaction tests exercise selection, refresh and workspace reset.
 Rollback is the focused presentation commit; no data migration is required.
+
+## Instructor route integration correction
+
+Verified root cause: commit 939fe594 changed InstructorDashboard, which is
+consumed by AdminDashboard for self-managed management embedding. The actual
+/dashboard/instructor entry renders TeachingTodayPage through DashboardClientShell
+and the root PageTitleProvider. It now mounts the same TeachingTodaySections
+presentation, adapted from useTeachingToday instead of querying the older dashboard.
+The existing hook still owns priorities, calendar contexts and eligibility.
+The separate next-action hero, timeline and incomplete panels are removed from
+normal teaching composition. Setup-blocked and break/exam compositions remain.
+The semantic title hook preserves Teaching Today, Midterm Break and Midterm Exams.
+
+Today deduplicates session IDs, retains the recommendation in a four-row preview,
+and excludes all represented sessions from collapsed earlier work. Learner tasks
+retain backend assignment actions and assessment review links; counts distinguish
+returned task objects from learner submissions. No support population is supplied
+by this aggregate: Support explicitly says unavailable and links to the owning
+learner surface. It does not infer a risk threshold or claim zero workload.
+Attendance reuses the existing authorized report hook and groups returned learners
+by class, independently of support. Workspace generation remounts section state
+and the existing shell fences manual remote state.
+
+Work: unchanged teaching aggregate payload and ranking; one existing attendance
+report read is added on mount and refresh, with no per-class or per-row reads.
+No backend, infrastructure, migration, Phase 3 or deployment changes. Both genuine
+management and instructor consumers share the presentation rather than maintaining
+two copies. Rollback is the focused correction commit.
+
+Validation: 72 focused tests pass, including tests importing the actual route,
+section interaction, recommendation visibility, duplicate exclusion, overdue copy,
+canonical title provider, workspace generation reset and break/exam/setup states.
+Scoped ESLint and production build pass. TypeScript passes after build regenerates
+stale Next route declarations (the initial run reported three stale generated
+route-param errors). Architecture passes boundaries, thin pages and loading, then
+stops at existing error-copy violations and expired baselines; teaching-memory
+separately stops at the existing CBC policy navigation capability violation.
+Playwright opened the production-built /dashboard/instructor at localhost:3101:
+tab title was Teaching Today | Scholaroscope, but the existing workspace network
+gate displayed the offline recovery surface, with zero section tabs. Thus desktop,
+narrow-screen, quiet and busy authenticated visual verification remains blocked;
+component/route tests are not claimed as visual evidence. The pre-existing dev
+server at port 3005 instead displayed a client exception. No authenticated session
+or reachable workspace fixture was available for the production browser run.
