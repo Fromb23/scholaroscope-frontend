@@ -88,6 +88,35 @@ route params errors only. Architecture passes boundaries, thin pages and loading
 then stops at expired error-copy baselines. No rendered desktop/mobile browser
 verification was completed. No migration is required.
 
-This is an incomplete checkpoint: canonical scheme-entry preparation prefill,
-application-specific linked lesson titles/reflections and safe recoverable delete
-remain outstanding. Do not treat this checkpoint as completion of those contracts.
+That checkpoint left canonical scheme-entry preparation prefill, application-specific
+linked lesson titles/reflections and safe deletion incomplete. Safe deletion is
+implemented below; the other scheme linkage work is outside this change.
+
+## Safe lesson-plan deletion
+
+List and detail More menus expose Delete lesson plan. The confirmation names the
+lesson, explains preservation of linked academic records and uses the existing
+accessible responsive modal. Backend can_delete/delete_blocked_reason controls
+submission, including changed eligibility reported by the server.
+
+The lesson-deletion command persists the exact target, operation ID and active
+revision before sending DELETE. Submission is fenced against repeats and current
+workspace authority. Uncertain results retain the command; the lesson list offers
+explicit recovery after reload even when the deleted row is absent. A pending
+command cannot be repurposed to delete another lesson. Success emits the existing
+lesson change event to refresh lesson lists/detail and mounted scheme detail.
+Workspace-generation changes clear manual lesson state and fence late responses.
+
+Backend migration lesson_plans.0009 must precede backend code and this client.
+Deleted preparation remains in backend audit storage; this UI does not claim to
+permanently erase academic history.
+
+Deletion validation (2026-12-11): 64 focused lesson, scheme, protected-command and
+classroom-draft tests passed, including ambiguous deletion recovery after remount
+and repeated-confirmation fencing. Scoped ESLint and git diff --check passed.
+TypeScript reports only the existing generated params/Promise errors in CBC
+outcomes/add, revenue cycles and revenue statements. Webpack production code
+compiled successfully in 51 seconds, then stopped at the same CBC route type
+error. Architecture passed boundaries, thin pages and loading, then stopped at
+expired error-copy baselines. No connected browser automation tool was available;
+rendered desktop/mobile interaction is not claimed as verified.

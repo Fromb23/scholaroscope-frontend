@@ -144,8 +144,8 @@ export const lessonPlanAPI = {
         return response.data;
     },
 
-    delete: async (id: number): Promise<void> => {
-        await apiClient.delete(`${LESSON_PLANS_BASE_PATH}/${id}/`);
+    delete: async (id: number, payload: { operation_id: string; expected_revision: number }): Promise<void> => {
+        await apiClient.delete(`${LESSON_PLANS_BASE_PATH}/${id}/`, { data: payload });
     },
 
     generate: async (

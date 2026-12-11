@@ -1,5 +1,6 @@
 'use client';
 
+import { subscribeToLessonPlanDataChanged } from '@/app/core/lib/lessonPlanEvents';
 import { useProtectedCommand } from '@/app/core/hooks/useProtectedCommand';
 import { useQuery } from '@tanstack/react-query';
 import { captureWorkspaceAuthority, isWorkspaceAuthorityCurrent } from '@/app/core/runtime/workspaceGeneration';
@@ -238,6 +239,8 @@ export function useSchemeDetail(schemeId: number | null, application?: string | 
     setWeeks([]);
     void fetchScheme();
   }, [fetchScheme]);
+
+  useEffect(() => subscribeToLessonPlanDataChanged(() => { void fetchScheme(); }), [fetchScheme]);
 
   const updateScheme = async (payload: SchemeUpdatePayload): Promise<SchemeOfWork> => {
     const authority = captureWorkspaceAuthority(activeOrg?.id);

@@ -21,6 +21,8 @@ import {
     RotateCcw,
     Users,
 } from 'lucide-react';
+import { useLessonPlanDeletion } from '@/app/core/hooks/useLessonPlanDeletion';
+import { DeleteLessonPlanDialog } from '@/app/core/components/lessonPlans/DeleteLessonPlanDialog';
 import { ActionMenu } from '@/app/components/ui/ActionMenu';
 import { Badge } from '@/app/components/ui/Badge';
 import { Button } from '@/app/components/ui/Button';
@@ -339,6 +341,7 @@ export function LessonPlanDetailPage() {
         () => exportPdf(),
         'lesson plan PDF',
     );
+    const deletion = useLessonPlanDeletion(lessonPlan, () => router.push('/lesson-plans'));
     const prepareAssignmentMutation = usePrepareAssignmentFromLessonPlan();
     const {
         assignments: preparedAssignments,
@@ -1234,6 +1237,7 @@ export function LessonPlanDetailPage() {
                     </div>
 
                     <div className="print:hidden">
+                        <DeleteLessonPlanDialog plan={lessonPlan} deletion={deletion} />
                         <ActionMenu
                             items={[
                                 ...(canEditLessonPlan ? [{
@@ -1279,6 +1283,7 @@ export function LessonPlanDetailPage() {
                                     disabled: pendingActionKey === actionKey(lessonPlan.id, 'restored'),
                                     icon: <RotateCcw className="h-4 w-4" />,
                                 }] : []),
+                                deletion.item,
                             ]}
                         />
                     </div>
