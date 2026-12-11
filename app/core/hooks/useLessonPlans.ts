@@ -636,7 +636,7 @@ export const useCreateLessonPlan = () => {
             );
             setError(message);
             setErrorStatus(getStatusCode(apiError));
-            throw new Error(message);
+            throw err;
         } finally {
             setSubmitting(false);
         }

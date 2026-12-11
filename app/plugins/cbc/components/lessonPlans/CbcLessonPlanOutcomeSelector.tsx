@@ -19,9 +19,10 @@ function snapshot(outcome: CbcLessonPlanOutcomeOption): PlannedOutcome {
 }
 
 export function CbcLessonPlanOutcomeSelector({
-    cohortSubjectId, value, onChange, context,
+    cohortSubjectId, value, onChange, context, entryConstraint,
 }: LessonPlanOutcomeSelectorProps) {
-    const { data: outcomes = [], isLoading, error, refetch } = useCbcLessonPlanOutcomes(cohortSubjectId);
+    const { data: catalogue = [], isLoading, error, refetch } = useCbcLessonPlanOutcomes(cohortSubjectId);
+    const outcomes = useMemo(() => entryConstraint ? catalogue.filter((item) => entryConstraint.outcomes.some((allowed) => allowed.plugin === 'cbc' && allowed.outcome_id === item.outcome_id && allowed.subject_profile_id === item.subject_profile.id && allowed.strand_id === item.strand.id && allowed.sub_strand_id === item.sub_strand.id)) : catalogue, [catalogue, entryConstraint]);
     const [strandId, setStrandId] = useState<number | ''>('');
     const [subStrandId, setSubStrandId] = useState<number | ''>('');
     const [sourceProfileId, setSourceProfileId] = useState<number | null>(null);
@@ -39,6 +40,7 @@ export function CbcLessonPlanOutcomeSelector({
     useEffect(() => {
         const first = value[0];
         if (first?.strand_id && first?.sub_strand_id) {
+            setSourceProfileId(first.subject_profile_id ?? null);
             setStrandId(first.strand_id);
             setSubStrandId(first.sub_strand_id);
         }
@@ -47,23 +49,26 @@ export function CbcLessonPlanOutcomeSelector({
     useEffect(() => {
         if (previousCohortSubjectId.current === cohortSubjectId) return;
         previousCohortSubjectId.current = cohortSubjectId;
+        if (entryConstraint) return;
         setSourceProfileId(null);
         setStrandId('');
         setSubStrandId('');
-        onChange([]);
-    }, [cohortSubjectId, onChange]);
+        if (!entryConstraint) onChange([]);
+    }, [cohortSubjectId, onChange, entryConstraint]);
 
     const [selectionNotice, setSelectionNotice] = useState(false);
     useEffect(() => {
-        if (isLoading || error) return;
+        if (entryConstraint || isLoading || error) return;
         const ids = new Set(outcomes.map((item) => item.outcome_id));
         const valid = value.filter((item) => ids.has(item.outcome_id));
         if (valid.length !== value.length) {
             setSelectionNotice(true);
             onChange(valid);
         }
-    }, [isLoading, error, outcomes, value, onChange]);
+    }, [entryConstraint, isLoading, error, outcomes, value, onChange]);
 
+    const fixedScope = entryConstraint && entryConstraint.outcomes.length > 0 && entryConstraint.outcomes.every((item) => item.subject_profile_id === entryConstraint.outcomes[0].subject_profile_id && item.strand_id === entryConstraint.outcomes[0].strand_id && item.sub_strand_id === entryConstraint.outcomes[0].sub_strand_id);
+    if (fixedScope) return <Card><h2 className="font-semibold">Curriculum scope</h2><p>Fixed by this scheme entry</p><p>{entryConstraint.outcomes[0].strand} ? {entryConstraint.outcomes[0].sub_strand}</p><p>Content source: {catalogue.find((item) => item.subject_profile.id === entryConstraint.outcomes[0].subject_profile_id)?.subject_profile.level ?? 'Scheme content'}</p></Card>;
     if (isLoading) return <LoadingSpinner message="Loading curriculum scope..." fullScreen={false} />;
     if (error) return <Card><p className="text-sm text-red-700">Curriculum scope could not be loaded.</p><button type="button" onClick={() => void refetch()}>Retry</button></Card>;
     if (!profiles.length) return <Card><p>No curriculum content is available for this subject. Catalogue content or workspace visibility needs review.</p>{context.content_source_notices?.map((notice) => <p key={notice} className="text-sm theme-muted">{notice}</p>)}</Card>;
@@ -81,19 +86,29 @@ export function CbcLessonPlanOutcomeSelector({
                     {profiles.length === 1 ? <div><p className="text-sm theme-muted">Content source</p><p>{profiles[0].name} · {profiles[0].level}</p><p className="text-sm theme-muted">Current-grade content is the default. Verified earlier-grade content is optional when available.</p></div> : <Select label="Content source" value={activeProfileId ?? ''} options={profiles.map((profile) => ({
                         value: profile.id ?? '', label: `${profile.name} · ${profile.level ?? ''}${profile.id !== null && context.operational_subject_profile_ids?.includes(profile.id) ? ' — Current-grade content' : ' — Earlier-grade content'}`,
                     }))} onChange={(event) => {
-                        setSourceProfileId(Number(event.target.value)); setStrandId(''); setSubStrandId(''); onChange([]);
+                        const profile = Number(event.target.value);
+                        if (entryConstraint) {
+                            const first = outcomes.find((item) => item.subject_profile.id === profile);
+                            onChange(outcomes.filter((item) => item.subject_profile.id === profile && item.strand.id === first?.strand.id && item.sub_strand.id === first?.sub_strand.id).map(snapshot));
+                        } else { setSourceProfileId(profile); setStrandId(''); setSubStrandId(''); onChange([]); }
                     }} />}
                     <Select label="Strand" value={strandId} options={[
-                        { value: '', label: 'Choose a strand' },
+                        ...(!entryConstraint ? [{ value: '', label: 'Choose a strand' }] : []),
                         ...strands.map((item) => ({ value: item.id, label: item.name })),
-                    ]} onChange={(event) => { setStrandId(Number(event.target.value) || ''); setSubStrandId(''); onChange([]); }} />
+                    ]} onChange={(event) => {
+                        const strand = Number(event.target.value);
+                        if (entryConstraint) {
+                            const first = sourceOutcomes.find((item) => item.strand.id === strand);
+                            onChange(sourceOutcomes.filter((item) => item.strand.id === strand && item.sub_strand.id === first?.sub_strand.id).map(snapshot));
+                        } else { setStrandId(strand || ''); setSubStrandId(''); onChange([]); }
+                    }} />
                     <Select label="Sub-strand" value={subStrandId} disabled={strandId === ''} options={[
-                        { value: '', label: strandId === '' ? 'Choose a strand first' : 'Choose a sub-strand' },
+                        ...(!entryConstraint ? [{ value: '', label: strandId === '' ? 'Choose a strand first' : 'Choose a sub-strand' }] : []),
                         ...subStrands.map((item) => ({ value: item.id, label: item.name })),
                     ]} onChange={(event) => {
                         const selected = Number(event.target.value) || '';
                         setSubStrandId(selected);
-                        onChange(selected === '' ? [] : outcomes
+                        onChange(selected === '' ? [] : sourceOutcomes
                             .filter((item) => item.strand.id === strandId && item.sub_strand.id === selected)
                             .map(snapshot));
                     }} />

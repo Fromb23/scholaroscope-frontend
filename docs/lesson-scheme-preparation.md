@@ -204,3 +204,42 @@ available; desktop/mobile visual inspection remains unverified.
 Final closure actions require a fresh explicit click with current backend readiness;
 reflection/evidence refreshes never inherit an earlier close intent. The final focused
 suite has 27 passes, including the real-route title and explicit-action regressions.
+
+## Entry-constrained curriculum scope correction
+
+Canonical entry preparation now passes the backend entry outcome snapshots through
+an optional curriculum-neutral provider constraint. CBC filters catalogue choices
+by plugin plus outcome identity and source/scope IDs; a single permitted scope is
+fixed context. Multiple scopes remain selectable within that constraint. Source
+synchronization includes the content profile, independent of the teaching grade.
+The ordinary compatible-content path remains available without an entry.
+
+Draft hydration completes before entry reconciliation or autosave. Valid selections
+remain intact; incompatible selections use the first permitted scope and show a
+correction notice. Title, theme and references are retained. References aligned to
+another topic are flagged by resource and original topic and block submission until explicitly confirmed or removed; they are
+never silently retagged. Entry/application/actor/organization draft partitioning
+and exact pending-command recovery remain in the existing infrastructure.
+Context refetch reconciles scope without applying text defaults. Submission checks
+application, class subject, term and authorized scope. Curriculum-scope HTTP 400
+messages pass through the safe allowlist into inline validation and the accessible
+summary; draft-save failures are distinguished from generation failures.
+
+This corrects the confirmed unconstrained editable state and draft bypass using
+existing projections, providers, query fencing and draft storage. No new requests,
+backend contract, migration, cache or service were introduced. Backend intersection
+validation remains authoritative. Rollback is a frontend code revert; retain drafts
+and protected-command receipts. No Phase 3 or production data changes were made.
+
+Validation: 113 frontend tests across 25 focused suites passed. All 15 backend
+entry-preparation invariant tests passed against an isolated SQLite test database,
+including entry outcome subsets, secondary applications, and rejected mismatches.
+Scoped ESLint and diff whitespace checks passed. TypeScript reports only the three
+previously documented generated route params/Promise errors. Webpack compiled in
+49 seconds, then stopped at the existing CBC outcomes/add route type error.
+Architecture passed boundaries/pages/loading then stopped at expired error-copy
+baselines. Separate plugin-boundary checks passed; forms and workspace guards
+report pre-existing findings in unrelated files. No check was bypassed.
+No connected browser session was available; rendered interaction and an actual
+browser-submitted payload remain unverified. Scope identity and catalogue ordering
+were exercised with isolated fixtures. No production writes were attempted.

@@ -49,6 +49,7 @@ export interface LessonPlanCurriculumContext {
 export interface LessonPlanOutcomeSelectorProps {
     cohortSubjectId: number;
     context: LessonPlanCurriculumContext;
+    entryConstraint?: { outcomes: PlannedOutcome[] };
     value: PlannedOutcome[];
     onChange: (outcomes: PlannedOutcome[]) => void;
 }
