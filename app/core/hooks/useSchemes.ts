@@ -252,7 +252,10 @@ export function useSchemeDetail(schemeId: number | null, application?: string | 
       const updated = await command.submit((operation_id) => ({ operation_id, expected_revision: scheme?.revision ?? 0, kind: 'scheme', targetId: schemeId, payload })) as SchemeOfWork;
       if (!isWorkspaceAuthorityCurrent(authority)) return updated;
       if (updated.mutation?.response_is_current === false) { await fetchScheme(); return updated; }
-      setScheme(updated);
+      setScheme((current) => ({ ...updated, entries: updated.entries?.map((entry) => {
+        const prior = current?.entries?.find((row) => row.id === entry.id);
+        return prior ? { ...entry, preparation: prior.preparation, reflection: prior.reflection, stream_coverage: prior.stream_coverage } : entry;
+      }) }));
       return updated;
     } catch (err) {
       throw new Error(getSchemeDetailMessage(err as ApiError));
@@ -294,7 +297,7 @@ export function useSchemeDetail(schemeId: number | null, application?: string | 
           ...current,
           revision: updated.scheme_revision ?? current.revision,
           entries: (current.entries ?? []).map((entry) =>
-            entry.id === updated.id ? { ...updated, reflection: entry.reflection, stream_coverage: entry.stream_coverage } : entry,
+            entry.id === updated.id ? { ...updated, preparation: entry.preparation, reflection: entry.reflection, stream_coverage: entry.stream_coverage } : entry,
           ),
         };
       });
@@ -351,12 +354,6 @@ export function useSchemeVersions(schemeId: number, revision: number) {
   const { user, activeOrg, workspaceGeneration } = useAuth();
   return useQuery({ queryKey: ['scheme-versions', activeOrg?.id, user?.id, workspaceGeneration, schemeId, revision],
     queryFn: () => schemesAPI.getVersions(schemeId), enabled: Boolean(user && activeOrg) });
-}
-export function usePrepareSchemeLesson(entryId: number) {
-  return useProtectedCommand<{ operation_id: string; cohort_subject: number; expected_revision: number }, { id: number }>({
-    domain: 'scheme-lesson', recordId: entryId,
-    execute: (content) => schemesAPI.prepareLesson(entryId, content.cohort_subject, content.operation_id, content.expected_revision),
-  });
 }
 
 export function useSchemePlanningTerms(cohortSubjectId: number | null) {

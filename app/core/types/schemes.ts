@@ -2,6 +2,17 @@ import type { PaginatedResponse } from '@/app/core/types/api';
 import type { OperationalScope } from '@/app/core/lib/academicScope';
 
 export type SchemeStatus = 'DRAFT' | 'GENERATED';
+export interface SchemePreparationContext {
+    scheme: number;
+    scheme_entry: number;
+    scheme_application: number;
+    scheme_revision: number;
+    cohort_subject: number;
+    term: number;
+    planned_outcomes: import('./lessonPlans').PlannedOutcome[];
+    curriculum_metadata: Record<string, unknown>;
+    lesson_plan: { id: number; title: string; status: string } | null;
+}
 export type SchemeGenerationMode = 'AI_ASSISTED_DRAFT' | 'MANUAL_DRAFT';
 export type SchemeWeekType =
     | 'TEACHING'
@@ -116,6 +127,7 @@ export interface SchemeGenerationJob {
 }
 
 export interface SchemeEntry {
+    preparation?: { state: 'available' | 'existing' | 'ambiguous'; lesson_plan: { id: number; title: string; status: string } | null };
     stream_coverage?: Array<{ cohort_subject_id: number; TAUGHT: number; PARTIALLY_TAUGHT: number; NOT_TAUGHT: number; NOT_CONFIRMED: number }>;
     mutation?: { replayed: boolean; response_is_current: boolean };
     scheme_revision?: number;

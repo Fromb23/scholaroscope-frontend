@@ -47,6 +47,8 @@ async function downloadSchemeFile(
 }
 
 export const schemesAPI = {
+  getPreparationContext: async (entry: number, application: number): Promise<import('@/app/core/types/schemes').SchemePreparationContext> =>
+    (await apiClient.get<import('@/app/core/types/schemes').SchemePreparationContext>(`${SCHEMES_BASE_PATH}/entries/${entry}/preparation-context/`, { params: { application } })).data,
   listSchemes: async (params?: SchemeListQueryParams): Promise<SchemeListResponse> => {
     const response = await apiClient.get<SchemeListResponse>(`${SCHEMES_BASE_PATH}/`, {
       params: withOperationalScope(params),
@@ -101,9 +103,6 @@ export const schemesAPI = {
   },
   getVersions: async (id: number): Promise<Array<{ revision: number; snapshot: SchemeOfWork }>> => {
     return (await apiClient.get<Array<{ revision: number; snapshot: SchemeOfWork }>>(`${SCHEMES_BASE_PATH}/${id}/versions/`)).data;
-  },
-  prepareLesson: async (id: number, cohortSubject: number, operationId: string, expectedRevision: number): Promise<{ id: number }> => {
-    return (await apiClient.post<{ id: number }>(`${SCHEMES_BASE_PATH}/entries/${id}/prepare-lesson/`, { cohort_subject: cohortSubject, operation_id: operationId, expected_revision: expectedRevision })).data;
   },
   getScheme: async (id: number, application?: string | null): Promise<SchemeOfWork> => {
     const response = await apiClient.get<SchemeOfWork>(`${SCHEMES_BASE_PATH}/${id}/`, { params: application ? { application } : undefined });

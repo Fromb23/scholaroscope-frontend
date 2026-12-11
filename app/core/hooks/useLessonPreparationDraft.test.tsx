@@ -8,13 +8,28 @@ vi.mock('@/app/context/AuthContext', () => ({ useAuth: () => auth }));
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let latest: ReturnType<typeof useLessonPreparationDraft>;
 const restore = vi.fn();
-function Consumer() {
-    const state = useLessonPreparationDraft(4, 5, restore);
+function Consumer({ context = '' }: { context?: string }) {
+    const state = useLessonPreparationDraft(4, 5, restore, context);
     useEffect(() => { latest = state; }, [state]);
     return null;
 }
 afterEach(() => resetClassroomDraftStorageForTests());
 describe('preparation scheme navigation draft', () => {
+    it('keeps entry/application drafts independent within the same class and term', async () => {
+        setClassroomDraftStorageForTests(createMemoryClassroomDraftStorage());
+        const values: PreparationDraft = { title: 'Entry A', theme: '', references: [], outcomes: [] };
+        let root!: ReactTestRenderer;
+        await act(async () => { root = create(createElement(Consumer, { context: '11:21' })); });
+        await act(async () => { await latest.save(values); });
+        await act(async () => root.unmount());
+        restore.mockClear();
+        await act(async () => { root = create(createElement(Consumer, { context: '12:21' })); });
+        expect(restore).not.toHaveBeenCalledWith(values);
+        await act(async () => root.unmount());
+        await act(async () => { root = create(createElement(Consumer, { context: '11:21' })); });
+        expect(restore).toHaveBeenCalledWith(values);
+        await act(async () => root.unmount());
+    });
     it('persists preparation before leaving, restores on return and isolates another workspace', async () => {
         setClassroomDraftStorageForTests(createMemoryClassroomDraftStorage());
         const values: PreparationDraft = { title: 'Fractions', theme: 'Sharing',

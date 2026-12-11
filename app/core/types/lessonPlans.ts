@@ -298,6 +298,11 @@ export interface CurriculumScope {
 }
 
 export interface LessonPlanCreatePayload {
+    scheme_entry?: number;
+    scheme_application?: number;
+    scheme_revision?: number;
+    operation_id?: string;
+    expected_revision?: number;
     cohort_subject: number;
     term: number;
     title: string;
