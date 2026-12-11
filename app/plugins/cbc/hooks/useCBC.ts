@@ -3,7 +3,7 @@
 // All server state is managed here — pages/components only call these hooks.
 
 import type { AxiosError } from 'axios';
-import { useQuery,useMutation,useQueryClient,type QueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery,useQuery,useMutation,useQueryClient,type QueryClient } from '@tanstack/react-query';
 import { cbcKeys } from '@/app/plugins/cbc/lib/queryKeys';
 import { apiClient } from '@/app/core/api/client';
 import { useAuth } from '@/app/context/AuthContext';
@@ -406,9 +406,11 @@ export const useEvidenceBySessionOutcome = (
 
 export function useSessionEvidenceRead(sessionId: number) {
   const { activeOrg, user, workspaceGeneration } = useAuth();
-  return useQuery<EvidenceRecord[]>({
+  return useInfiniteQuery({
     queryKey: ['cbc', 'evidence', 'session-read', activeOrg?.id, user?.id, workspaceGeneration, sessionId],
-    queryFn: () => evidenceAPI.getAll({ source_type: 'SESSION', source_id: sessionId }),
+    initialPageParam: '',
+    queryFn: ({ pageParam, signal }) => evidenceAPI.getAll({ source_type: 'SESSION', source_id: sessionId }, pageParam, signal),
+    getNextPageParam: (lastPage) => lastPage.next ?? undefined,
     enabled: Boolean(activeOrg?.id && user?.id && sessionId > 0),
     staleTime: 30_000,
   });

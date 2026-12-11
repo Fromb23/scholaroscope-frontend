@@ -96,3 +96,34 @@ fixture verifies two persisted applications and consistent list/detail counts.
 Production build attempt: Turbopack rejects the existing linked node_modules
 directory because it points outside the filesystem root. Dependency layout was
 left untouched; final TypeScript and scoped ESLint pass.
+
+## Recorded lesson evidence pagination
+
+The lesson-record reader consumes the evidence list's count/next/previous/results
+contract. The prior array declaration hid populated responses as empty. getAll
+has one consumer (the session reader); the separate by-session-outcome action
+retains its array contract. No backend contract or stored evidence changes.
+
+Load more uses the existing authenticated client, shared trusted-next validator
+(extracted unchanged from the sessions adapter), and TanStack infinite queries.
+Only the page number comes from next; source filters are fixed by the reader.
+Organization, actor, generation and session remain in query identity. Initial
+malformed envelopes fail explicitly; later failures retain records with retry.
+Completion does not affect this read-only viewer or expose mutation controls.
+
+Work fixture: 48 records, ten per initial response. Initial display uses one
+request, then one request per explicit Load more; no eager all-page scan or
+additional count read. This is a request-graph measurement, not production
+latency/capacity evidence. Rollback is a frontend commit revert.
+
+Verification: 16 focused tests and scoped ESLint passed. Mounted production-envelope, pagination, failure/retry, empty,
+malformed and navigation-isolation tests plus existing sessions adapter tests.
+Browser verification of /sessions/[id] was unavailable (no browser runner or
+authenticated production fixture). Full architecture stops at existing error-copy
+violations/expired baselines. After build regenerates route types, typecheck reports only the existing
+CbcReferencePagesEditor test fixture error. Production build passed. Full check outcomes are recorded
+in the task report; no guardrails or unrelated baseline files were changed.
+
+Full lint reports one existing react-hooks/globals error in
+useAcademic.operationalScope.test.tsx. Scoped ESLint and diff whitespace checks
+pass. No interactive browser run was performed.
