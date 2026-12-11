@@ -3,53 +3,44 @@
 // All server state is managed here — pages/components only call these hooks.
 
 import type { AxiosError } from 'axios';
-import { useQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useQuery,useMutation,useQueryClient,type QueryClient } from '@tanstack/react-query';
 import { cbcKeys } from '@/app/plugins/cbc/lib/queryKeys';
 import { apiClient } from '@/app/core/api/client';
 import { useProtectedCommand } from '@/app/core/hooks/useProtectedCommand';
 import { isEvidenceEligible } from '@/app/plugins/cbc/lib/evidenceEligibility';
 import {
-  strandAPI,
-  subStrandAPI,
-  learningOutcomeAPI,
-  evidenceAPI,
-  outcomeSessionAPI,
-  outcomeProgressAPI,
-  teachingAPI,
-  bulkEvidenceAPI,
-  rubricScaleAPI,
-  cbcCatalogAPI,
+strandAPI,
+subStrandAPI,
+learningOutcomeAPI,
+evidenceAPI,
+outcomeSessionAPI,
+outcomeProgressAPI,
+teachingAPI,
+bulkEvidenceAPI,
+rubricScaleAPI,
+cbcCatalogAPI,
 } from '@/app/plugins/cbc/api/cbc';
 import type {
-  StrandFormData,
-  SubStrandFormData,
-  LearningOutcomeFormData,
-  EvidenceFormData,
-  BulkOutcomeSessionData,
-  SessionLearner,
-  Strand,
-  SubStrand,
-  LearningOutcome,
-  StrandDetail,
-  TeachingSession,
-  EvidenceRecord,
-  BulkClassEvidenceData,
-  RubricScale,
-  CompetencyDistribution,
-  CBCProgressSummary,
-  StrandOutcomeDistribution,
-  OutcomeLearner,
-  OutcomeConfidence,
-  CBCCatalog,
+StrandFormData,
+SubStrandFormData,
+LearningOutcomeFormData,
+EvidenceFormData,SessionLearner,
+Strand,
+SubStrand,
+LearningOutcome,
+StrandDetail,
+TeachingSession,
+EvidenceRecord,
+BulkClassEvidenceData,
+RubricScale,CBCProgressSummary,
+StrandOutcomeDistribution,
+OutcomeLearner,
+OutcomeConfidence,
+CBCCatalog
 } from '@/app/plugins/cbc/types/cbc';
 import { toArray } from '@/app/plugins/cbc/lib/apiHelpers';
 import type { CbcCatalogueScopeParams } from '@/app/plugins/cbc/api/cbc';
 
-function uniqueSortedIds(values: number[]) {
-  return Array.from(new Set(values))
-    .filter(value => Number.isFinite(value))
-    .sort((left, right) => left - right);
-}
 
 interface CBCRequestDiagnostics {
   endpoint: string;
@@ -233,13 +224,7 @@ export const useStrandsByCurriculum = (
     staleTime: 5 * 60 * 1000,
   });
 
-export const useStrandsBySubject = (subjectId: number | null) =>
-  useQuery<StrandDetail[]>({
-    queryKey: ['cbc', 'strands', 'by-subject', subjectId],
-    queryFn: () => strandAPI.getBySubject(subjectId!),
-    enabled: !!subjectId,
-    staleTime: 5 * 60 * 1000,
-  });
+
 
 export const useCBCCatalog = () =>
   useQuery<CBCCatalog>({
@@ -248,64 +233,9 @@ export const useCBCCatalog = () =>
     staleTime: 5 * 60 * 1000,
   });
 
-export const useStrandsBySubjectProfiles = (params: {
-  curriculumId: number | null;
-  subjectProfileIds: number[];
-}) => {
-  const profileIds = uniqueSortedIds(params.subjectProfileIds);
 
-  return useQuery<Strand[]>({
-    queryKey: cbcKeys.strands.byProfiles(params.curriculumId ?? 0, profileIds),
-    queryFn: async () => {
-      const strands = toArray(await strandAPI.getAll({ curriculum: params.curriculumId! }));
 
-      return strands
-        .filter(strand => (
-          typeof strand.subject_profile_id === 'number' &&
-          profileIds.includes(strand.subject_profile_id)
-        ))
-        .map(strand => ({
-          ...strand,
-          subject_profile_id: strand.subject_profile_id ?? null,
-        }));
-    },
-    enabled: Boolean(params.curriculumId) && profileIds.length > 0,
-    staleTime: 5 * 60 * 1000,
-  });
-};
 
-export const useStrandDetailsBySubjectProfiles = (params: {
-  curriculumId: number | null;
-  subjectProfileIds: number[];
-}) => {
-  const profileIds = uniqueSortedIds(params.subjectProfileIds);
-
-  return useQuery<StrandDetail[]>({
-    queryKey: cbcKeys.strands.detailByProfiles(params.curriculumId ?? 0, profileIds),
-    queryFn: async () => {
-      const results = await Promise.all(
-        profileIds.map(profileId =>
-          strandAPI.getAll({ subject_profile: profileId })
-        )
-      );
-
-      const byId = new Map<number, StrandDetail>();
-
-      results.flatMap(toArray).forEach(strand => {
-        byId.set(strand.id, {
-          ...(strand as StrandDetail),
-          sub_strands: (strand as StrandDetail).sub_strands ?? [],
-        });
-      });
-
-      return Array.from(byId.values()).sort((a, b) => {
-        return (a.sequence ?? 0) - (b.sequence ?? 0) || a.name.localeCompare(b.name);
-      });
-    },
-    enabled: profileIds.length > 0,
-    staleTime: 5 * 60 * 1000,
-  });
-};
 
 export const useCreateStrand = () => {
   const qc = useQueryClient();
@@ -415,13 +345,7 @@ export const useLearningOutcomeDetail = (id: number | null) =>
     staleTime: 5 * 60 * 1000,
   });
 
-export const useOutcomesByStrand = (strandId: number | null) =>
-  useQuery({
-    queryKey: cbcKeys.outcomes.byStrand(strandId!),
-    queryFn: () => learningOutcomeAPI.getByStrand(strandId!),
-    enabled: !!strandId,
-    staleTime: 5 * 60 * 1000,
-  });
+
 
 export const useCreateOutcome = () => {
   const qc = useQueryClient();
@@ -454,28 +378,9 @@ export const useDeleteOutcome = () => {
   });
 };
 
-// ============================================================================
-// Evidence
-// ============================================================================
-
-type ApiList<T> = T[] | { results: T[]; count: number };
 
 // Updated useEvidence
-export const useEvidence = (params?: {
-  student?: number;
-  learning_outcome?: number;
-  source_type?: string;
-  source_id?: number;
-}) =>
-  useQuery<EvidenceRecord[]>({
-    queryKey: cbcKeys.evidence.list(params),
-    queryFn: async (): Promise<EvidenceRecord[]> => {
-      const data = await evidenceAPI.getAll(params) as ApiList<EvidenceRecord>;
-      return toArray(data);
-    },
-    enabled: !!(params?.student || params?.learning_outcome),
-    staleTime: 2 * 60 * 1000,
-  });
+
 
 export const useEvidenceBySessionOutcome = (
   sessionId: number | null,
@@ -498,21 +403,9 @@ export const useEvidenceBySessionOutcome = (
     staleTime: 2 * 60 * 1000,
   });
 
-export const useStudentProgress = (studentId: number | null) =>
-  useQuery({
-    queryKey: cbcKeys.evidence.studentProgress(studentId!),
-    queryFn: () => evidenceAPI.getStudentProgress(studentId!),
-    enabled: !!studentId,
-    staleTime: 2 * 60 * 1000,
-  });
 
-export const useClassProgress = (cohortId: number | null) =>
-  useQuery({
-    queryKey: cbcKeys.evidence.classProgress(cohortId!),
-    queryFn: () => evidenceAPI.getClassProgress(cohortId!),
-    enabled: !!cohortId,
-    staleTime: 2 * 60 * 1000,
-  });
+
+
 
 export const useCreateEvidence = (sessionId: number, learningOutcomeId: number) => {
   const qc = useQueryClient();
@@ -601,16 +494,7 @@ export const useOutcomeSessions = (sessionId: number | null) =>
     staleTime: 0,
   });
 
-export const useBulkTagOutcomes = () => {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (data: BulkOutcomeSessionData) => outcomeSessionAPI.bulkCreate(data),
-    onSuccess: (_, { session }) => {
-      qc.invalidateQueries({ queryKey: cbcKeys.outcomeSessions.bySession(session) });
-      qc.invalidateQueries({ queryKey: cbcKeys.teachingSessions.summary(session) });
-    },
-  });
-};
+
 
 export const useMarkOutcomeCovered = () => {
   const qc = useQueryClient();
@@ -657,13 +541,7 @@ export const useOutcomeProgressSummary = (studentId: number | null) =>
     staleTime: 2 * 60 * 1000,
   });
 
-export const useCohortSummary = (cohortId: number | null) =>
-  useQuery({
-    queryKey: cbcKeys.outcomeProgress.cohortSummary(cohortId!),
-    queryFn: () => outcomeProgressAPI.cohortSummary(cohortId!),
-    enabled: !!cohortId,
-    staleTime: 2 * 60 * 1000,
-  });
+
 
 export const useCBCProgressSummary = (params: {
   cohort_id: number | null;
@@ -688,37 +566,13 @@ export const useCBCProgressSummary = (params: {
     staleTime: 2 * 60 * 1000,
   });
 
-export const useOutcomeDistribution = (params: {
-  learning_outcome_id: number | null;
-  cohort_id: number | null;
-}) =>
-  useQuery<CompetencyDistribution>({
-    queryKey: cbcKeys.outcomeProgress.distribution(
-      params.learning_outcome_id!,
-      params.cohort_id!,
-    ),
-    queryFn: () =>
-      outcomeProgressAPI.outcomeDistribution({
-        learning_outcome_id: params.learning_outcome_id!,
-        cohort_id: params.cohort_id!,
-      }),
-    enabled: !!params.learning_outcome_id && !!params.cohort_id,
-    staleTime: 2 * 60 * 1000,
-  });
+
 
 // ============================================================================
 // Teaching Sessions
 // ============================================================================
 
-export const useTeachingSessions = (params?: { cohort?: number; subject?: number }) =>
-  useQuery<TeachingSession[]>({
-    queryKey: cbcKeys.teachingSessions.list(params),
-    queryFn: async () => {
-      const data = await teachingAPI.getSessions(params);
-      return toArray(data);
-    },
-    staleTime: 2 * 60 * 1000,
-  });
+
 
 export const useTodaySessions = () =>
   useQuery<TeachingSession[]>({

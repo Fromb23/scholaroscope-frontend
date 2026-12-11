@@ -15,7 +15,7 @@ export enum AssessmentType {
   COMPETENCY = 'COMPETENCY',
 }
 
-export const ASSESSMENT_TYPE_LABELS: Record<AssessmentType, string> = {
+const ASSESSMENT_TYPE_LABELS: Record<AssessmentType, string> = {
   [AssessmentType.ENTRY]: 'Entry / Baseline',
   [AssessmentType.CAT]: 'CAT',
   [AssessmentType.TEST]: 'Test',
@@ -51,7 +51,7 @@ export enum AssessmentGovernance {
   FORMATIVE = 'FORMATIVE',
 }
 
-export const ASSESSMENT_GOVERNANCE_LABELS: Record<AssessmentGovernance, string> = {
+const ASSESSMENT_GOVERNANCE_LABELS: Record<AssessmentGovernance, string> = {
   [AssessmentGovernance.POLICY_GOVERNED]: 'School assessment',
   [AssessmentGovernance.FORMATIVE]: 'Quick assessment',
 };
@@ -524,18 +524,7 @@ export function getAssessmentObjectiveText(
     ?? '';
 }
 
-export function calculateGrade(
-  score: number | null | undefined,
-  totalMarks: number
-): GradeInfo | null {
-  if (score == null || !totalMarks) return null;
-  const pct = (score / totalMarks) * 100;
-  if (pct >= 80) return { grade: 'A', label: 'Excellent', percentage: pct.toFixed(1), color: 'success' };
-  if (pct >= 70) return { grade: 'B', label: 'Very Good', percentage: pct.toFixed(1), color: 'info' };
-  if (pct >= 60) return { grade: 'C', label: 'Good', percentage: pct.toFixed(1), color: 'info' };
-  if (pct >= 50) return { grade: 'D', label: 'Satisfactory', percentage: pct.toFixed(1), color: 'warning' };
-  return { grade: 'E', label: 'Poor Performance', percentage: pct.toFixed(1), color: 'danger' };
-}
+
 
 export interface ScoreStats {
   average: number;

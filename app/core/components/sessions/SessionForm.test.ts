@@ -101,28 +101,12 @@ describe('session form validation', () => {
     })).toEqual({});
   });
 
-  it('create and edit forms render validation summaries and avoid the legacy silent validate return', () => {
-    const createSource = readFileSync(
-      join(process.cwd(), 'app/core/components/sessions/SessionForm.tsx'),
-      'utf8',
-    );
+  it('the active edit form renders validation summaries and avoid the legacy silent validate return', () => {
     const editSource = readFileSync(
       join(process.cwd(), 'app/core/components/sessions/EditSessionForm.tsx'),
       'utf8',
     );
 
-    expect(createSource).toContain('<FormValidationSummary');
-    expect(createSource).toContain('focusFirstError(validationErrors)');
-    expect(createSource).toContain('createSession(formData)');
-    expect(createSource).toContain("session_type: 'PRACTICAL'");
-    expect(createSource).toContain('Lesson sessions are scheduled from reviewed lesson plans.');
-    expect(createSource).not.toContain("{ value: 'PROJECT'");
-    expect(createSource).not.toContain("{ value: 'OTHER'");
-    expect(createSource).not.toContain("{ value: 'EXAM'");
-    expect(createSource).not.toContain("{ value: 'FIELD_TRIP'");
-    expect(createSource).not.toContain("{ value: 'ASSEMBLY'");
-    expect(createSource).not.toContain('created_by: user');
-    expect(createSource).not.toContain('if (!validate()) return');
 
     expect(editSource).toContain('<FormValidationSummary');
     expect(editSource).toContain('focusFirstError(validationErrors)');

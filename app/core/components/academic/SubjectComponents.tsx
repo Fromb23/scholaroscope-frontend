@@ -28,7 +28,7 @@ import type { Subject, SubjectFormData, Curriculum } from '@/app/core/types/acad
 
 // ── Grouping utility ──────────────────────────────────────────────────────
 
-export interface CurriculumSubjectGroup {
+interface CurriculumSubjectGroup {
     curriculumName: string;
     curriculumType: string;
     subjects: Map<string, Subject[]>;
@@ -91,7 +91,7 @@ interface SubjectNameGroupProps {
     onToggle: () => void;
 }
 
-export function SubjectNameGroup({
+function SubjectNameGroup({
     name,
     levels,
     onEdit,

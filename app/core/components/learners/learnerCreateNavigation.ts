@@ -1,19 +1,19 @@
 import { isSafeNextPath } from '@/app/core/auth/navigation';
 
-export interface LearnerCreateHrefParams {
+interface LearnerCreateHrefParams {
   cohortId?: number | null;
   cohortSubjectId?: number | null;
   returnTo?: string | null;
 }
 
-export interface LearnerCreateReturnParams {
+interface LearnerCreateReturnParams {
   returnTo?: string | null;
   cohortId?: number | null;
   cohortSubjectId?: number | null;
   isSelfManagedTeachingWorkspace?: boolean;
 }
 
-export interface LearnerCreateNavigation {
+interface LearnerCreateNavigation {
   returnTo: string | null;
   backHref: string;
   cancelHref: string;
@@ -25,7 +25,7 @@ function isPositiveId(value?: number | null): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0;
 }
 
-export function buildClassReturnTo(cohortId: number): string {
+function buildClassReturnTo(cohortId: number): string {
   return `/academic/cohorts/${cohortId}`;
 }
 

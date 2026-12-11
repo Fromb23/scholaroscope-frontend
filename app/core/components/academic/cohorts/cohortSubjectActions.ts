@@ -16,13 +16,13 @@ export type CohortSubjectActionMobileIcon =
   | 'report-rules'
   | 'scheme';
 
-export interface CohortSubjectActionMobilePresentation {
+interface CohortSubjectActionMobilePresentation {
   mobileGroup: CohortSubjectActionMobileGroup;
   mobileIcon: CohortSubjectActionMobileIcon;
   mobileLabel: string;
 }
 
-export const COHORT_SUBJECT_ACTION_MOBILE_PRESENTATION = {
+const COHORT_SUBJECT_ACTION_MOBILE_PRESENTATION = {
   'Manage learners': {
     mobileGroup: 'daily',
     mobileIcon: 'learners',
@@ -91,7 +91,7 @@ const DEFAULT_MOBILE_PRESENTATION: CohortSubjectActionMobilePresentation = {
   mobileLabel: 'Action',
 };
 
-export function getCohortSubjectActionMobilePresentation(label: string): CohortSubjectActionMobilePresentation {
+function getCohortSubjectActionMobilePresentation(label: string): CohortSubjectActionMobilePresentation {
   return (COHORT_SUBJECT_ACTION_MOBILE_PRESENTATION as Record<string, CohortSubjectActionMobilePresentation>)[label]
     ?? {
       ...DEFAULT_MOBILE_PRESENTATION,

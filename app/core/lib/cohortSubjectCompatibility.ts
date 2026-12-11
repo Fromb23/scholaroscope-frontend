@@ -1,11 +1,11 @@
 import { normalizeAcademicLevel } from '@/app/core/lib/curriculumLevels';
 
-export interface SubjectOfferingLevel {
+interface SubjectOfferingLevel {
   id: number;
   level?: string | null;
 }
 
-export function isSubjectOfferingCompatibleWithCohortLevel(
+function isSubjectOfferingCompatibleWithCohortLevel(
   cohortLevel: string | null | undefined,
   subjectLevel: string | null | undefined,
 ): boolean {

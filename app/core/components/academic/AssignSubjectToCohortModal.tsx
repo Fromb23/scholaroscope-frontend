@@ -23,7 +23,7 @@ import { resolveErrorMessage } from '@/app/core/types/errors';
 import type { ApiError } from '@/app/core/types/errors';
 import type { Cohort, CohortSubject, Subject } from '@/app/core/types/academic';
 
-export type AssignableSubjectTarget = Pick<
+type AssignableSubjectTarget = Pick<
     Subject,
     'id' | 'name' | 'code' | 'level' | 'curriculum' | 'curriculum_name' | 'curriculum_type'
 >;

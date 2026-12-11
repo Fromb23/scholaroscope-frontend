@@ -1,83 +1,46 @@
 import { useMemo } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation,useQuery,useQueryClient } from '@tanstack/react-query';
 import {
-    assignmentGroupAPI,
-    assignmentGroupEvaluationAPI,
-    assignmentEvaluationAPI,
-    assignmentRecipientAPI,
-    assignmentsAPI,
-    assignmentSubmissionAPI,
+assignmentGroupAPI,assignmentEvaluationAPI,assignmentsAPI,
+assignmentSubmissionAPI
 } from '@/app/core/api/assignments';
 import { lessonPlanAPI } from '@/app/core/api/lessonPlans';
 import { sessionAPI } from '@/app/core/api/sessions';
 import { useInstructorCohortAccess } from '@/app/core/hooks/useInstructorCohortAccess';
 import { useAuth } from '@/app/context/AuthContext';
 import {
-    acknowledgeDraft,
-    assertExactPendingOperation,
-    useClassroomDraft,
+acknowledgeDraft,
+assertExactPendingOperation,
+useClassroomDraft,
 } from '@/app/core/drafts/classroomDraft';
-import { assignmentKeys, dashboardKeys } from '@/app/core/lib/queryKeys';
-import { createClientMutationId, getStableClientMutationId } from '@/app/core/lib/clientMutationId';
+import { assignmentKeys,dashboardKeys } from '@/app/core/lib/queryKeys';
+import { createClientMutationId,getStableClientMutationId } from '@/app/core/lib/clientMutationId';
 import { withOperationalScope } from '@/app/core/lib/academicScope';
 import { emitLessonPlanDataChanged } from '@/app/core/lib/lessonPlanEvents';
 import { emitSessionDataChanged } from '@/app/core/lib/sessionEvents';
 import type { PaginatedResponse } from '@/app/core/types/api';
 import type {
-    Assignment,
-    AssignmentAudienceCommand,
-    AssignmentAutoGenerateGroupsPayload,
-    AssignmentAutoGenerateGroupsResponse,
-    AssignmentBulkReviewPayload,
-    AssignmentBulkReviewResponse,
-    AssignmentCreatePayload,
-    AssignmentDeleteRecordPayload,
-    AssignmentDeleteRecordResponse,
-    AssignmentEligibleLearnersParams,
-    AssignmentEligibleLearnersResponse,
-    AssignmentEvidenceBridgeResponse,
-    AssignmentEvaluation,
-    AssignmentEvaluationCreatePayload,
-    AssignmentEvaluationFilters,
-    AssignmentEvaluationUpdatePayload,
-    AssignmentFilters,
-    AssignmentGroup,
-    AssignmentGroupCopyFromPayload,
-    AssignmentGroupCopyFromResponse,
-    AssignmentGroupCreatePayload,
-    AssignmentGroupCreateResponse,
-    AssignmentGroupBulkMemberCreatePayload,
-    AssignmentGroupBulkMemberCreateResponse,
-    AssignmentGroupEvidenceBridgeResponse,
-    AssignmentGroupEvaluation,
-    AssignmentGroupEvaluationCreatePayload,
-    AssignmentGroupEvaluationFilters,
-    AssignmentGroupEvaluationUpdatePayload,
-    AssignmentGroupReuseSource,
-    AssignmentGroupMemberCreatePayload,
-    AssignmentGroupMemberMovePayload,
-    AssignmentGroupMemberParticipationPayload,
-    AssignmentGroupSubmission,
-    AssignmentGroupSubmissionCreatePayload,
-    AssignmentGroupWorkReviewPayload,
-    AssignmentGroupWorkReviewResult,
-    AssignmentGroupUpdatePayload,
-    AssignmentLifecycleState,
-    AssignmentPublishPayload,
-    AssignmentPublishResponse,
-    AssignmentRestoreEvidenceResponse,
-    IssuePreparedAssignmentPayload,
-    IssuePreparedAssignmentResponse,
-    PrepareAssignmentFromLessonPlanPayload,
-    PrepareAssignmentFromLessonPlanResponse,
-    PreparedAssignmentsForLessonPlanResponse,
-    AssignmentRecipient,
-    AssignmentRecipientCreatePayload,
-    AssignmentRecipientSelectionPayload,
-    AssignmentSubmission,
-    AssignmentSubmissionCreatePayload,
-    AssignmentTeachingTodayItem,
-    AssignmentUpdatePayload,
+Assignment,AssignmentBulkReviewPayload,
+AssignmentBulkReviewResponse,
+AssignmentCreatePayload,
+AssignmentDeleteRecordPayload,
+AssignmentDeleteRecordResponse,
+AssignmentEligibleLearnersParams,
+AssignmentEligibleLearnersResponse,AssignmentEvaluation,AssignmentEvaluationFilters,AssignmentFilters,
+AssignmentGroup,AssignmentGroupSubmission,
+AssignmentGroupSubmissionCreatePayload,
+AssignmentGroupWorkReviewPayload,
+AssignmentGroupWorkReviewResult,AssignmentLifecycleState,
+AssignmentPublishPayload,
+AssignmentPublishResponse,
+AssignmentRestoreEvidenceResponse,
+IssuePreparedAssignmentPayload,
+IssuePreparedAssignmentResponse,
+PrepareAssignmentFromLessonPlanPayload,
+PrepareAssignmentFromLessonPlanResponse,
+PreparedAssignmentsForLessonPlanResponse,
+AssignmentRecipient,AssignmentSubmission,
+AssignmentSubmissionCreatePayload,AssignmentUpdatePayload
 } from '@/app/core/types/assignments';
 import { resolveErrorMessage } from '@/app/core/types/errors';
 import type { ApiError } from '@/app/core/types/errors';
@@ -233,31 +196,7 @@ async function invalidateAssignmentGroupDependencies(
     ]);
 }
 
-export function useAssignmentTeachingToday(options?: UseAssignmentsOptions) {
-    const enabled = options?.enabled ?? true;
 
-    const query = useQuery<AssignmentTeachingTodayItem[], Error>({
-        queryKey: assignmentKeys.teachingToday(),
-        queryFn: async () => {
-            try {
-                const response = await assignmentsAPI.getTeachingToday();
-                return response.items ?? [];
-            } catch (err) {
-                const message = resolveErrorMessage(err as ApiError, 'Failed to load assignment workflow items.');
-                throw Object.assign(new Error(message), { cause: err });
-            }
-        },
-        enabled,
-        staleTime: 30_000,
-    });
-
-    return {
-        items: query.data ?? [],
-        loading: query.isLoading,
-        error: query.error?.message ?? null,
-        refetch: query.refetch,
-    };
-}
 
 export function useAssignments(filters?: AssignmentFilters, options?: UseAssignmentsOptions) {
     const enabled = options?.enabled ?? true;
@@ -485,65 +424,9 @@ export function useAssignmentEligibleLearners(
     });
 }
 
-export function useAssignmentGroupDetail(groupId: number | null, options?: UseAssignmentsOptions) {
-    const enabled = (options?.enabled ?? true) && typeof groupId === 'number' && groupId > 0;
 
-    const query = useQuery<AssignmentGroup, Error>({
-        queryKey: assignmentKeys.groupDetail(groupId),
-        queryFn: async () => {
-            if (!groupId) {
-                throw new Error('Assignment group id is required.');
-            }
 
-            try {
-                return await assignmentGroupAPI.getById(groupId);
-            } catch (err) {
-                throw new Error(resolveErrorMessage(err as ApiError, 'Failed to load assignment group.'));
-            }
-        },
-        enabled,
-        staleTime: 30_000,
-    });
 
-    return {
-        group: query.data ?? null,
-        loading: query.isLoading,
-        error: query.error?.message ?? null,
-        refetch: query.refetch,
-    };
-}
-
-export function useAssignmentGroupReuseSources(
-    assignmentId: number | null,
-    options?: UseAssignmentsOptions
-) {
-    const enabled = (options?.enabled ?? true) && typeof assignmentId === 'number' && assignmentId > 0;
-
-    const query = useQuery<AssignmentGroupReuseSource[], Error>({
-        queryKey: assignmentKeys.groupReuseSources(assignmentId),
-        queryFn: async () => {
-            if (!assignmentId) {
-                throw new Error('Assignment id is required.');
-            }
-
-            try {
-                const response = await assignmentsAPI.listGroupReuseSources(assignmentId);
-                return unwrapList(response);
-            } catch (err) {
-                throw new Error(resolveErrorMessage(err as ApiError, 'Failed to load reusable group sets.'));
-            }
-        },
-        enabled,
-        staleTime: 30_000,
-    });
-
-    return {
-        sources: query.data ?? [],
-        loading: query.isLoading,
-        error: query.error?.message ?? null,
-        refetch: query.refetch,
-    };
-}
 
 export function useAssignmentRecipients(assignmentId: number | null, options?: UseAssignmentsOptions) {
     const enabled = (options?.enabled ?? true) && typeof assignmentId === 'number' && assignmentId > 0;
@@ -814,117 +697,11 @@ export function useAssignmentEvaluations(
     };
 }
 
-export function useAssignmentGroupEvaluations(
-    filters?: AssignmentGroupEvaluationFilters,
-    options?: UseAssignmentsOptions
-) {
-    const enabled = options?.enabled ?? true;
-    const normalizedFilters = useMemo(() => compactFilters({
-        assignment: filters?.assignment,
-        group: filters?.group,
-        group_submission: filters?.group_submission,
-        evaluation_type: filters?.evaluation_type,
-        projection_mode: filters?.projection_mode,
-        page: filters?.page,
-        page_size: filters?.page_size,
-    }), [
-        filters?.assignment,
-        filters?.evaluation_type,
-        filters?.group,
-        filters?.group_submission,
-        filters?.page,
-        filters?.page_size,
-        filters?.projection_mode,
-    ]);
 
-    const query = useQuery<AssignmentGroupEvaluation[], Error>({
-        queryKey: assignmentKeys.groupEvaluations(
-            typeof filters?.assignment === 'number' ? filters.assignment : null,
-            normalizedFilters
-        ),
-        queryFn: async () => {
-            try {
-                const response = await assignmentGroupEvaluationAPI.list(
-                    normalizedFilters as AssignmentGroupEvaluationFilters
-                );
-                return unwrapList(response);
-            } catch (err) {
-                throw new Error(resolveErrorMessage(err as ApiError, 'Failed to load group evaluations.'));
-            }
-        },
-        enabled,
-        staleTime: 30_000,
-    });
 
-    return {
-        evaluations: query.data ?? [],
-        loading: query.isLoading,
-        error: query.error?.message ?? null,
-        refetch: query.refetch,
-    };
-}
 
-export function useAssignmentEvaluationDetail(
-    evaluationId: number | null,
-    options?: UseAssignmentsOptions
-) {
-    const enabled = (options?.enabled ?? true) && typeof evaluationId === 'number' && evaluationId > 0;
 
-    const query = useQuery<AssignmentEvaluation, Error>({
-        queryKey: assignmentKeys.evaluationDetail(evaluationId),
-        queryFn: async () => {
-            if (!evaluationId) {
-                throw new Error('Evaluation id is required.');
-            }
 
-            try {
-                return await assignmentEvaluationAPI.getById(evaluationId);
-            } catch (err) {
-                throw new Error(resolveErrorMessage(err as ApiError, 'Failed to load assignment evaluation.'));
-            }
-        },
-        enabled,
-        staleTime: 30_000,
-    });
-
-    return {
-        evaluation: query.data ?? null,
-        loading: query.isLoading,
-        error: query.error?.message ?? null,
-        refetch: query.refetch,
-    };
-}
-
-export function useAssignmentGroupEvaluationDetail(
-    evaluationId: number | null,
-    options?: UseAssignmentsOptions
-) {
-    const enabled = (options?.enabled ?? true) && typeof evaluationId === 'number' && evaluationId > 0;
-
-    const query = useQuery<AssignmentGroupEvaluation, Error>({
-        queryKey: assignmentKeys.groupEvaluationDetail(evaluationId),
-        queryFn: async () => {
-            if (!evaluationId) {
-                throw new Error('Group evaluation id is required.');
-            }
-
-            try {
-                return await assignmentGroupEvaluationAPI.getById(evaluationId);
-            } catch (err) {
-                throw new Error(resolveErrorMessage(err as ApiError, 'Failed to load group evaluation.'));
-            }
-        },
-        enabled,
-        staleTime: 30_000,
-    });
-
-    return {
-        evaluation: query.data ?? null,
-        loading: query.isLoading,
-        error: query.error?.message ?? null,
-        refetch: query.refetch,
-    };
-}
 
 export function useCreateAssignment() {
     const queryClient = useQueryClient();
@@ -1196,7 +973,7 @@ export function useArchiveAssignment() {
     });
 }
 
-export function useReopenAssignment() {
+function useReopenAssignment() {
     const queryClient = useQueryClient();
 
     return useMutation({
@@ -1238,323 +1015,29 @@ export function useRestoreAssignmentToReview() {
     });
 }
 
-export function useCreateAssignmentGroup(assignmentId: number | null) {
-    const queryClient = useQueryClient();
 
-    return useMutation({
-        mutationFn: async (data: AssignmentGroupCreatePayload) => {
-            if (!assignmentId) {
-                throw new Error('Assignment id is required.');
-            }
 
-            try {
-                return await assignmentsAPI.createAssignmentGroup(assignmentId, data);
-            } catch (err) {
-                throw new Error(resolveErrorMessage(err as ApiError, 'Failed to create assignment group.'));
-            }
-        },
-        onSuccess: async (result: AssignmentGroupCreateResponse) => {
-            const firstGroup = result.groups[0] ?? null;
-            await invalidateAssignmentGroupDependencies(
-                queryClient,
-                assignmentId ?? firstGroup?.assignment ?? null,
-                firstGroup?.id ?? null
-            );
-        },
-    });
-}
 
-export function useUpdateAssignmentGroup() {
-    const queryClient = useQueryClient();
 
-    return useMutation({
-        mutationFn: async ({
-            groupId,
-            data,
-        }: {
-            groupId: number;
-            data: AssignmentGroupUpdatePayload;
-        }) => {
-            try {
-                return await assignmentGroupAPI.update(groupId, data);
-            } catch (err) {
-                throw new Error(resolveErrorMessage(err as ApiError, 'Failed to update assignment group.'));
-            }
-        },
-        onSuccess: async (group) => {
-            await invalidateAssignmentGroupDependencies(queryClient, group.assignment, group.id);
-        },
-    });
-}
 
-export function useDeleteAssignmentGroup() {
-    const queryClient = useQueryClient();
 
-    return useMutation({
-        mutationFn: async ({
-            assignmentId,
-            groupId,
-            command,
-        }: {
-            assignmentId: number;
-            groupId: number;
-            command: AssignmentAudienceCommand;
-        }) => {
-            try {
-                await assignmentGroupAPI.delete(groupId, command);
-                return { assignmentId, groupId };
-            } catch (err) {
-                throw new Error(resolveErrorMessage(err as ApiError, 'Failed to delete assignment group.'));
-            }
-        },
-        onSuccess: async ({ assignmentId, groupId }) => {
-            await invalidateAssignmentGroupDependencies(queryClient, assignmentId, groupId);
-        },
-    });
-}
 
-export function useAddAssignmentGroupMember() {
-    const queryClient = useQueryClient();
 
-    return useMutation({
-        mutationFn: async ({
-            groupId,
-            data,
-        }: {
-            groupId: number;
-            data: AssignmentGroupMemberCreatePayload;
-        }) => {
-            try {
-                return await assignmentGroupAPI.addMember(groupId, data);
-            } catch (err) {
-                throw new Error(resolveErrorMessage(err as ApiError, 'Failed to add learner to group.'));
-            }
-        },
-        onSuccess: async (group) => {
-            await invalidateAssignmentGroupDependencies(queryClient, group.assignment, group.id);
-        },
-    });
-}
 
-export function useBulkAddAssignmentGroupMembers() {
-    const queryClient = useQueryClient();
 
-    return useMutation({
-        mutationFn: async ({
-            groupId,
-            data,
-        }: {
-            groupId: number;
-            data: AssignmentGroupBulkMemberCreatePayload;
-        }) => {
-            try {
-                return await assignmentGroupAPI.bulkAddMembers(groupId, data);
-            } catch (err) {
-                throw new Error(resolveErrorMessage(err as ApiError, 'Failed to add learners to group.'));
-            }
-        },
-        onSuccess: async (result: AssignmentGroupBulkMemberCreateResponse) => {
-            await invalidateAssignmentGroupDependencies(
-                queryClient,
-                result.group.assignment,
-                result.group.id
-            );
-        },
-    });
-}
 
-export function useRemoveAssignmentGroupMember() {
-    const queryClient = useQueryClient();
 
-    return useMutation({
-        mutationFn: async ({
-            assignmentId,
-            groupId,
-            studentId,
-            command,
-        }: {
-            assignmentId: number;
-            groupId: number;
-            studentId: number;
-            command: AssignmentAudienceCommand;
-        }) => {
-            try {
-                await assignmentGroupAPI.removeMember(groupId, studentId, command);
-                return { assignmentId, groupId };
-            } catch (err) {
-                throw new Error(resolveErrorMessage(err as ApiError, 'Failed to remove learner from group.'));
-            }
-        },
-        onSuccess: async ({ assignmentId, groupId }) => {
-            await invalidateAssignmentGroupDependencies(queryClient, assignmentId, groupId);
-        },
-    });
-}
 
-export function useUpdateAssignmentGroupMemberParticipation() {
-    const queryClient = useQueryClient();
 
-    return useMutation({
-        mutationFn: async ({
-            groupId,
-            memberId,
-            data,
-        }: {
-            assignmentId: number;
-            groupId: number;
-            memberId: number;
-            data: AssignmentGroupMemberParticipationPayload;
-        }) => {
-            try {
-                return await assignmentGroupAPI.updateMemberParticipation(groupId, memberId, data);
-            } catch (err) {
-                throw new Error(resolveErrorMessage(err as ApiError, 'Failed to update learner participation.'));
-            }
-        },
-        onSuccess: async (member, variables) => {
-            await invalidateAssignmentGroupDependencies(
-                queryClient,
-                variables.assignmentId,
-                variables.groupId
-            );
-            if (member.group !== variables.groupId) {
-                await invalidateAssignmentGroupDependencies(
-                    queryClient,
-                    variables.assignmentId,
-                    member.group
-                );
-            }
-        },
-    });
-}
 
-export function useMoveAssignmentGroupMember() {
-    const queryClient = useQueryClient();
 
-    return useMutation({
-        mutationFn: async ({
-            groupId,
-            memberId,
-            data,
-        }: {
-            assignmentId: number;
-            groupId: number;
-            memberId: number;
-            data: AssignmentGroupMemberMovePayload;
-        }) => {
-            try {
-                return await assignmentGroupAPI.moveMember(groupId, memberId, data);
-            } catch (err) {
-                throw new Error(resolveErrorMessage(err as ApiError, 'Failed to move learner to another group.'));
-            }
-        },
-        onSuccess: async (member, variables) => {
-            await invalidateAssignmentGroupDependencies(
-                queryClient,
-                variables.assignmentId,
-                variables.groupId
-            );
-            await invalidateAssignmentGroupDependencies(
-                queryClient,
-                variables.assignmentId,
-                member.group
-            );
-        },
-    });
-}
 
-export function useAutoGenerateAssignmentGroups(assignmentId: number | null) {
-    const queryClient = useQueryClient();
 
-    return useMutation({
-        mutationFn: async (data: AssignmentAutoGenerateGroupsPayload) => {
-            if (!assignmentId) {
-                throw new Error('Assignment id is required.');
-            }
 
-            try {
-                return await assignmentsAPI.autoGenerateGroups(assignmentId, data);
-            } catch (err) {
-                throw new Error(resolveErrorMessage(err as ApiError, 'Failed to generate groups.'));
-            }
-        },
-        onSuccess: async (result: AssignmentAutoGenerateGroupsResponse) => {
-            const firstGroup = result.groups[0] ?? null;
-            await invalidateAssignmentGroupDependencies(
-                queryClient,
-                assignmentId ?? firstGroup?.assignment ?? null,
-                firstGroup?.id ?? null
-            );
-        },
-    });
-}
 
-export function useCopyAssignmentGroupsFromSource(assignmentId: number | null) {
-    const queryClient = useQueryClient();
 
-    return useMutation({
-        mutationFn: async (data: AssignmentGroupCopyFromPayload) => {
-            if (!assignmentId) {
-                throw new Error('Assignment id is required.');
-            }
 
-            try {
-                return await assignmentsAPI.copyGroupsFromSource(assignmentId, data);
-            } catch (err) {
-                throw new Error(resolveErrorMessage(err as ApiError, 'Failed to reuse assignment groups.'));
-            }
-        },
-        onSuccess: async (result: AssignmentGroupCopyFromResponse) => {
-            const firstGroup = result.groups[0] ?? null;
-            await invalidateAssignmentGroupDependencies(
-                queryClient,
-                assignmentId ?? firstGroup?.assignment ?? null,
-                firstGroup?.id ?? null
-            );
-            await queryClient.invalidateQueries({
-                queryKey: assignmentKeys.groupReuseSources(assignmentId),
-            });
-        },
-    });
-}
 
-export function useCreateAssignmentRecipients(assignmentId: number | null) {
-    const queryClient = useQueryClient();
-
-    return useMutation({
-        mutationFn: async (data: AssignmentRecipientSelectionPayload) => {
-            if (!assignmentId) {
-                throw new Error('Assignment id is required.');
-            }
-
-            try {
-                return await assignmentsAPI.createRecipients(assignmentId, data);
-            } catch (err) {
-                throw new Error(resolveErrorMessage(err as ApiError, 'Failed to assign recipients.'));
-            }
-        },
-        onSuccess: async () => {
-            await invalidateAssignmentDependencies(queryClient, assignmentId);
-        },
-    });
-}
-
-export function useCreateAssignmentRecipient() {
-    const queryClient = useQueryClient();
-
-    return useMutation({
-        mutationFn: async (data: AssignmentRecipientCreatePayload) => {
-            try {
-                return await assignmentRecipientAPI.create(data);
-            } catch (err) {
-                throw new Error(resolveErrorMessage(err as ApiError, 'Failed to create assignment recipient.'));
-            }
-        },
-        onSuccess: async (recipient: AssignmentRecipient) => {
-            await invalidateAssignmentDependencies(queryClient, recipient.assignment);
-        },
-    });
-}
 
 export function useCreateAssignmentSubmission() {
     const queryClient = useQueryClient();
@@ -1596,25 +1079,7 @@ export function useCreateAssignmentGroupSubmission() {
     });
 }
 
-export function useCreateAssignmentEvaluation() {
-    const queryClient = useQueryClient();
 
-    return useMutation({
-        mutationFn: async (data: AssignmentEvaluationCreatePayload) => {
-            try {
-                return await assignmentEvaluationAPI.create(data);
-            } catch (err) {
-                throw new Error(resolveErrorMessage(err as ApiError, 'Failed to create assignment evaluation.'));
-            }
-        },
-        onSuccess: async (evaluation) => {
-            await invalidateAssignmentDependencies(queryClient, evaluation.assignment);
-            await queryClient.invalidateQueries({
-                queryKey: assignmentKeys.evaluationDetail(evaluation.id),
-            });
-        },
-    });
-}
 
 export function useAssignmentBulkReview(assignmentId: number | null, markingRevision: number | null) {
     const queryClient = useQueryClient();
@@ -1723,133 +1188,4 @@ export function useAssignmentBulkReview(assignmentId: number | null, markingRevi
             return mutation.mutateAsync(pending);
         },
     };
-}
-
-export function useUpdateAssignmentEvaluation() {
-    const queryClient = useQueryClient();
-
-    return useMutation({
-        mutationFn: async ({
-            id,
-            data,
-        }: {
-            id: number;
-            data: AssignmentEvaluationUpdatePayload;
-        }) => {
-            try {
-                return await assignmentEvaluationAPI.update(id, data);
-            } catch (err) {
-                throw new Error(resolveErrorMessage(err as ApiError, 'Failed to update assignment evaluation.'));
-            }
-        },
-        onSuccess: async (evaluation) => {
-            await invalidateAssignmentDependencies(queryClient, evaluation.assignment);
-            await queryClient.invalidateQueries({
-                queryKey: assignmentKeys.evaluationDetail(evaluation.id),
-            });
-        },
-    });
-}
-
-export function useCreateAssignmentGroupEvaluation() {
-    const queryClient = useQueryClient();
-
-    return useMutation({
-        mutationFn: async (data: AssignmentGroupEvaluationCreatePayload) => {
-            try {
-                return await assignmentGroupEvaluationAPI.create(data);
-            } catch (err) {
-                throw new Error(resolveErrorMessage(err as ApiError, 'Failed to create group evaluation.'));
-            }
-        },
-        onSuccess: async (evaluation) => {
-            await invalidateAssignmentGroupDependencies(
-                queryClient,
-                evaluation.assignment,
-                evaluation.group,
-                evaluation.id
-            );
-        },
-    });
-}
-
-export function useUpdateAssignmentGroupEvaluation() {
-    const queryClient = useQueryClient();
-
-    return useMutation({
-        mutationFn: async ({
-            id,
-            data,
-        }: {
-            id: number;
-            data: AssignmentGroupEvaluationUpdatePayload;
-        }) => {
-            try {
-                return await assignmentGroupEvaluationAPI.update(id, data);
-            } catch (err) {
-                throw new Error(resolveErrorMessage(err as ApiError, 'Failed to update group evaluation.'));
-            }
-        },
-        onSuccess: async (evaluation) => {
-            await invalidateAssignmentGroupDependencies(
-                queryClient,
-                evaluation.assignment,
-                evaluation.group,
-                evaluation.id
-            );
-        },
-    });
-}
-
-export function useBridgeAssignmentEvaluation() {
-    const queryClient = useQueryClient();
-
-    return useMutation({
-        mutationFn: async (variables: {
-            assignmentId: number;
-            evaluationId: number;
-        }): Promise<AssignmentEvidenceBridgeResponse> => {
-            try {
-                return await assignmentEvaluationAPI.bridgeToEvidence(variables.evaluationId, {
-                    clientMutationId: getStableClientMutationId(variables, 'assignment-evidence'),
-                });
-            } catch (err) {
-                throw new Error(resolveErrorMessage(err as ApiError, 'Failed to bridge evaluation to evidence.'));
-            }
-        },
-        onSuccess: async (_, variables) => {
-            await invalidateAssignmentDependencies(queryClient, variables.assignmentId);
-            await queryClient.invalidateQueries({
-                queryKey: assignmentKeys.evaluationDetail(variables.evaluationId),
-            });
-        },
-    });
-}
-
-export function useBridgeAssignmentGroupEvaluation() {
-    const queryClient = useQueryClient();
-
-    return useMutation({
-        mutationFn: async (variables: {
-            assignmentId: number;
-            groupId: number;
-            evaluationId: number;
-        }): Promise<AssignmentGroupEvidenceBridgeResponse> => {
-            try {
-                return await assignmentGroupEvaluationAPI.bridgeToEvidence(variables.evaluationId, {
-                    clientMutationId: getStableClientMutationId(variables, 'assignment-group-evidence'),
-                });
-            } catch (err) {
-                throw new Error(resolveErrorMessage(err as ApiError, 'Failed to bridge group evaluation to evidence.'));
-            }
-        },
-        onSuccess: async (_, variables) => {
-            await invalidateAssignmentGroupDependencies(
-                queryClient,
-                variables.assignmentId,
-                variables.groupId,
-                variables.evaluationId
-            );
-        },
-    });
 }

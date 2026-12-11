@@ -1,7 +1,7 @@
-export type SessionLifecycleStatus = 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | string;
-export type SessionClosureNextStep = 'ATTENDANCE' | 'TAUGHT_OUTCOMES' | 'EVIDENCE' | 'REFLECTION' | 'READY' | 'INTERRUPTED' | string;
-export type LessonWorkflowStep = 'scheduled' | 'attendance' | 'confirm_taught' | 'complete' | 'post_lesson' | 'cancelled';
-export type LessonWorkflowSection = 'attendance' | 'taught-outcomes' | null;
+type SessionLifecycleStatus = 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | string;
+type SessionClosureNextStep = 'ATTENDANCE' | 'TAUGHT_OUTCOMES' | 'EVIDENCE' | 'REFLECTION' | 'READY' | 'INTERRUPTED' | string;
+type LessonWorkflowStep = 'scheduled' | 'attendance' | 'confirm_taught' | 'complete' | 'post_lesson' | 'cancelled';
+type LessonWorkflowSection = 'attendance' | 'taught-outcomes' | null;
 
 export function shouldShowParticipatingCohorts(status: SessionLifecycleStatus | null | undefined): boolean {
   return Boolean(status);
@@ -76,11 +76,11 @@ export function getLessonWorkflowStep({
   return 'complete';
 }
 
-export function isAttendanceCurrentStep(workflowStep: LessonWorkflowStep): boolean {
+function isAttendanceCurrentStep(workflowStep: LessonWorkflowStep): boolean {
   return workflowStep === 'attendance';
 }
 
-export function isTaughtOutcomesCurrentStep(workflowStep: LessonWorkflowStep): boolean {
+function isTaughtOutcomesCurrentStep(workflowStep: LessonWorkflowStep): boolean {
   return workflowStep === 'confirm_taught';
 }
 

@@ -1,6 +1,6 @@
 import { parseAppDestination } from '@/app/core/auth/navigation';
 import type { AcademicYear, PendingSubjectSetupItem, SubjectCatalogItem } from '@/app/core/types/academic';
-export function rolloverReturnUrl(item: PendingSubjectSetupItem, year: AcademicYear, org?: number, actor?: number) {
+function rolloverReturnUrl(item: PendingSubjectSetupItem, year: AcademicYear, org?: number, actor?: number) {
   return '/academic/years?' + new URLSearchParams({ transitionYear: String(year.id), transition: String(item.transition_id), pendingSetup: String(item.id), organization: String(org), actor: String(actor) });
 }
 export function rolloverRegistrationUrl(item: PendingSubjectSetupItem, year: AcademicYear, org?: number, actor?: number) {

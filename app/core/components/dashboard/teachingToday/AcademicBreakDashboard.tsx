@@ -56,7 +56,7 @@ function ActionCard({ href, title, body }: { href: string; title: string; body: 
     );
 }
 
-export function AcademicBreakModeBanner({ context, lastRefresh, onRefresh, refreshing = false, variant }: AcademicBreakDashboardProps) {
+function AcademicBreakModeBanner({ context, lastRefresh, onRefresh, refreshing = false, variant }: AcademicBreakDashboardProps) {
     const event = context.todayMode?.event;
     const isExam = variant === 'exam';
     const title = isExam ? 'Midterm Exams' : 'Midterm Break';
@@ -117,7 +117,7 @@ export function AcademicBreakModeBanner({ context, lastRefresh, onRefresh, refre
     );
 }
 
-export function BreakCleanupActions({ context, variant }: { context: TeachingTodayContext; variant: 'break' | 'exam' }) {
+function BreakCleanupActions({ context, variant }: { context: TeachingTodayContext; variant: 'break' | 'exam' }) {
     const rows = getPendingSessionItems(context).slice(0, 4);
     const isExam = variant === 'exam';
     const pendingLessonHref = buildPendingLessonCleanupHref(context);
@@ -182,7 +182,7 @@ export function BreakCleanupActions({ context, variant }: { context: TeachingTod
     );
 }
 
-export function MidtermInsightsPanel({ context }: { context: TeachingTodayContext }) {
+function MidtermInsightsPanel({ context }: { context: TeachingTodayContext }) {
     const insights = deriveMidtermInsights(context, 4);
 
     if (insights.length === 0) {
@@ -232,7 +232,7 @@ export function MidtermInsightsPanel({ context }: { context: TeachingTodayContex
     );
 }
 
-export function AfterBreakRecoverySuggestions({ context }: { context: TeachingTodayContext }) {
+function AfterBreakRecoverySuggestions({ context }: { context: TeachingTodayContext }) {
     const firstTeachingAssignment = context.teachingLoad[0];
     const hasInsights = deriveMidtermInsights(context, 1).length > 0;
 
@@ -272,7 +272,7 @@ export function AfterBreakRecoverySuggestions({ context }: { context: TeachingTo
     );
 }
 
-export function LastDayReadinessPanel({ context }: { context: TeachingTodayContext }) {
+function LastDayReadinessPanel({ context }: { context: TeachingTodayContext }) {
     const firstTeachingAssignment = context.teachingLoad[0] ?? null;
     const pendingCount = getPendingSessionItems(context).length;
     const pendingLessonHref = buildPendingLessonCleanupHref(context);
@@ -333,7 +333,7 @@ export function LastDayReadinessPanel({ context }: { context: TeachingTodayConte
     );
 }
 
-export function BeforeBreakPanel({ context }: { context: TeachingTodayContext }) {
+function BeforeBreakPanel({ context }: { context: TeachingTodayContext }) {
     const pausedSessions = context.timeline.filter(isPausedSession).length;
 
     return (

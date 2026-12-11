@@ -7,7 +7,6 @@ import type {
   WorkspaceMode,
 } from '@/app/core/types/auth';
 
-export type WorkspaceBadgeVariant = 'blue' | 'purple' | 'green' | 'orange' | 'indigo' | 'maroon';
 
 export const ENABLE_MULTI_WORKSPACE_SIGNUP =
   process.env.NEXT_PUBLIC_ENABLE_MULTI_WORKSPACE_SIGNUP === 'true';
@@ -21,14 +20,7 @@ export const ORG_TYPE_LABELS: Record<OrgType, string> = {
   HOMESCHOOL: 'Homeschool',
 };
 
-export const ORG_TYPE_BADGE_VARIANTS: Record<OrgType, WorkspaceBadgeVariant> = {
-  INSTITUTION: 'blue',
-  PERSONAL: 'maroon',
-  INDEPENDENT_TEACHER: 'maroon',
-  LEARNER_WORKSPACE: 'orange',
-  TUITION_CENTER: 'indigo',
-  HOMESCHOOL: 'green',
-};
+
 
 export const WORKSPACE_MODE_COPY: Record<
   WorkspaceMode,
@@ -148,14 +140,14 @@ export function normalizeRegisterOrgType(orgType?: RegisterOrgType | OrgType | s
   return (orgType ?? 'PERSONAL') as RegisterOrgType;
 }
 
-export interface TeachingCapabilityParams {
+interface TeachingCapabilityParams {
   orgType?: OrgType | null;
   isSuperadmin?: boolean;
   isWorkspaceOwner?: boolean;
   capabilities?: WorkspaceCapabilities | null;
 }
 
-export type ReportPolicyAuthoringMode =
+type ReportPolicyAuthoringMode =
   | 'CLASS_SUBJECT_SETUP'
   | 'CLASS_SETUP'
   | 'CLASS_CONFIGURATION'

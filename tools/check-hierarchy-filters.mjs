@@ -12,7 +12,6 @@ const filterFiles = [
   'app/plugins/schemes/components/SchemesPage.tsx',
   'app/core/components/reports/CohortsReportPage.tsx',
   'app/core/components/reports/StudentsReportPage.tsx',
-  'app/core/components/reports/AttendanceReportFilters.tsx',
 ];
 
 // Known hierarchy-filter ordering debt. Keep reasons explicit so new files

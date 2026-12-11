@@ -1,13 +1,13 @@
 import type { CurriculumDisableRequestStatus } from '@/app/core/types/academic';
 
-export const ACTIVE_DISABLE_REQUEST_STATUSES = [
+const ACTIVE_DISABLE_REQUEST_STATUSES = [
   'PENDING',
   'DRAINING',
   'WAITING_DUE_DATES',
   'FINALIZING',
 ] as const satisfies readonly CurriculumDisableRequestStatus[];
 
-export const TERMINAL_DISABLE_REQUEST_STATUSES = [
+const TERMINAL_DISABLE_REQUEST_STATUSES = [
   'COMPLETED',
   'CANCELLED',
   'FAILED',
@@ -24,7 +24,7 @@ export function isActiveDisableRequestStatus(status?: string | null): boolean {
   return ACTIVE_DISABLE_REQUEST_STATUS_SET.has(normalizeStatus(status));
 }
 
-export function isTerminalDisableRequestStatus(status?: string | null): boolean {
+function isTerminalDisableRequestStatus(status?: string | null): boolean {
   return TERMINAL_DISABLE_REQUEST_STATUS_SET.has(normalizeStatus(status));
 }
 

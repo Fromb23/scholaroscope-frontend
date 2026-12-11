@@ -10,34 +10,32 @@ import { withClientMutationId } from '@/app/core/lib/clientMutationId';
 import { withOperationalScope } from '@/app/core/lib/academicScope';
 import type { OperationalScope } from '@/app/core/lib/academicScope';
 import {
-  AvailableSessionCohortSubjectsResponse,
-  Session,
-  SessionDetail,
-  SessionDetailResponse,
-  AttendanceRecord,
-  AttendanceSummary,
-  BulkAttendanceData,
-  BulkAttendanceResponse,
-  ConfirmTaughtOutcomesPayload,
-  RecordLessonReflectionPayload,
-  RecordLessonReflectionResponse,
-  LinkCohortRequest,
-  RescheduleSessionPayload,
-  SessionClosureState,
-  SessionAssignmentDraftResponse,
-  SessionCohortsResponse,
-  SessionCohort,
-  SessionFormData,
-  SessionIssuePreparedAssignmentPayload,
-  SessionIssuePreparedAssignmentResponse,
-  SessionTeachingAssignmentOption,
-  SupervisionCohortsResponse,
-  SupervisionSessionSummary,
-  SupervisionSubjectsResponse,
+AvailableSessionCohortSubjectsResponse,
+Session,
+SessionDetail,
+SessionDetailResponse,
+AttendanceRecord,
+AttendanceSummary,
+BulkAttendanceData,
+BulkAttendanceResponse,
+ConfirmTaughtOutcomesPayload,
+RecordLessonReflectionPayload,
+RecordLessonReflectionResponse,
+LinkCohortRequest,
+RescheduleSessionPayload,
+SessionClosureState,
+SessionAssignmentDraftResponse,
+SessionCohortsResponse,
+SessionCohort,
+SessionFormData,
+SessionIssuePreparedAssignmentPayload,
+SessionIssuePreparedAssignmentResponse,
+SessionTeachingAssignmentOption,
+SupervisionCohortsResponse,
+SupervisionSessionSummary,
+SupervisionSubjectsResponse,
 } from '../types/session';
-import { CohortSubject } from '../types/academic';
 
-const KERNEL_COHORT_SUBJECTS_BASE = '/cohort-subjects';
 
 // ── Shared response shapes ────────────────────────────────────────────────
 
@@ -523,20 +521,7 @@ export const attendanceAPI = {
 
 // ── Cohort Subjects API ───────────────────────────────────────────────────
 
-export const cohortSubjectAPI = {
-  getByCohort: async (cohortId: number): Promise<CohortSubject[] | PaginatedResponse<CohortSubject>> => {
-    const res = await apiClient.get<CohortSubject[] | PaginatedResponse<CohortSubject>>(
-      `${KERNEL_COHORT_SUBJECTS_BASE}/`,
-      { params: { cohort: cohortId } }
-    );
-    return res.data;
-  },
 
-  getById: async (id: number): Promise<CohortSubject> => {
-    const res = await apiClient.get<CohortSubject>(`${KERNEL_COHORT_SUBJECTS_BASE}/${id}/`);
-    return res.data;
-  },
-};
 
 // ── Session Cohort API ────────────────────────────────────────────────────
 

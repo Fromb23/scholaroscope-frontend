@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 export const CLASSROOM_DRAFT_SCHEMA_VERSION = 1;
 export const CLASSROOM_DRAFT_LIMIT_PER_USER = 50;
-export const CLASSROOM_DRAFT_WRITE_DELAY_MS = 200;
+const CLASSROOM_DRAFT_WRITE_DELAY_MS = 200;
 
 export type ClassroomDraftDomain =
   | 'lesson-deletion'
@@ -41,7 +41,7 @@ export interface ClassroomDraftScope {
   recordId: number | string;
 }
 
-export interface DraftFieldChange {
+interface DraftFieldChange {
   base: unknown;
   local: unknown;
   server?: unknown;
@@ -93,14 +93,14 @@ export class DraftStorageConflictError extends Error {
   }
 }
 
-export class DraftStorageLimitError extends Error {
+class DraftStorageLimitError extends Error {
   constructor() {
     super(`This account already has ${CLASSROOM_DRAFT_LIMIT_PER_USER} protected drafts on this device.`);
     this.name = 'DraftStorageLimitError';
   }
 }
 
-export class DraftStorageUnavailableError extends Error {
+class DraftStorageUnavailableError extends Error {
   constructor(message = 'Local draft protection is unavailable in this browser.') {
     super(message);
     this.name = 'DraftStorageUnavailableError';
@@ -129,7 +129,7 @@ export function assertExactPendingOperation(
   return pending;
 }
 
-export function isClassroomDraftScope(value: unknown): value is ClassroomDraftScope {
+function isClassroomDraftScope(value: unknown): value is ClassroomDraftScope {
   if (!value || typeof value !== 'object') return false;
   const scope = value as Partial<ClassroomDraftScope>;
   return Number.isInteger(scope.userId)
@@ -158,13 +158,13 @@ export function isClassroomDraftScope(value: unknown): value is ClassroomDraftSc
     );
 }
 
-export function isDraftFieldChange(value: unknown): value is DraftFieldChange {
+function isDraftFieldChange(value: unknown): value is DraftFieldChange {
   if (!value || typeof value !== 'object') return false;
   return Object.prototype.hasOwnProperty.call(value, 'base')
     && Object.prototype.hasOwnProperty.call(value, 'local');
 }
 
-export function isClassroomDraftPayload(value: unknown): value is ClassroomDraftPayload {
+function isClassroomDraftPayload(value: unknown): value is ClassroomDraftPayload {
   if (!value || typeof value !== 'object' || !('rows' in value)) return false;
   const rows = (value as ClassroomDraftPayload).rows;
   if (!rows || typeof rows !== 'object' || Array.isArray(rows)) return false;
@@ -249,7 +249,7 @@ export function setDraftField(
   return { ...payload, rows: nextRows };
 }
 
-export interface DraftServerAdapter {
+interface DraftServerAdapter {
   rowExists: (rowId: number) => boolean;
   fieldIsValid: (rowId: number, field: string, change: DraftFieldChange) => boolean;
   serverValue: (rowId: number, field: string) => unknown;
@@ -302,7 +302,7 @@ export function acknowledgeDraft(
   return { ...current, rows };
 }
 
-export function keepLocalConflicts(payload: ClassroomDraftPayload): ClassroomDraftPayload {
+function keepLocalConflicts(payload: ClassroomDraftPayload): ClassroomDraftPayload {
   const rows = clone(payload.rows);
   for (const fields of Object.values(rows)) {
     for (const [field, change] of Object.entries(fields)) {
@@ -500,7 +500,7 @@ interface UseClassroomDraftOptions {
   validate: (payload: ClassroomDraftPayload) => boolean;
 }
 
-export interface ClassroomDraftSnapshot {
+interface ClassroomDraftSnapshot {
   localRevision: number;
   payload: ClassroomDraftPayload;
 }

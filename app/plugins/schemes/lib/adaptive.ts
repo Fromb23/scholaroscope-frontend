@@ -1,6 +1,6 @@
 import type { SchemeContentSequenceEntry } from '@/app/core/types/schemes';
 
-export interface SchemeTeachingChoice {
+interface SchemeTeachingChoice {
   cohortSubjectId: number; subjectName: string; levelLabel: string;
   academicYearName: string | null; cohortName: string;
 }

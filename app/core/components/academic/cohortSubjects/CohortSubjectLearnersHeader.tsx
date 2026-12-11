@@ -14,7 +14,7 @@ interface CohortSubjectLearnersStatsProps {
   instructorView: boolean;
 }
 
-export function CohortSubjectLearnersStats({
+function CohortSubjectLearnersStats({
   enrolled,
   available,
   cohortTotal,

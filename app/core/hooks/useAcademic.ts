@@ -1,47 +1,44 @@
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState,useEffect,useCallback,useMemo,useRef } from 'react';
+import { useMutation,useQuery,useQueryClient } from '@tanstack/react-query';
 import {
-  academicYearAPI,
-  academicLifecycleAPI,
-  termAPI,
-  termCalendarEventAPI,
-  curriculumAPI,
-  subjectAPI,
-  cohortAPI,
-  cohortSubjectAPI,
-  learnerSubjectOptionsAPI,
+academicYearAPI,
+academicLifecycleAPI,
+termAPI,
+termCalendarEventAPI,
+curriculumAPI,
+subjectAPI,
+cohortAPI,
+cohortSubjectAPI
 } from '@/app/core/api/academic';
 import {
-  AcademicYear,
-  AcademicLifecycleContext,
-  Term,
-  TermCalendarEvent,
-  Curriculum,
-  Subject,
-  SubjectDetail,
-  Cohort,
-  CohortDetail,
-  CohortSubject,
-  LearnerSubjectOption,
-  AcademicYearTransitionRequest,
-  AcademicYearTransitionResult,
+AcademicYear,
+AcademicLifecycleContext,
+Term,
+TermCalendarEvent,
+Curriculum,
+Subject,
+SubjectDetail,
+Cohort,
+CohortDetail,
+CohortSubject,AcademicYearTransitionRequest,
+AcademicYearTransitionResult
 } from '@/app/core/types/academic';
 import { useOrganizationContext } from '@/app/context/OrganizationContext';
 import { useInstructorCohortAccess } from '@/app/core/hooks/useInstructorCohortAccess';
 import {
-  ApiError,
-  ApiErrorWithCode,
-  extractErrorCode,
-  resolveErrorMessage,
+ApiError,
+ApiErrorWithCode,
+extractErrorCode,
+resolveErrorMessage,
 } from '@/app/core/types/errors';
-import { academicKeys, dashboardKeys } from '@/app/core/lib/queryKeys';
+import { academicKeys,dashboardKeys } from '@/app/core/lib/queryKeys';
 import { filterByTeachingProjection } from '@/app/core/lib/teachingProjectionBoundary';
 import { useAuth } from '@/app/context/AuthContext';
 
 const STABLE_REFERENCE_STALE_TIME = 5 * 60_000;
 const CURRENT_CONTEXT_STALE_TIME = 60_000;
 
-export interface CohortFilters {
+interface CohortFilters {
   term?: number;
   scope?: 'current' | 'historical' | 'upcoming' | 'all';
   academic_year?: number;
@@ -885,46 +882,7 @@ export const useSubjects = (curriculumId?: number, options?: { enabled?: boolean
   };
 };
 
-export const useLearnerSubjectOptions = (
-  learnerId: number | null | undefined,
-  options?: { enabled?: boolean },
-) => {
-  const enabled = Boolean(learnerId) && (options?.enabled ?? true);
-  const [subjectOptions, setSubjectOptions] = useState<LearnerSubjectOption[]>([]);
-  const [loading, setLoading] = useState(enabled);
-  const [error, setError] = useState<string | null>(null);
 
-  const fetchSubjectOptions = useCallback(async () => {
-    if (!enabled || !learnerId) {
-      setSubjectOptions([]);
-      setLoading(false);
-      setError(null);
-      return;
-    }
-    try {
-      setLoading(true);
-      const data = await learnerSubjectOptionsAPI.getAll(learnerId);
-      setSubjectOptions(data.results ?? []);
-      setError(null);
-    } catch (err) {
-      setSubjectOptions([]);
-      setError(resolveErrorMessage(err as ApiError, 'Failed to fetch learner subject options'));
-    } finally {
-      setLoading(false);
-    }
-  }, [enabled, learnerId]);
-
-  useEffect(() => {
-    void fetchSubjectOptions();
-  }, [fetchSubjectOptions]);
-
-  return {
-    subjectOptions,
-    loading,
-    error,
-    refetch: fetchSubjectOptions,
-  };
-};
 
 export const useSubjectDetail = (subjectId: number | null) => {
   const [subject, setSubject] = useState<SubjectDetail | null>(null);
@@ -1116,33 +1074,3 @@ export const useCohortDetail = (cohortId: number | null) => {
 };
 
 // ── useAcademic (composite) ───────────────────────────────────────────────
-
-export const useAcademic = () => {
-  const curriculaState = useCurricula();
-  const subjectsState = useSubjects();
-  const academicYearsState = useAcademicYears();
-  const currentYearState = useCurrentAcademicYear();
-  const currentTermState = useCurrentTerm();
-
-  return {
-    curricula: curriculaState.curricula,
-    subjects: subjectsState.subjects,
-    academicYears: academicYearsState.academicYears,
-    currentYear: currentYearState.currentYear,
-    currentTerm: currentTermState.currentTerm,
-    grades: [],
-    loading:
-      curriculaState.loading ||
-      subjectsState.loading ||
-      academicYearsState.loading ||
-      currentYearState.loading ||
-      currentTermState.loading,
-    errors: {
-      curricula: curriculaState.error,
-      subjects: subjectsState.error,
-      academicYears: academicYearsState.error,
-      currentYear: currentYearState.error,
-      currentTerm: currentTermState.error,
-    },
-  };
-};

@@ -47,7 +47,7 @@ export interface ApprovalIntentSubmission {
     note?: string;
 }
 
-export function buildApprovalIntent(
+function buildApprovalIntent(
     intent: ApprovalIntentInput,
     submission: ApprovalIntentSubmission,
 ) {

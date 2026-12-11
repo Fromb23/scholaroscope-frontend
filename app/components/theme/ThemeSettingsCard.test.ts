@@ -4,14 +4,10 @@ import { describe, expect, it } from 'vitest';
 
 describe('ThemeSettingsCard', () => {
   it('keeps personal theme selection to Default and Dark by default', () => {
-    const selectorSource = readFileSync(join(process.cwd(), 'app/components/theme/ThemeModeSelector.tsx'), 'utf8');
+    const selectorSource = readFileSync(join(process.cwd(), 'app/components/theme/PublicThemeToggle.tsx'), 'utf8');
+    expect(selectorSource).toContain("isDark ? 'DEFAULT' : 'DARK'");
+    expect(selectorSource).toContain('setThemeMode(nextMode)');
 
-    expect(selectorSource).toContain("value: 'DEFAULT'");
-    expect(selectorSource).toContain("label: 'Default Scholaroscope'");
-    expect(selectorSource).toContain("value: 'DARK'");
-    expect(selectorSource).toContain("label: 'Scholaroscope Dark'");
-    expect(selectorSource).toContain("allowCustom = false");
-    expect(selectorSource).toContain("option.value !== 'CUSTOM' || allowCustom");
   });
 
   it('describes settings as organization branding instead of device preference', () => {

@@ -1,5 +1,5 @@
 type FilterValue = string | number | null;
-export type AcademicFilterState = Record<string, FilterValue>;
+type AcademicFilterState = Record<string, FilterValue>;
 
 const hierarchy = [
   ['curriculum', 'curriculum_id'],

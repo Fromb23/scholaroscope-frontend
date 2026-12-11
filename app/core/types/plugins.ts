@@ -151,29 +151,13 @@ export type InstalledPluginToggleResponse =
     | InstalledPlugin
     | InstalledPluginToggleWorkflowResponse;
 
-export const SOURCE_LABELS: Record<PluginSource, string> = {
-    core: 'Core',
-    third_party: 'Third Party',
-};
 
-export const SOURCE_COLORS: Record<PluginSource, 'purple' | 'info'> = {
-    core: 'purple',
-    third_party: 'info',
-};
 
-export const STATE_COLORS: Record<PluginState, 'success' | 'default' | 'warning' | 'danger'> = {
-    active: 'success',
-    disabled: 'default',
-    grace_period: 'warning',
-    uninstalled: 'danger',
-};
 
-export const STATE_LABELS: Record<PluginState, string> = {
-    active: 'Active',
-    disabled: 'Disabled',
-    grace_period: 'Grace Period',
-    uninstalled: 'Uninstalled',
-};
+
+
+
+
 
 // Add to core/types/plugins.ts
 

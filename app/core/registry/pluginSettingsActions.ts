@@ -1,6 +1,6 @@
 import type { WorkspaceCapabilities } from '@/app/core/types/auth';
 
-export type PluginSettingsAction = { href: string; label: string };
+type PluginSettingsAction = { href: string; label: string };
 type Resolver = (capabilities: WorkspaceCapabilities | null) => PluginSettingsAction | null;
 
 const resolvers: Record<string, Resolver> = {};

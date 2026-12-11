@@ -85,7 +85,7 @@ check(
 
 check(
   'assignment workflow memory must feed the instructor dashboard',
-  useInstructorDashboard.includes('useAssignmentTeachingToday')
+  useInstructorDashboard.includes('useInstructorTeachingTodayDashboard')
     && useInstructorDashboard.includes('assignmentWork')
     && instructorDashboard.includes('assignmentWork,'),
   'Self-managed/admin instructor dashboard must include assignment teaching-today workflow items.',
@@ -140,8 +140,8 @@ check(
     && useAssignments.includes('useArchiveAssignment')
     && useAssignments.includes('useRestoreAssignmentToReview')
     && useAssignments.includes('useCreateAssignmentSubmission')
-    && useAssignments.includes('useCreateAssignmentEvaluation')
-    && useAssignments.includes('useBridgeAssignmentEvaluation'),
+    && useAssignments.includes('useAssignmentBulkReview')
+    && useAssignments.includes('useAssignmentGroupWorkReview'),
   'Prepare, issue, response, review, evidence, store, restore, and delete flows must refresh assignment teaching-today memory.',
 );
 

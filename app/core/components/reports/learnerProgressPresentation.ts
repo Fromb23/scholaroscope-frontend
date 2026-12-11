@@ -1,6 +1,6 @@
 import type { LearnerTermProgressResultStatus } from '@/app/core/types/reporting';
 
-export type LearnerProgressBadgeVariant = 'success' | 'warning' | 'danger' | 'info' | 'default';
+type LearnerProgressBadgeVariant = 'success' | 'warning' | 'danger' | 'info' | 'default';
 
 export function labelize(value: string | null | undefined): string {
   return String(value ?? '').replace(/_/g, ' ').replace(/-/g, ' ').trim() || 'Not available';

@@ -47,7 +47,7 @@ const RESET_TOKEN_CODES: ReadonlySet<string> = new Set<ResetTokenCode>([
   'password_reset_invalid',
 ]);
 
-export function isResetTokenCode(value: unknown): value is ResetTokenCode {
+function isResetTokenCode(value: unknown): value is ResetTokenCode {
   return typeof value === 'string' && RESET_TOKEN_CODES.has(value);
 }
 

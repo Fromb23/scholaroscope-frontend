@@ -32,7 +32,7 @@ interface FeedbackFormProps {
     onSubmit: (id: number, response: string) => Promise<void>;
 }
 
-export function FeedbackForm({ announcement, onSubmit }: FeedbackFormProps) {
+function FeedbackForm({ announcement, onSubmit }: FeedbackFormProps) {
     const [response, setResponse] = useState('');
     const [submitting, setSubmitting] = useState(false);
 

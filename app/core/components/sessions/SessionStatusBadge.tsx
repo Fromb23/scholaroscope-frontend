@@ -73,6 +73,3 @@ export function AttendanceBadge({ counts }: AttendanceBadgeProps) {
 
     return <Badge variant={variant} size="sm">{pct}%</Badge>;
 }
-
-export { getSessionStatus };
-export type { SessionStatus };

@@ -3,13 +3,13 @@ import { formatFieldLabel } from '@/app/core/errors/fieldErrors';
 
 export type FormFieldErrors<TField extends string = string> = Partial<Record<TField, string | string[]>>;
 
-export interface FormSummaryItem {
+interface FormSummaryItem {
   field: string;
   label: string;
   message: string;
 }
 
-export function normalizeFormFieldMessages(value: string | string[] | null | undefined): string[] {
+function normalizeFormFieldMessages(value: string | string[] | null | undefined): string[] {
   if (Array.isArray(value)) {
     return value.map((message) => message.trim()).filter(Boolean);
   }

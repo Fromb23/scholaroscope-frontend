@@ -1,4 +1,4 @@
-export interface TeachingProjectionBoundary {
+interface TeachingProjectionBoundary {
   hasTeachingProjection: boolean;
   hasManagementProjection: boolean;
 }

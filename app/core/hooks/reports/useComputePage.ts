@@ -14,18 +14,9 @@ import type {
     ReportReadinessRecommendation,
 } from '@/app/core/types/reporting';
 
-export interface ComputeOption {
-    id: string;
-    title: string;
-    description: string;
-}
 
-export interface ComputeResult {
-    success: boolean;
-    title?: string;
-    message: string;
-    serverCode?: string;
-}
+
+
 
 type ComputeActionStatus = 'idle' | 'loading' | 'blocked' | 'success' | 'error';
 export type ComputeTransportState = 'idle' | 'connecting' | 'live' | 'disconnected' | 'polling' | 'restored';

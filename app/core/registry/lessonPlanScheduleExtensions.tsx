@@ -5,7 +5,7 @@ import type {
     ScheduleLessonFormData,
 } from '@/app/core/types/lessonPlans';
 
-export interface LessonPlanScheduleExtensionContext {
+interface LessonPlanScheduleExtensionContext {
     lessonPlan: LessonPlan;
     scheduleForm: ScheduleLessonFormData;
 }
@@ -16,7 +16,7 @@ export interface LessonPlanScheduleExtensionComponentProps
     onChange: (patch: Partial<ScheduleLessonFormData>) => void;
 }
 
-export interface LessonPlanScheduleExtension {
+interface LessonPlanScheduleExtension {
     key: string;
     priority?: number;
     supports: (context: LessonPlanScheduleExtensionContext) => boolean;

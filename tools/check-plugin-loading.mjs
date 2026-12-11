@@ -64,7 +64,7 @@ check(
   manifest.includes('shouldLoadFromResolvedCapability')
     && manifest.includes('hasLegacyInstalledFeature')
     && capabilityHelpers.includes('getProductCapability')
-    && capabilityHelpers.includes('hasResolvedProductCapabilityEntry')
+    && manifest.includes('if (resolved !== null) return resolved;')
     && capabilityHelpers.includes('product_capabilities')
     && capabilityHelpers.includes('enabledFeatures'),
   'Plugin loading must use explicit resolved capability entries first, with installed-plugin feature keys only when a plugin key is absent.',

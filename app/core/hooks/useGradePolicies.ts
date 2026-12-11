@@ -1,16 +1,13 @@
 // app/core/hooks/useGradePolicies.ts
 
-import { useCallback, useState, useEffect, useRef } from 'react';
+import { useCallback,useState,useEffect,useRef } from 'react';
 import { gradePolicyAPI } from '@/app/core/api/gradePolicy';
 import {
-    GradePolicy,
-    GradePolicyPayload,
-    ComputedGradeDTO,
-    PolicyFilters,
-    PolicyContextFilters,
-    ComputedGradeFilters,
+GradePolicy,
+GradePolicyPayload,PolicyFilters,
+PolicyContextFilters
 } from '@/app/core/types/gradePolicy';
-import { ApiError, resolveErrorMessage } from '@/app/core/types/errors';
+import { ApiError,resolveErrorMessage } from '@/app/core/types/errors';
 import { hasFormFieldErrors } from '@/app/core/forms';
 import { useProtectedCommand } from '@/app/core/hooks/useProtectedCommand';
 
@@ -373,46 +370,7 @@ export function useCreatePolicyForm(
 
 // ── useComputedGrades ─────────────────────────────────────────────────────
 
-export function useComputedGrades(filters?: ComputedGradeFilters) {
-    const student = filters?.student;
-    const term = filters?.term;
-    const cohortSubject = filters?.cohort_subject;
-    const policy = filters?.policy;
-    const [grades, setGrades] = useState<ComputedGradeDTO[]>([]);
-    const [loading, setLoading] = useState(false);
-    const [error, setError] = useState<string | null>(null);
 
-    const fetchGrades = useCallback(async () => {
-        const params: ComputedGradeFilters = {};
-        if (student !== undefined) params.student = student;
-        if (term !== undefined) params.term = term;
-        if (cohortSubject !== undefined) params.cohort_subject = cohortSubject;
-        if (policy !== undefined) params.policy = policy;
-        if (Object.keys(params).length === 0) { setLoading(false); return; }
-        try {
-            setLoading(true);
-            setError(null);
-            setGrades(await gradePolicyAPI.getComputedGrades(params));
-        } catch (err) {
-            setError(resolveErrorMessage(err as ApiError, 'Failed to fetch computed grades'));
-        } finally {
-            setLoading(false);
-        }
-    }, [cohortSubject, policy, student, term]);
-
-    useEffect(() => {
-        fetchGrades();
-    }, [fetchGrades]);
-
-    const computeWithPolicy = async (
-        termId: number, cohortId?: number, policyId?: number
-    ): Promise<void> => {
-        await gradePolicyAPI.computeWithPolicy({ term_id: termId, cohort_id: cohortId, policy_id: policyId });
-        await fetchGrades();
-    };
-
-    return { grades, loading, error, refetch: fetchGrades, computeWithPolicy };
-}
 
 // ── Helper — convert existing policy to form state ────────────────────────
 

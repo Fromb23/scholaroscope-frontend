@@ -2,9 +2,9 @@
 
 import { Fragment, type ReactNode } from 'react';
 
-export type SettingsExtensionSlot = 'admin.settings.appearance';
+type SettingsExtensionSlot = 'admin.settings.appearance';
 
-export type SettingsExtension = {
+type SettingsExtension = {
   key: string;
   slot: SettingsExtensionSlot;
   priority?: number;
@@ -18,7 +18,7 @@ export function registerSettingsExtension(extension: SettingsExtension) {
   settingsExtensions.set(key, extension);
 }
 
-export function getSettingsExtensions(slot: SettingsExtensionSlot): SettingsExtension[] {
+function getSettingsExtensions(slot: SettingsExtensionSlot): SettingsExtension[] {
   return Array.from(settingsExtensions.values())
     .filter((extension) => extension.slot === slot)
     .sort((left, right) => (left.priority ?? 100) - (right.priority ?? 100));

@@ -45,7 +45,7 @@ import {
 } from '@/app/core/lib/teachingActionQueue';
 import type { AssignmentTeachingTodayItem } from '@/app/core/types/assignments';
 
-export interface FreelanceDashboardAction {
+interface FreelanceDashboardAction {
     label: string;
     href: string;
 }

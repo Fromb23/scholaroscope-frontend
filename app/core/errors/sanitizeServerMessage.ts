@@ -44,7 +44,7 @@ const FALLBACK_BY_KIND: Partial<Record<AppErrorKind, string>> = {
   unknown: 'The request could not be completed. Try again, or contact support if it continues.',
 };
 
-export function isUnsafeServerMessage(message: string): boolean {
+function isUnsafeServerMessage(message: string): boolean {
   return INTERNAL_PATTERNS.some((pattern) => pattern.test(message));
 }
 

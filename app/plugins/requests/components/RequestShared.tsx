@@ -21,7 +21,7 @@ import {
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-export function timeAgo(ts: string): string {
+function timeAgo(ts: string): string {
     const diff = Date.now() - new Date(ts).getTime();
     const mins = Math.floor(diff / 60000);
     if (mins < 1) return 'just now';
@@ -31,7 +31,7 @@ export function timeAgo(ts: string): string {
     return `${Math.floor(hrs / 24)}d ago`;
 }
 
-export function PriorityIcon({ priority }: { priority: RequestPriority }) {
+function PriorityIcon({ priority }: { priority: RequestPriority }) {
     const cls = 'h-3.5 w-3.5';
     if (priority === 'URGENT') return <Flame className={`${cls} text-red-500`} />;
     if (priority === 'HIGH') return <ArrowUp className={`${cls} text-orange-500`} />;
@@ -463,5 +463,3 @@ export function DeleteRequestModal({
         </Modal>
     );
 }
-
-export { STATUS_COLORS, PRIORITY_COLORS };

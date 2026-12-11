@@ -1,6 +1,6 @@
 const SESSION_DATA_CHANGED_EVENT = 'scholaroscope:sessions:changed';
 
-export interface SessionDataChangedDetail {
+interface SessionDataChangedDetail {
     reason?: string;
     sessionId?: number;
     nextStep?: string;

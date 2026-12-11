@@ -13,7 +13,7 @@ import type {
 
 type EvaluationScope = 'individual' | 'group';
 type EvaluationDraft = { feedback: string; scores: Record<number, string> };
-export type TaskEvaluationPayload = {
+type TaskEvaluationPayload = {
   task: number;
   participant: number;
   source_group?: number;

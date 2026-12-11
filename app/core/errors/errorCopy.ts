@@ -55,7 +55,7 @@ function actorFor(context: ResolveAppErrorContext): string {
   return 'user';
 }
 
-export function domainLabel(context: ResolveAppErrorContext): string {
+function domainLabel(context: ResolveAppErrorContext): string {
   return context.entityName || context.entityLabel || DOMAIN_LABELS[context.domain];
 }
 

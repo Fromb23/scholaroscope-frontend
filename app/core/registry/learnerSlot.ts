@@ -5,7 +5,7 @@ export interface LearnerSlotContext {
     curricula: string[];
 }
 
-export interface LearnerProfileExtension {
+interface LearnerProfileExtension {
     key: string;
     supports: (ctx: LearnerSlotContext) => boolean;
     component: ComponentType<{ studentId: number; returnTo?: string | null }>;

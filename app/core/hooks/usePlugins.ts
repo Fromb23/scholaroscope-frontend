@@ -20,7 +20,7 @@ interface UsePluginsOptions {
     enabled?: boolean;
 }
 
-export type PluginCapabilityState =
+type PluginCapabilityState =
     | { state: 'loading'; message: string }
     | { state: 'available'; message: string; plugin: InstalledPlugin }
     | { state: 'disabled'; message: string; plugin: InstalledPlugin }

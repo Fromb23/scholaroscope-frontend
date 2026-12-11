@@ -1,6 +1,6 @@
 import type { AppErrorKind, AppErrorSeverity } from './appError';
 
-export interface ErrorCodeCopyEntry {
+interface ErrorCodeCopyEntry {
   kind: AppErrorKind;
   title: string;
   message: string;
@@ -9,7 +9,7 @@ export interface ErrorCodeCopyEntry {
   severity?: AppErrorSeverity;
 }
 
-export const ERROR_CODE_COPY: Record<string, ErrorCodeCopyEntry> = {
+const ERROR_CODE_COPY: Record<string, ErrorCodeCopyEntry> = {
   scheme_application_exists: {
     kind: 'conflict',
     title: 'Scheme already exists',

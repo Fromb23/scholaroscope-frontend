@@ -16,7 +16,7 @@ import {
 } from '@/app/components/ui/Table';
 import type { StudentSummary } from '@/app/core/types/student';
 
-export function getStudentName(student: StudentSummary) {
+function getStudentName(student: StudentSummary) {
   if (student.full_name?.trim()) return student.full_name.trim();
 
   const parts = [
@@ -182,7 +182,7 @@ interface MobileLearnerCardProps {
   onToggle?: () => void;
 }
 
-export function MobileLearnerCard({
+function MobileLearnerCard({
   learner,
   href,
   selected = false,

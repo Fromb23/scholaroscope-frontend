@@ -60,7 +60,7 @@ interface CohortSubjectLink {
     is_compulsory: boolean;
 }
 
-export interface SubjectPanelProps {
+interface SubjectPanelProps {
     cohortId: number;
     curriculumId: number;
     curriculumType: string;
@@ -72,7 +72,7 @@ export interface SubjectPanelProps {
     onSubjectsChanged?: () => void | Promise<void>;
 }
 
-export function SubjectPanel({
+function SubjectPanel({
                                cohortId,
                                curriculumId,
                                cohortLevel,

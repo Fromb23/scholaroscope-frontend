@@ -90,7 +90,7 @@ function durationLabel(seconds: number): string {
   return `${minutes}m`;
 }
 
-export function projectScheduleAccessibleLabel(schedule: ProjectSchedule, visibleSeconds: number): string {
+function projectScheduleAccessibleLabel(schedule: ProjectSchedule, visibleSeconds: number): string {
   const presentation = statusPresentation[schedule.urgency];
   if (schedule.urgency === 'OVERDUE' || schedule.urgency === 'CLOSED') return presentation.label;
   return `${presentation.label}. ${presentation.detail}: ${durationLabel(visibleSeconds)}.`;

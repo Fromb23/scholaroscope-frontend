@@ -59,7 +59,7 @@ function uniqueSortedIds(values: number[]) {
         .sort((left, right) => left - right);
 }
 
-export function useCBCInstructorContext(selectedCurriculumId: number | null) {
+function useCBCInstructorContext(selectedCurriculumId: number | null) {
     const { user, activeOrg, activeOperatingContext, capabilities, workspaceGeneration } = useAuth();
     const isTeachingActor = activeOperatingContext === 'MY_TEACHING'
         && Boolean(capabilities.can_teach);

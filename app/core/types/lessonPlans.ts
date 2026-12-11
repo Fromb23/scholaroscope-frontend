@@ -454,17 +454,11 @@ export const LESSON_PLAN_STATUS_OPTIONS: Array<{
     { value: 'ARCHIVED', label: 'Archived' },
 ];
 
-export function canMarkLessonPlanReviewed(status: LessonPlanStatus): boolean {
-    return status === 'DRAFT' || status === 'GENERATED';
-}
 
-export function canScheduleLesson(status: LessonPlanStatus): boolean {
-    return status === 'REVIEWED';
-}
 
-export function canPrepareAssignmentDraft(status: LessonPlanStatus): boolean {
-    return status === 'REVIEWED' || status === 'SCHEDULED';
-}
+
+
+
 
 export function canMarkLessonPlanUsed(status: LessonPlanStatus): boolean {
     switch (status) {
@@ -477,12 +471,4 @@ export function canMarkLessonPlanUsed(status: LessonPlanStatus): boolean {
         default:
             return false;
     }
-}
-
-export function canArchiveLessonPlan(status: LessonPlanStatus): boolean {
-    return status !== 'ARCHIVED';
-}
-
-export function canRestoreLessonPlan(status: LessonPlanStatus): boolean {
-    return status === 'ARCHIVED';
 }

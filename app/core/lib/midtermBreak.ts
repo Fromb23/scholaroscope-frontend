@@ -4,7 +4,7 @@ import type { Session } from '@/app/core/types/session';
 
 export const MIDTERM_DASHBOARD_RETURN_TO = '/dashboard/instructor?mode=midterm';
 
-export interface MidtermInsight {
+interface MidtermInsight {
   id: string;
   title: string;
   body: string;
@@ -38,14 +38,14 @@ function appendQuery(href: string, values: Record<string, string | number | null
   return nextQuery ? `${path}?${nextQuery}` : path;
 }
 
-export function buildMidtermReturnHref(href: string): string {
+function buildMidtermReturnHref(href: string): string {
   return appendQuery(href, {
     source: 'midterm',
     returnTo: MIDTERM_DASHBOARD_RETURN_TO,
   });
 }
 
-export function getTeachingAssignmentCohortSubjectId(assignment: TeachingAssignment): number | null {
+function getTeachingAssignmentCohortSubjectId(assignment: TeachingAssignment): number | null {
   return firstPositiveNumber(
     assignment.cohort_subject_id,
     assignment.cbc_cohort_subject_id,
@@ -54,7 +54,7 @@ export function getTeachingAssignmentCohortSubjectId(assignment: TeachingAssignm
   );
 }
 
-export function getSessionCohortSubjectId(session: Session): number | null {
+function getSessionCohortSubjectId(session: Session): number | null {
   return firstPositiveNumber(session.cohort_subject, session.cambridge_cohort_subject_id);
 }
 
@@ -72,7 +72,7 @@ export function getPendingSessionItems(context: TeachingTodayContext): TeachingT
   ));
 }
 
-export function getPendingAssignmentReviewItems(context: TeachingTodayContext) {
+function getPendingAssignmentReviewItems(context: TeachingTodayContext) {
   return context.afterTeaching.assignmentWork.filter((item) => (
     item.lifecycle_stage !== 'STORED'
     && item.next_action !== 'NONE'
@@ -84,7 +84,7 @@ export function getPendingAssignmentReviewItems(context: TeachingTodayContext) {
   ));
 }
 
-export function getPendingAssessmentReviewItems(context: TeachingTodayContext) {
+function getPendingAssessmentReviewItems(context: TeachingTodayContext) {
   return context.afterTeaching.pendingAssessments.filter((item) => (
     typeof item.assessment_id === 'number'
     && Number.isFinite(item.assessment_id)

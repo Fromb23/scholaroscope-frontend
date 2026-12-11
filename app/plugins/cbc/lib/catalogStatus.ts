@@ -3,13 +3,13 @@ import type {
     CBCCatalogRegistrationStatus,
 } from '@/app/plugins/cbc/types/cbc';
 
-export type CBCCatalogBadgeKind =
+type CBCCatalogBadgeKind =
     | 'FULLY_REGISTERED'
     | 'PARTIALLY_REGISTERED'
     | 'CATALOGUE_ONLY'
     | 'CONTENT_MISSING';
 
-export interface CBCCatalogStatusBadge {
+interface CBCCatalogStatusBadge {
     kind: CBCCatalogBadgeKind;
     label: string;
     className: string;
@@ -54,7 +54,7 @@ function badge(kind: CBCCatalogBadgeKind | null) {
     return kind ? BADGES[kind] : null;
 }
 
-export function resolveCBCCatalogBadgeKind({
+function resolveCBCCatalogBadgeKind({
     registration_status,
     content_status,
     any_registered,
