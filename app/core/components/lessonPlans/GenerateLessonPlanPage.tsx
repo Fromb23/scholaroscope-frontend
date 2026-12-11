@@ -1,5 +1,7 @@
 'use client';
+import { entrySelectionIsValid, initialEntrySelection } from '@/app/core/lib/lessonPreparationScope';
 
+import { extractFieldErrors } from '@/app/core/errors/fieldErrors';
 import { useAuth } from '@/app/context/AuthContext';
 import { useSchemePreparation, useCreateSchemePreparation } from '@/app/core/hooks/useSchemePreparation';
 import { useLessonPreparationDraft, type PreparationDraft } from '@/app/core/hooks/useLessonPreparationDraft';
@@ -159,16 +161,20 @@ export function GenerateLessonPlanPage() {
     }, []);
     const preparationDraft = useLessonPreparationDraft(selectedCohortSubjectId, selectedTermId, restorePreparation,
         entryId ? `${entryId}:${applicationId}` : '');
+    const [scopeNotice, setScopeNotice] = useState(false);
+    const entryOutcomes = entryContext.data?.planned_outcomes;
+    const scopeValid = !entryId || entrySelectionIsValid(plannedOutcomes, entryOutcomes ?? []);
+    const incompatibleReferences = Boolean(entryId && referencePages.some((ref) => (ref.outcome_id && !plannedOutcomes.some((item) => item.outcome_id === ref.outcome_id)) || (ref.strand_id && ref.strand_id !== plannedOutcomes[0]?.strand_id) || (ref.sub_strand_id && ref.sub_strand_id !== plannedOutcomes[0]?.sub_strand_id)));
     const savePreparationDraft = useRef(preparationDraft.save);
     savePreparationDraft.current = preparationDraft.save;
     useEffect(() => {
-        if (!entryId || !selectedCohortSubjectId || !selectedTermId || preparationDraft.storageState === 'loading') return;
+        if (!preparationDraft.ready || !scopeValid || !entryContext.data || !entryId || !selectedCohortSubjectId || !selectedTermId || preparationDraft.storageState === 'loading') return;
         const timer = setTimeout(() => {
             void savePreparationDraft.current({ title, theme, references: referencePages, outcomes: plannedOutcomes })
                 .catch(() => { if (currentPreparation.current === preparationIdentity) setSubmittingError('Your preparation draft could not be saved on this device. Keep this page open and retry.'); });
         }, 500);
         return () => clearTimeout(timer);
-    }, [entryId, selectedCohortSubjectId, selectedTermId, preparationDraft.storageState, title, theme, referencePages, plannedOutcomes, preparationIdentity]);
+    }, [preparationDraft.ready, scopeValid, entryContext.data, entryId, selectedCohortSubjectId, selectedTermId, preparationDraft.storageState, title, theme, referencePages, plannedOutcomes, preparationIdentity]);
     const leaveForScheme = async (href: string) => {
         try {
             await preparationDraft.save({ title, theme, references: referencePages, outcomes: plannedOutcomes });
@@ -325,23 +331,25 @@ export function GenerateLessonPlanPage() {
     ];
 
     useEffect(() => {
-        setPlannedOutcomes([]);
-        setReferencePages([]);
+        if (!entryId) { setPlannedOutcomes([]); setReferencePages([]); }
         setSelectedFollowUpIds([]);
-    }, [cohortSubjectId, workspaceGeneration]);
+    }, [cohortSubjectId, workspaceGeneration, entryId]);
 
     const entryPrefillIdentity = useRef<string | null>(null);
     useEffect(() => {
-        if (!entryContext.data || preparationDraft.storageState === 'loading' || asyncGenerating) return;
+        if (!preparationDraft.ready || !entryContext.data || preparationDraft.storageState === 'loading' || asyncGenerating) return;
         if (entryContext.data.lesson_plan) {
             router.replace(`/lesson-plans/${entryContext.data.lesson_plan.id}?returnTo=${encodeURIComponent(safeReturnTo ?? '/schemes')}`);
             return;
         }
-        if (entryContext.data.cohort_subject === selectedCohortSubjectId && entryPrefillIdentity.current !== preparationIdentity) {
+        if (entryContext.data.cohort_subject === selectedCohortSubjectId && (!scopeValid || entryPrefillIdentity.current !== preparationIdentity)) {
             entryPrefillIdentity.current = preparationIdentity;
-            if (!preparationDraft.hasDraft) setPlannedOutcomes(entryContext.data.planned_outcomes);
+            if (!scopeValid && entryContext.data.planned_outcomes.length) {
+                if (preparationDraft.hasDraft) setScopeNotice(true);
+                setPlannedOutcomes(initialEntrySelection(entryContext.data.planned_outcomes));
+            }
         }
-    }, [entryContext.data, preparationDraft.storageState, preparationDraft.hasDraft, selectedCohortSubjectId, preparationIdentity, router, safeReturnTo, asyncGenerating]);
+    }, [preparationDraft.ready, scopeValid, plannedOutcomes, entryContext.data, preparationDraft.storageState, preparationDraft.hasDraft, selectedCohortSubjectId, preparationIdentity, router, safeReturnTo, asyncGenerating]);
 
     useEffect(() => {
         const relevantIds = new Set(gapSuggestions.flatMap((suggestion) => suggestion.follow_up_ids));
@@ -349,10 +357,10 @@ export function GenerateLessonPlanPage() {
     }, [gapSuggestions]);
 
     useEffect(() => {
-        if (cohortSubjectId && !availableAssignmentOptions.some((assignment) => assignment.value === cohortSubjectId)) {
+        if (!entryId && cohortSubjectId && !availableAssignmentOptions.some((assignment) => assignment.value === cohortSubjectId)) {
             setCohortSubjectId('');
         }
-    }, [availableAssignmentOptions, cohortSubjectId]);
+    }, [availableAssignmentOptions, cohortSubjectId, entryId]);
 
     useEffect(() => {
         setSubmittingError(null);
@@ -368,7 +376,8 @@ export function GenerateLessonPlanPage() {
         setUseAi(aiGenerationAvailability);
     }, [aiGenerationAvailability]);
 
-    const submitButtonDisabled = submitting
+    const submitButtonDisabled = submitting || Boolean(entryId && !preparationDraft.ready) || !scopeValid || incompatibleReferences
+        || Boolean(entryId && (entryContext.data?.scheme_application !== applicationId || entryContext.data?.cohort_subject !== selectedCohortSubjectId || entryContext.data?.term !== selectedTermId))
         || Boolean(entryId && (!applicationId || entryContext.isPending || entryContext.isFetching || entryContext.error || !entryContext.data))
         || followUpSelection.hasPendingOperation
         || curriculumLoading
@@ -413,12 +422,7 @@ export function GenerateLessonPlanPage() {
                 };
                 return await lessonPlanAPI.update(draftLessonPlan.id, updatePayload);
             } catch (err) {
-                throw new Error(
-                    resolveErrorMessage(
-                        err as ApiError,
-                        'Failed to update the draft lesson plan.'
-                    )
-                );
+                throw err;
             }
         }
 
@@ -456,9 +460,13 @@ export function GenerateLessonPlanPage() {
             if (currentPreparation.current !== capturedPreparation) throw new DOMException('Preparation context changed', 'AbortError');
         };
         if (entryId && (!applicationId || entryContext.isPending || entryContext.isFetching || entryContext.error || !entryContext.data
-            || entryContext.data.cohort_subject !== selectedCohortSubjectId || entryContext.data.term !== selectedTermId)) {
+            || entryContext.data.scheme_application !== applicationId || entryContext.data.scheme_entry !== entryId || entryContext.data.cohort_subject !== selectedCohortSubjectId || entryContext.data.term !== selectedTermId)) {
             setSubmittingError('Return to the scheme and select the class application before preparing this lesson.');
             return;
+        }
+        if (!scopeValid || incompatibleReferences) {
+            const errors = { curriculum_scope: incompatibleReferences ? 'Review references linked to a different topic before continuing.' : 'Choose a scope from this scheme entry.' };
+            setFieldErrors(errors); focusFirstError(errors); return;
         }
         if (followUpSelection.hasPendingOperation) return;
         setSubmittingError(null);
@@ -517,6 +525,7 @@ export function GenerateLessonPlanPage() {
             return;
         }
 
+        let creationComplete = false;
         try {
             setAsyncGenerating(true);
             const lessonPlan = await upsertDraftLessonPlan({
@@ -534,6 +543,7 @@ export function GenerateLessonPlanPage() {
                 },
                 reference_pages: validatedReferences.payload,
             });
+            creationComplete = true;
             assertPreparationCurrent();
 
             if (selectedFollowUpIds.length > 0 || lessonPlan.follow_up_selections?.length > 0) {
@@ -600,7 +610,13 @@ export function GenerateLessonPlanPage() {
             if (submitError instanceof Error && submitError.name === 'AbortError') return;
             if (entryId) void entryContext.refetch();
             if ((submitError as ApiError)?.response?.status === 409) reloadGapSuggestions();
-            const message = resolveErrorMessage(submitError as ApiError, 'We could not generate the lesson plan.');
+            const safeFields = extractFieldErrors((submitError as ApiError)?.response?.data);
+            if (safeFields.curriculum_scope) {
+                const errors = { curriculum_scope: safeFields.curriculum_scope.join(' ') };
+                clearCreateError(); clearGenerateError();
+                setFieldErrors(errors); focusFirstError(errors); setGenerationStatus(null); return;
+            }
+            const message = resolveErrorMessage(submitError as ApiError, creationComplete ? 'We could not generate the lesson plan.' : 'The lesson draft could not be saved. Review your preparation and retry.');
             // A write-time rejection may mean the application changed after preflight.
             void refetchCurriculumContext();
             setSubmittingError(message);
@@ -888,14 +904,20 @@ export function GenerateLessonPlanPage() {
                             <Button type="button" onClick={() => void refetchCurriculumContext()}>Retry scheme check</Button>
                         </Card>
                     ) : curriculumContext ? (
+                        <div ref={setFieldRef('curriculum_scope')} tabIndex={-1}>
+                        {entryId && (entryContext.data?.cohort_subject !== selectedCohortSubjectId || entryContext.data?.term !== selectedTermId || entryContext.data?.scheme_application !== applicationId) ? <p role="alert">The teaching context does not match this scheme application. Return to the scheme and reopen preparation for the selected class.</p> : null}
+                        {scopeNotice ? <p role="status">Saved curriculum selection was corrected to this scheme entry. Your text and references were preserved.</p> : null}
+                        {incompatibleReferences ? <p role="alert">Review references linked to a different topic. Their original alignment has been preserved.</p> : null}
+                        {fieldErrors.curriculum_scope ? <p role="alert">{getFormFieldErrorMessage(fieldErrors.curriculum_scope)}</p> : null}
                         <LessonPlanOutcomeProviderSlot
+                            entryConstraint={entryId ? { outcomes: entryOutcomes ?? [] } : undefined}
                             cohortSubjectId={selectedCohortSubjectId}
                             context={curriculumContext}
                             plannedOutcomes={plannedOutcomes}
                             onPlannedOutcomesChange={setPlannedOutcomes}
                             referencePages={referencePages}
                             onReferencePagesChange={setReferencePages}
-                        />
+                        /></div>
                     ) : null
                 ) : null}
 

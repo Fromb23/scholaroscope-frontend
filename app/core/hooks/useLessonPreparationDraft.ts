@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/app/context/AuthContext';
 import { useClassroomDraft } from '@/app/core/drafts/classroomDraft';
 import type { PlannedOutcome, ReferencePageInput } from '@/app/core/types/lessonPlans';
@@ -25,6 +25,7 @@ export function useLessonPreparationDraft(cohortSubjectId: number | null, termId
             && Array.isArray(payload.rows.preparation.outcomes?.local)),
     });
     const key = `${user?.id}:${activeOrg?.id}:${workspaceGeneration}:${cohortSubjectId}:${termId}:${entryApplication}`;
+    const [hydratedKey, setHydratedKey] = useState<string | null>(null);
     const hydrated = useRef<string | null>(null);
     const context = useRef(key);
     useEffect(() => {
@@ -35,6 +36,7 @@ export function useLessonPreparationDraft(cohortSubjectId: number | null, termId
         }
         if (draft.storageState === 'loading' || hydrated.current === key) return;
         hydrated.current = key;
+        setHydratedKey(key);
         const row = draft.payload.rows.preparation;
         if (row) restore({ title: row.title.local as string, theme: row.theme.local as string,
             references: row.references.local as ReferencePageInput[], outcomes: row.outcomes.local as PlannedOutcome[] });
@@ -45,5 +47,5 @@ export function useLessonPreparationDraft(cohortSubjectId: number | null, termId
         ) } }));
         await draft.persistSnapshot(draft.snapshot());
     };
-    return { save, storageState: draft.storageState, hasDraft: Boolean(draft.payload.rows.preparation) };
+    return { save, ready: hydratedKey === key, storageState: draft.storageState, hasDraft: Boolean(draft.payload.rows.preparation) };
 }
