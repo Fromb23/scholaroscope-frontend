@@ -217,3 +217,21 @@ describe('SessionDetailPage attendance learner links', () => {
     expect(component).toContain('Outcome processing:');
   });
 });
+
+
+describe('Session route lesson identity', () => {
+  it('uses the rendered session component and preparation-first semantic title', () => {
+    const route = readFileSync(join(process.cwd(), 'app/(dashboard)/sessions/[id]/page.tsx'), 'utf8');
+    expect(route).toContain('<SessionDetailPage />');
+    expect(source()).toContain("session.lesson_plan_title?.trim() || session.title?.trim() || 'Lesson'");
+    expect(source()).toContain('useSemanticPageTitle(lessonTitle)');
+    expect(source()).toContain('{lessonTitle}</span>');
+  });
+});
+
+
+it('requires a fresh explicit completion action after saving workflow records', () => {
+  expect(source()).toContain('explicitClosureIntent: options?.explicitClosureIntent === true');
+  expect(source()).toContain('explicitClosureIntent && latestClosureState.ready && isInProgress');
+  expect(source()).not.toContain('closureIntentRef.current');
+});

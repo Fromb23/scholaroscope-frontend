@@ -169,3 +169,38 @@ preparation and draft suites passed. Scoped ESLint and diff checks passed.
 TypeScript still reports exactly the three generated route params/Promise errors
 listed above; architecture still stops at expired error-copy baselines. No browser
 automation tool is connected, so authenticated rendered behavior remains unverified.
+
+
+## Session reflection and evidence correction
+
+The actual `/sessions/[id]` route renders core SessionDetailPage. Its H1 and semantic
+browser title prefer linked preparation title, session title, then Lesson. Reflection
+save keeps the session open. The AI checklist places reflection before coverage and
+performance evidence. Canonical outcome confirmation is available after reflection,
+including a fallback for failed/empty/needs-review AI processing without retyping.
+The existing curriculum extension continues to own class/individual evidence entry.
+Explicit closure consumes backend readiness. Backend deployment precedes this client;
+no migration is required by this correction. Historical repair is an explicit operator
+command documented in the owning backend lesson preparation contract.
+
+Validation: 20 focused session component tests and TypeScript pass. Architecture stops
+at the existing expired error-copy baselines after boundaries/pages/loading pass.
+No connected browser document session exists, so rendered desktop/mobile workflow
+verification remains unperformed. See backend validation limitations before release.
+
+
+Final session validation: 26 focused tests pass, including two mounted hook tests
+that fence late session reads and delivery mutation responses after workspace changes.
+Scoped ESLint passes. TypeScript passed before build. Webpack compiled successfully
+in 45 seconds, then failed at the existing CBC outcomes/add route params/Promise
+contract. Generated TypeScript checks subsequently report the same three documented
+CBC outcomes/add, revenue cycles and revenue statements errors. No baseline was
+changed or bypassed. The session hook receives organization/actor/generation scope,
+clears remote state on scope change and rejects stale responses. Delivery input state
+resets across session/workspace identities. No authenticated browser session was
+available; desktop/mobile visual inspection remains unverified.
+
+
+Final closure actions require a fresh explicit click with current backend readiness;
+reflection/evidence refreshes never inherit an earlier close intent. The final focused
+suite has 27 passes, including the real-route title and explicit-action regressions.

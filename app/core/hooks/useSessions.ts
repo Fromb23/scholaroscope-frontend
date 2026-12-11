@@ -225,6 +225,7 @@ export const useTodaySessions = (options: { enabled?: boolean } = {}) => {
 export const useSessionDetail = (
   sessionId: number | null,
   options?: {
+    workspaceScope?: string;
     includeOperationalData?: boolean;
     authorityMode?: SessionReadAuthorityMode;
   },
@@ -241,7 +242,21 @@ export const useSessionDetail = (
   const [errorStatus, setErrorStatus] = useState<number | null>(null);
   const authorityMode = options?.authorityMode;
 
+  const workspaceScope = options?.workspaceScope ?? '';
+  const remoteStateKey = `${workspaceScope}:${sessionId}:${authorityMode}`;
+  const remoteStateKeyRef = useRef(remoteStateKey);
+  remoteStateKeyRef.current = remoteStateKey;
+  useEffect(() => {
+    setSession(null);
+    setAttendanceRecords([]);
+    setClosureState(null);
+    setError(null);
+    setErrorStatus(null);
+    setLoading(true);
+  }, [remoteStateKey]);
+
   const applySessionDetail = useCallback((data: SessionDetail) => {
+    if (remoteStateKeyRef.current !== remoteStateKey) return;
     const records = data.attendance_records ?? [];
     setSession(data);
     setAttendanceRecords(records);
@@ -252,11 +267,12 @@ export const useSessionDetail = (
       totalItems: records.length,
       totalPages: 1,
     });
-  }, []);
+  }, [remoteStateKey]);
 
   const fetchSession = useCallback(async (): Promise<SessionDetail | null> => {
     if (!sessionId) { setLoading(false); return null; }
 
+    const requestKey = remoteStateKey;
     try {
       setLoading(true);
 
@@ -284,11 +300,13 @@ export const useSessionDetail = (
           ? sessionData.closure_state
           : null,
       } as SessionDetail;
+      if (remoteStateKeyRef.current !== requestKey) return null;
       applySessionDetail(normalized);
       setError(null);
       setErrorStatus(null);
       return normalized;
     } catch (err) {
+      if (remoteStateKeyRef.current !== requestKey) return null;
       const apiError = err as ApiError;
       setSession(null);
       setAttendanceRecords([]);
@@ -297,9 +315,9 @@ export const useSessionDetail = (
       setErrorStatus(typeof apiError.response?.status === 'number' ? apiError.response.status : null);
       return null;
     } finally {
-      setLoading(false);
+      if (remoteStateKeyRef.current === requestKey) setLoading(false);
     }
-  }, [applySessionDetail, authorityMode, sessionId]);
+  }, [applySessionDetail, authorityMode, sessionId, remoteStateKey]);
 
   useEffect(() => { fetchSession(); }, [fetchSession]);
 
@@ -398,9 +416,14 @@ export const useSessionDetail = (
 
   const recordDelivery = async (data: import('@/app/core/types/session').RecordSessionDeliveryPayload): Promise<SessionDetail | null> => {
     if (!sessionId) return null;
-    const updated = await sessionAPI.recordDelivery(sessionId, data);
+    const requestKey = remoteStateKey;
+    const updated = await sessionAPI.recordDelivery(sessionId, data).catch((error: unknown) => {
+      if (remoteStateKeyRef.current !== requestKey) return null;
+      throw error;
+    });
+    if (!updated || remoteStateKeyRef.current !== requestKey) return null;
     applySessionDetail(updated);
-    emitSessionDataChanged({ reason: 'session_completed', sessionId });
+    emitSessionDataChanged({ reason: 'delivery_recorded', sessionId });
     await queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
     return updated;
   };
