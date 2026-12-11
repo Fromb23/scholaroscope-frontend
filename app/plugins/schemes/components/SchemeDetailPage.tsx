@@ -266,7 +266,6 @@ export function SchemeDetailPage() {
   const [expandedWeekId, setExpandedWeekId] = useState<number | null>(null);
   const [editingWeekId, setEditingWeekId] = useState<number | null>(null);
   const [expandedTeacherFields, setExpandedTeacherFields] = useState<Record<number, boolean>>({});
-  const [expandedReflections, setExpandedReflections] = useState<Record<number, boolean>>({});
   const [selectedCompatibleIds, setSelectedCompatibleIds] = useState<number[]>(() => {
     const requested = Number(searchParams.get('cohort_subject'));
     return Number.isSafeInteger(requested) && requested > 0 ? [requested] : [];
@@ -374,12 +373,7 @@ export function SchemeDetailPage() {
     }));
   }, []);
 
-  const toggleReflection = useCallback((entryId: number) => {
-    setExpandedReflections((current) => ({
-      ...current,
-      [entryId]: !current[entryId],
-    }));
-  }, []);
+
 
   const handleSaveTitle = async () => {
     if (!scheme || !isTitleDirty) {
@@ -455,7 +449,6 @@ export function SchemeDetailPage() {
     } catch (err) {
       openWeek(entry.week);
       setExpandedTeacherFields((current) => ({ ...current, [entry.id]: true }));
-      setExpandedReflections((current) => ({ ...current, [entry.id]: true }));
       setActionError(resolveErrorMessage(err, 'Could not save the lesson draft.'));
     } finally {
       setSavingEntryId(null);
@@ -840,7 +833,6 @@ export function SchemeDetailPage() {
                             const isDirty =
                               Object.keys(getEntryPatch(entry, draftEntry)).length > 0;
                             const showTeacherFields = expandedTeacherFields[entry.id] ?? isDirty;
-                            const showReflection = expandedReflections[entry.id] ?? false;
 
                             return (
                               <div
@@ -875,14 +867,7 @@ export function SchemeDetailPage() {
                                         ? 'Hide draft fields'
                                         : 'Teacher draft fields'}
                                     </Button>
-                                    <Button
-                                      type="button"
-                                      variant="ghost"
-                                      size="sm"
-                                      onClick={() => toggleReflection(entry.id)}
-                                    >
-                                      {showReflection ? 'Hide reflection' : 'Reflection'}
-                                    </Button>
+
                                     <Button
                                       type="button"
                                       size="sm"
@@ -995,29 +980,12 @@ export function SchemeDetailPage() {
                                       </div>
                                     )}
 
-                                    {showReflection ? (
-                                      <div className="rounded-xl border theme-border bg-white px-4 py-4">
-                                        <TextAreaField
-                                          label="Reflection"
-                                          helpText={REFLECTION_NOTICE}
-                                          value={entry.reflection}
-                                          onChange={(event) =>
-                                            setEntryDrafts((current) => ({
-                                              ...current,
-                                              [entry.id]: {
-                                                ...draftEntry,
-                                                reflection: event.target.value,
-                                              },
-                                            }))
-                                          }
-                                          disabled
-                                        />
-                                      </div>
-                                    ) : (
-                                      <div className="rounded-xl border theme-border bg-white px-4 py-4 text-sm theme-subtle">
-                                        Reflection stays hidden until the teacher wants to review it.
-                                      </div>
-                                    )}
+                                    <section aria-label="Lesson reflection" className="space-y-2 border-t theme-border pt-4">
+                                      <h4 className="text-sm font-semibold theme-text">Lesson reflection</h4>
+                                      <p className="whitespace-pre-wrap break-words text-sm theme-subtle">
+                                        {entry.reflection?.trim() || 'No lesson reflection recorded yet.'}
+                                      </p>
+                                    </section>
                                   </div>
                                 </div>
                               </div>

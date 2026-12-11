@@ -71,3 +71,23 @@ unverified. No visual verification claim is made.
 
 Backend must deploy first. No migration is required; preserve receipts and approved
 history on rollback. No lesson-plan redesign is included.
+
+
+## Lesson cleanup checkpoint (incomplete)
+
+Lesson list rows show one title, class/subject/term, status/date and a compact
+Open action with secondary actions in the existing responsive ActionMenu.
+Search, grouping, filters, archive and return navigation remain in the existing
+page. Detail/edit publish semantic titles; loading has an explicit heading.
+Expanded scheme entries display existing projected reflection text as read-only
+prose and an explicit empty state.
+
+Validation: 19 focused lesson tests and 13 scheme/detail tests passed; scoped
+ESLint passed. TypeScript reports the three previously documented generated
+route params errors only. Architecture passes boundaries, thin pages and loading
+then stops at expired error-copy baselines. No rendered desktop/mobile browser
+verification was completed. No migration is required.
+
+This is an incomplete checkpoint: canonical scheme-entry preparation prefill,
+application-specific linked lesson titles/reflections and safe recoverable delete
+remain outstanding. Do not treat this checkpoint as completion of those contracts.
