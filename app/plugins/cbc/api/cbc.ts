@@ -1,3 +1,5 @@
+import { apiRelativePathFromTrustedNext } from '@/app/core/api/pagination';
+import { normalizePaginated } from '@/app/core/api/unwrap';
 // ============================================================================
 // app/plugins/cbc/api/cbc.ts
 // ============================================================================
@@ -208,9 +210,24 @@ export const evidenceAPI = {
     source_type?: string;
     evaluation_type?: string;
     observed_at?: string;
-  }) => {
-    const response = await apiClient.get<EvidenceRecord[]>('/cbc/evidence/', { params });
-    return response.data;
+  }, next?: string, signal?: AbortSignal): Promise<PaginatedResponse<EvidenceRecord>> => {
+    let page: string | undefined;
+    if (next) {
+      const url = new URL(apiRelativePathFromTrustedNext(next), 'http://localhost');
+      page = url.searchParams.get('page') ?? undefined;
+      if (url.pathname !== '/cbc/evidence/' || !page || !/^[1-9]\d*$/.test(page)) {
+        throw new Error('Invalid evidence pagination link.');
+      }
+    }
+    const response = await apiClient.get<PaginatedResponse<EvidenceRecord>>('/cbc/evidence/', { params: { ...params, ...(page ? { page } : {}) }, signal });
+    const data = response.data;
+    if (!data || !Array.isArray(data.results) || !Number.isInteger(data.count) || data.count < 0
+      || !(data.next === null || typeof data.next === 'string')
+      || !(data.previous === null || typeof data.previous === 'string')
+      || data.count < data.results.length || (data.count > 0 && data.results.length === 0)) {
+      throw new Error('Invalid evidence pagination response.');
+    }
+    return normalizePaginated(data);
   },
 
   getById: async (id: number) => {
