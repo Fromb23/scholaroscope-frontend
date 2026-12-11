@@ -33,7 +33,7 @@ export function usePreparationEntries(scheme: number | null, application: number
 
 export function useCreateSchemePreparation(entry: number | null, application: number | null) {
     return useProtectedCommand({
-        domain: 'scheme-lesson', recordId: entry && application ? `${entry}:${application}` : null,
+        domain: 'scheme-lesson', recordId: application ? `${entry ?? "automatic"}:${application}` : null,
         execute: async (payload: LessonPlanCreatePayload & { operation_id: string; expected_revision: number }) => {
             const plan = await lessonPlanAPI.create(payload);
             emitLessonPlanDataChanged();

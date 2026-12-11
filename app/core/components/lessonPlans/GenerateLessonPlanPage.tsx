@@ -78,7 +78,8 @@ export function GenerateLessonPlanPage() {
     const entryId = Number(searchParams.get('scheme_entry')) || null;
     const applicationId = Number(searchParams.get('scheme_application')) || null;
     const entryContext = useSchemePreparation(entryId, applicationId);
-    const entryCommand = useCreateSchemePreparation(entryId, applicationId);
+    const [reconciliationEntry, setReconciliationEntry] = useState<number | null>(null);
+    const [reconciliationChoices, setReconciliationChoices] = useState<Array<{ id: number; label: string }>>([]);
     const { curricula } = useCurricula();
     const {
         assignments,
@@ -273,6 +274,8 @@ export function GenerateLessonPlanPage() {
         : curriculumContext?.ai_generation_available ?? null;
     const aiGenerationAvailable = aiGenerationAvailability === true;
     const schemeRequirement = !curriculumLoading && !curriculumError ? curriculumContext?.scheme_requirement ?? null : null;
+    const entryCommand = useCreateSchemePreparation(entryId, applicationId ?? schemeRequirement?.application_id ?? null);
+    useEffect(() => { setReconciliationEntry(null); setReconciliationChoices([]); }, [selectedCohortSubjectId, selectedTermId, workspaceGeneration]);
     const preparationEntries = usePreparationEntries(!entryId ? schemeRequirement?.scheme_id ?? null : null,
         !entryId ? schemeRequirement?.application_id ?? null : null);
     const schemeFirstBlocked = Boolean(
@@ -477,7 +480,13 @@ export function GenerateLessonPlanPage() {
             ? await entryCommand.submit((operation_id) => ({ ...payload, operation_id,
                 expected_revision: entryContext.data.scheme_revision, scheme_entry: entryId,
                 scheme_application: entryContext.data.scheme_application, scheme_revision: entryContext.data.scheme_revision }))
-            : await createLessonPlan(payload);
+             : schemeRequirement?.applies && preparationEntries.data && schemeRequirement.application_id
+                ? await entryCommand.submit((operation_id) => ({ ...payload, operation_id,
+                    expected_revision: preparationEntries.data!.revision,
+                    scheme_application: schemeRequirement.application_id!,
+                    scheme_revision: preparationEntries.data!.revision,
+                    ...(reconciliationEntry ? { scheme_entry: reconciliationEntry } : {}) }))
+                : await createLessonPlan(payload);
         setDraftLessonPlan({
             id: lessonPlan.id,
             cohortSubjectId: payload.cohort_subject,
@@ -547,8 +556,8 @@ export function GenerateLessonPlanPage() {
             return;
         }
 
-        if (schemeRequirement?.applies && !entryId) {
-            setSubmittingError('Choose a planned scheme entry before continuing.');
+        if (schemeRequirement?.applies && !entryId && (!preparationEntries.data || preparationEntries.isFetching)) {
+            setSubmittingError('Wait for the class scheme to load before continuing.');
             return;
         }
 
@@ -667,7 +676,17 @@ export function GenerateLessonPlanPage() {
             if (currentPreparation.current !== capturedPreparation) return;
             if (submitError instanceof Error && submitError.name === 'AbortError') return;
             if (entryId) void entryContext.refetch();
-            if ((submitError as ApiError)?.response?.status === 409) reloadGapSuggestions();
+            if ((submitError as ApiError)?.response?.status === 409) { reloadGapSuggestions(); if (!entryId) void preparationEntries.refetch(); }
+            const choiceContext = (submitError as { response?: { data?: { error?: { code?: string; context?: { entries?: Array<{ id: number; label: string }>; lesson_plan_id?: number } } } } }).response?.data?.error;
+            if (choiceContext?.code === 'scheme_preparation_exists' && Number.isInteger(choiceContext.context?.lesson_plan_id)) {
+                router.push(`/lesson-plans/${choiceContext.context!.lesson_plan_id}?${new URLSearchParams({ returnTo: safeReturnTo ?? '/lesson-plans' })}`);
+                return;
+            }
+            if (choiceContext?.code === 'scheme_preparation_choice') {
+                setReconciliationChoices(choiceContext.context?.entries ?? []);
+                setSubmittingError('Choose the planned lesson below, then continue preparation.');
+                return;
+            }
             const safeFields = extractFieldErrors((submitError as ApiError)?.response?.data);
             if (safeFields.curriculum_scope) {
                 const errors = { curriculum_scope: safeFields.curriculum_scope.join(' ') };
@@ -694,9 +713,9 @@ export function GenerateLessonPlanPage() {
             <Button type="button" onClick={() => void entryCommand.resolvePendingOperation().then((plan) => {
                 if (plan) {
                     setDraftLessonPlan({ id: plan.id, cohortSubjectId: plan.cohort_subject!, termId: plan.term! });
-                    void entryContext.refetch();
+                    if (entryId) void entryContext.refetch(); else void preparationEntries.refetch();
                 }
-            }).catch((error) => { setSubmittingError(resolveErrorMessage(error, 'Preparation could not be confirmed.')); void entryContext.refetch(); })}>Confirm preparation</Button>
+            }).catch((error) => { setSubmittingError(resolveErrorMessage(error, 'Preparation could not be confirmed.')); if (entryId) void entryContext.refetch(); else void preparationEntries.refetch(); })}>Confirm preparation</Button>
             {submittingError ? <p role="alert">{submittingError}</p> : null}
         </Card>;
     }
@@ -907,18 +926,12 @@ export function GenerateLessonPlanPage() {
                             {!entryId && planningTerms.data ? <Select label="Term" value={String(selectedTermId ?? '')}
                                 onChange={(event) => setRequestedTermId(Number(event.target.value) || null)}
                                 options={planningTerms.data.map((term) => ({ value: String(term.id), label: term.name }))} /> : null}
-                            {!entryId && schemeRequirement?.scheme_exists ? <div>
-                                <p className="text-sm font-medium">Choose any planned entry</p>
-                                {preparationEntries.isPending ? <p>Loading planned entries...</p> : null}
-                                {preparationEntries.error ? <Button type="button" onClick={() => void preparationEntries.refetch()}>Retry loading entries</Button> : null}
-                                {preparationEntries.data?.entries?.filter((entry) => entry.applicable_for_preparation !== false).map((entry) => <div key={entry.id}>
-                                    {entry.preparation?.state === 'ambiguous' ? <p>Week {entry.week_number}, lesson {entry.lesson}: historical preparations need review.</p> :
-                                    <Link href={`/lesson-plans/new?${new URLSearchParams({ scheme_entry: String(entry.id), scheme_application: String(schemeRequirement.application_id), returnTo: safeReturnTo ?? '/lesson-plans' })}`}
-                                        onClick={(event) => { event.preventDefault(); void leaveForScheme(`/lesson-plans/new?${new URLSearchParams({ scheme_entry: String(entry.id), scheme_application: String(schemeRequirement.application_id), returnTo: safeReturnTo ?? '/lesson-plans' })}`); }}>
-                                        Week {entry.week_number}, lesson {entry.lesson}: {entry.sub_strand || entry.strand} {entry.preparation?.lesson_plan ? `— ${entry.preparation.lesson_plan.title}` : '— Prepare'}
-                                    </Link>}
-                                </div>)}
-                            </div> : null}
+                            {!entryId && reconciliationChoices.length > 0 ? <Select
+                                label="Which planned lesson are you preparing?"
+                                value={String(reconciliationEntry ?? '')}
+                                onChange={(event) => setReconciliationEntry(Number(event.target.value) || null)}
+                                options={[{ value: '', label: 'Choose a planned lesson' }, ...reconciliationChoices.map((row) => ({ value: String(row.id), label: row.label }))]} /> : null}
+                            {!entryId && preparationEntries.error ? <Button type="button" onClick={() => void preparationEntries.refetch()}>Retry loading class scheme</Button> : null}
 
                         </div>
 

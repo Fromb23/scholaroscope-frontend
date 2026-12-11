@@ -301,3 +301,60 @@ Automatic preparation reconciliation, ambiguous contextual selection and supplem
 application-owned entries remain unimplemented. Existing explicit entry preparation
 must not be described as satisfying that request. No migration or API shape change is
 introduced by this frontend reader.
+
+
+## Completed reconciliation and lesson-record continuation (December 2026)
+
+Default preparation now selects authorized curriculum content directly. It submits
+application/revision context through the same durable command and canonical creation,
+generation, review and recovery path as Prepare lesson from this entry. The server
+links a single suitable unprepared topic entry or creates an application-owned
+supplement. Ambiguity renders one contextual choice inside preparation; the draft
+remains in place. Explicit selection preserves the chosen entry. References and
+compatible earlier-grade content retain their canonical identity. Stale-revision
+rejections refresh the application snapshot; pending creation recovery stays partitioned
+by actor, workspace generation and application.
+
+The actual /sessions/[id] component keeps the lesson title visible with one class,
+subject and date line and lifecycle status. Preparation has one record link. Scheduling
+and participating classes collapse; preparation, attendance, reflection and evidence
+remain accessible in the lesson record. Completion removes current-action, checklist,
+redundant completion panels and attendance statistic strips. Open lessons retain one
+current-action panel and the attendance, delivery/reflection, outcome confirmation,
+performance and explicit-completion controls. Reflection remains in the canonical
+workflow; completed reflections use the independently authorized backend projection.
+The accepted schemes main page and Learning Weeks layout are unchanged.
+
+Recorded performance expands in place on the same lesson, including completed lessons.
+It displays the exact session's learner, outcome, observation and rubric/score/narrative
+records without mutation controls. Successful empty, loading, request failure and
+access-denied states are distinct. AI curriculum attribution is identified separately.
+CBC evidence editor controls are also hidden outside IN_PROGRESS; the backend enforces
+closure for creation, update and deletion. Nothing reopens or backfills a lesson.
+
+Deploy backend migrations schemes.0009 and schemes.0010 plus the backend contract first.
+Create payload fields already exist; entry becomes optional when application/revision
+are supplied. Ambiguity uses scheme_preparation_choice with context.entries. Session
+detail adds recorded_reflection (string or null), filtered by reflection authority.
+The backend owning document describes migration ordering and safe rollback limits.
+
+Validation: 115 focused frontend tests pass; changed-file ESLint and diff checks pass.
+Boundary, plugin boundary, thin-page and loading checks pass. Architecture's error-copy
+stage still fails at existing findings/expired baselines. TypeScript retains the three
+generated route params/Promise errors and the CbcReferencePagesEditor fixture cast.
+Webpack compiled successfully, then failed on the pre-existing CBC outcomes/add route
+parameter contract. No architectural check was bypassed.
+
+Local headless Edge rendered the actual /sessions/80 route with isolated API fixtures,
+at 390x844 and 1280x844. Scheduled, in-progress, completed-with-records, legacy completed
+without evidence, and denied-evidence states were inspected. Recorded evidence and
+reflection disclosures opened correctly; tested pages had no horizontal overflow.
+Screenshots are in the Windows temp directory as rollover-session-STATE-narrow.png
+(the COMPLETED artifact is desktop width). These are fixture browser checks, not a
+live authenticated backend end-to-end or production-data verification. Preparation
+contracts and exact source linkage were exercised by backend integration tests and
+frontend workflow tests; an actual browser-submitted generation journey was not run.
+
+The final focused backend run passed 66 SQLite tests. MySQL concurrency tests are added
+but remain unexecuted locally because the validation login was rejected. That limitation
+must not be interpreted as SQLite proving row-lock/concurrent submission correctness.
