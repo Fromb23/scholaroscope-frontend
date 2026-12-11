@@ -11,7 +11,7 @@ export interface SchemePreparationContext {
     term: number;
     planned_outcomes: import('./lessonPlans').PlannedOutcome[];
     curriculum_metadata: Record<string, unknown>;
-    lesson_plan: { id: number; title: string; status: string } | null;
+    lesson_plan: import('./lessonPlans').LessonPlan | null;
 }
 export type SchemeGenerationMode = 'AI_ASSISTED_DRAFT' | 'MANUAL_DRAFT';
 export type SchemeWeekType =
@@ -127,6 +127,7 @@ export interface SchemeGenerationJob {
 }
 
 export interface SchemeEntry {
+    applicable_for_preparation?: boolean;
     preparation?: { state: 'available' | 'existing' | 'ambiguous'; lesson_plan: { id: number; title: string; status: string } | null };
     stream_coverage?: Array<{ cohort_subject_id: number; TAUGHT: number; PARTIALLY_TAUGHT: number; NOT_TAUGHT: number; NOT_CONFIRMED: number }>;
     mutation?: { replayed: boolean; response_is_current: boolean };
