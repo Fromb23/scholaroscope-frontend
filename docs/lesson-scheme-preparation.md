@@ -163,3 +163,9 @@ existing expired error-copy baseline. No check was bypassed. No connected browse
 automation session was available; authenticated rendered desktop/mobile behavior
 is not claimed as verified. No merge, deployment or production-data mutation was
 performed.
+
+Resumed verification (2026-12-11): 119 tests across 25 focused scheme, lesson,
+preparation and draft suites passed. Scoped ESLint and diff checks passed.
+TypeScript still reports exactly the three generated route params/Promise errors
+listed above; architecture still stops at expired error-copy baselines. No browser
+automation tool is connected, so authenticated rendered behavior remains unverified.
