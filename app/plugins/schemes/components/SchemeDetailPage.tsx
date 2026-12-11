@@ -1,14 +1,13 @@
 'use client';
 
+import { selectedSchemeWeek } from '@/app/plugins/schemes/lib/weekNavigation';
 import { resolveErrorMessage } from '@/app/core/errors';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams, usePathname, useSearchParams, useRouter } from 'next/navigation';
 import {
   ArrowLeft,
-  ChevronDown,
-  ChevronUp,
   Link2,
   Save,
   NotebookPen,
@@ -36,13 +35,14 @@ import type {
 } from '@/app/core/types/schemes';
 import { SchemeReviewPanel } from './SchemeReviewPanel';
 import { PrepareEntryLesson } from './PrepareEntryLesson';
+import { useClassroomDraft, type ClassroomDraftPayload } from '@/app/core/drafts/classroomDraft';
 import { useAuth } from '@/app/context/AuthContext';
 import { formatTimestamp, getSchemeWeekTypeLabel } from '@/app/plugins/schemes/lib/workflow';
 import { TextAreaField } from '@/app/plugins/schemes/components/TextAreaField';
 
 const REFLECTION_NOTICE =
   'Reflections are auto-filled from lesson reflections recorded after taught outcomes or learner performance evidence. You can review them here.';
-const EXPANDED_WEEK_STORAGE_PREFIX = 'scholaroscope.schemes.detail.expandedWeek.v1';
+
 
 
 interface EntryDraftState {
@@ -104,10 +104,6 @@ function getEntryPatch(entry: SchemeEntry, draft: EntryDraftState): SchemeEntryU
 
 
   return payload;
-}
-
-function getExpandedWeekStorageKey(schemeId: number): string {
-  return `${EXPANDED_WEEK_STORAGE_PREFIX}:${schemeId}`;
 }
 
 function normalizeText(value: string | null | undefined): string {
@@ -239,7 +235,7 @@ export function SchemeDetailPage() {
     const candidate = query ? `${pathname}?${query}` : pathname;
     return isSafeNextPath(candidate) ? candidate : '/schemes';
   }, [pathname, searchParams]);
-  const { activeOrg } = useAuth();
+  const { activeOrg, user, workspaceGeneration } = useAuth();
   const schemeId = getSchemeId(params.id);
   const {
     scheme,
@@ -263,6 +259,30 @@ export function SchemeDetailPage() {
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
   const [entryDrafts, setEntryDrafts] = useState<Record<number, EntryDraftState>>({});
   const [weekDrafts, setWeekDrafts] = useState<Record<number, WeekDraftState>>({});
+  const teacherDraft = useClassroomDraft({
+    scope: user?.id && activeOrg?.id && schemeId ? { userId: user.id, organizationId: activeOrg.id, domain: 'scheme-edit', recordId: `${schemeId}:teacher-fields` } : null,
+    enabled: Boolean(user?.id && activeOrg?.id && schemeId), workspaceGeneration,
+    validate: payload => !payload.rows.fields || (typeof payload.rows.fields.entries?.local === 'object' && typeof payload.rows.fields.weeks?.local === 'object'),
+  });
+  const hydratedDraft = useRef('');
+  const [hydratedDraftContext, setHydratedDraftContext] = useState('');
+  const draftContext = `${user?.id}:${activeOrg?.id}:${workspaceGeneration}:${schemeId}`;
+  useEffect(() => {
+    if (teacherDraft.storageState === 'loading' || hydratedDraft.current === draftContext) return;
+    hydratedDraft.current = draftContext;
+    setHydratedDraftContext(draftContext);
+    const fields = teacherDraft.payload.rows.fields;
+    setEntryDrafts((fields?.entries?.local as Record<number, EntryDraftState>) ?? {});
+    setWeekDrafts((fields?.weeks?.local as Record<number, WeekDraftState>) ?? {});
+  }, [draftContext, teacherDraft.storageState, teacherDraft.payload]);
+  useEffect(() => {
+    if (hydratedDraftContext !== draftContext || teacherDraft.storageState === 'loading') return;
+    teacherDraft.updatePayload((): ClassroomDraftPayload => Object.keys(entryDrafts).length || Object.keys(weekDrafts).length ? { rows: { fields: {
+      entries: { base: {}, local: entryDrafts }, weeks: { base: {}, local: weekDrafts },
+    } } } : { rows: {} });
+  // Only local editor changes publish a new snapshot.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entryDrafts, weekDrafts, draftContext, hydratedDraftContext]);
   const [expandedWeekId, setExpandedWeekId] = useState<number | null>(null);
   const [editingWeekId, setEditingWeekId] = useState<number | null>(null);
   const [expandedTeacherFields, setExpandedTeacherFields] = useState<Record<number, boolean>>({});
@@ -289,40 +309,10 @@ export function SchemeDetailPage() {
       return;
     }
 
-    const requestedWeek = Number(searchParams.get('week'));
-    if (weeks.some((week) => week.id === requestedWeek)) {
-      setExpandedWeekId(requestedWeek);
-      const entry = Number(searchParams.get('entry'));
-      if (entry) setExpandedTeacherFields((current) => ({ ...current, [entry]: true }));
-      return;
-    }
-
-    const storageKey = getExpandedWeekStorageKey(schemeId);
-    const storedWeekId =
-      typeof window === 'undefined'
-        ? Number.NaN
-        : Number(window.sessionStorage.getItem(storageKey) ?? '');
-
-    setExpandedWeekId((current) => {
-      if (current && weeks.some((week) => week.id === current)) {
-        return current;
-      }
-
-      if (Number.isFinite(storedWeekId) && weeks.some((week) => week.id === storedWeekId)) {
-        return storedWeekId;
-      }
-
-      return weeks[0].id;
-    });
-  }, [schemeId, weeks, searchParams]);
-
-  useEffect(() => {
-    if (!schemeId || !expandedWeekId || typeof window === 'undefined') {
-      return;
-    }
-
-    window.sessionStorage.setItem(getExpandedWeekStorageKey(schemeId), String(expandedWeekId));
-  }, [expandedWeekId, schemeId]);
+    setExpandedWeekId(selectedSchemeWeek(weeks, searchParams.get('week'), scheme?.calendar_weeks));
+    const entry = Number(searchParams.get('entry'));
+    if (entry) setExpandedTeacherFields(current => ({ ...current, [entry]: true }));
+  }, [schemeId, weeks, searchParams, scheme?.calendar_weeks]);
 
   useEffect(() => {
     document.documentElement.style.setProperty('--assistant-widget-offset', '6rem');
@@ -354,10 +344,6 @@ export function SchemeDetailPage() {
     return map;
   }, [entries]);
 
-  const teachingWeeks = useMemo(
-    () => weeks.filter((week) => week.week_type === 'TEACHING'),
-    [weeks],
-  );
   const exceptionalWeeks = useMemo(
     () => weeks.filter((week) => week.week_type !== 'TEACHING'),
     [weeks],
@@ -367,12 +353,10 @@ export function SchemeDetailPage() {
   const isTitleDirty = Boolean(scheme && titleDraft.trim() !== scheme.title.trim());
 
   const openWeek = useCallback((weekId: number) => {
-    setExpandedWeekId(weekId);
-  }, []);
-
-  const toggleWeek = useCallback((weekId: number) => {
-    setExpandedWeekId((current) => (current === weekId ? null : weekId));
-  }, []);
+    const query = new URLSearchParams(searchParams.toString());
+    query.set('week', String(weekId));
+    router.push(`${pathname}?${query}`, { scroll: false });
+  }, [searchParams, pathname, router]);
 
   const toggleTeacherFields = useCallback((entryId: number) => {
     setExpandedTeacherFields((current) => ({
@@ -699,19 +683,20 @@ export function SchemeDetailPage() {
       </Card>
 
       <Card className="space-y-4">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-semibold theme-text">Learning Weeks</h2>
-            <p className="mt-1 text-sm theme-subtle">
-              Open one week at a time to review lessons, edit teacher draft fields, or adjust week
-              details.
-            </p>
-          </div>
-          <Badge variant="success">{teachingWeeks.length} teaching weeks</Badge>
-        </div>
-
+        <nav aria-label="Scheme weeks" className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2">
+          <Button size="sm" disabled={weeks.findIndex(w => w.id === expandedWeekId) <= 0} onClick={() => openWeek(weeks[weeks.findIndex(w => w.id === expandedWeekId) - 1].id)}>Previous</Button>
+          <label className="min-w-0 text-center text-sm">Week {weeks.find(w => w.id === expandedWeekId)?.week_number ?? 'Select'} of {weeks.length}
+            <select aria-label="Select week" className="mt-1 block w-full min-w-0 rounded border p-2" value={expandedWeekId ?? ''} onChange={event => openWeek(Number(event.target.value))}>
+              <option value="" disabled>Select a week</option>
+              {weeks.map(week => <option key={week.id} value={week.id}>Week {week.week_number} - {week.label || week.week_type_display}</option>)}
+            </select>
+          </label>
+          <Button size="sm" disabled={expandedWeekId === null || weeks.findIndex(w => w.id === expandedWeekId) >= weeks.length - 1} onClick={() => openWeek(weeks[weeks.findIndex(w => w.id === expandedWeekId) + 1].id)}>Next</Button>
+          {scheme.calendar_weeks?.some(w => w.is_current && w.id !== expandedWeekId) ? <Button size="sm" variant="ghost" onClick={() => openWeek(scheme.calendar_weeks!.find(w => w.is_current)!.id)}>Current week</Button> : null}
+        </nav>
+        {expandedWeekId === null ? <p role="status">Select a week. A valid current calendar week is not available for this view.</p> : null}
         <div className="space-y-4">
-          {teachingWeeks.map((week) => {
+          {weeks.filter(week => week.id === expandedWeekId).map((week) => {
             const weekEntries = entriesByWeek.get(week.id) ?? [];
             const summary = getWeekSummary(weekEntries);
             const expanded = expandedWeekId === week.id;
@@ -732,6 +717,7 @@ export function SchemeDetailPage() {
                         <h3 className="text-base font-semibold theme-text">
                           Week {week.week_number}
                         </h3>
+                        <p className="text-sm theme-subtle">{scheme.calendar_weeks?.find(row => row.id === week.id)?.start_date} &ndash; {scheme.calendar_weeks?.find(row => row.id === week.id)?.end_date}</p>
                         <Badge variant={getWeekStatusVariant()}>
                           {week.label || getSchemeWeekTypeLabel(week.week_type)}
                         </Badge>
@@ -741,12 +727,11 @@ export function SchemeDetailPage() {
                           <Badge variant="default">No reflections yet</Badge>
                         )}
                       </div>
-                      <div className="grid gap-2 text-sm theme-subtle sm:grid-cols-3">
+                      <div className="text-sm theme-subtle">
                         <p>
-                          {summary.lessonCount} lesson{summary.lessonCount === 1 ? '' : 's'}
+                          {weekEntries.filter(entry => !entry.curriculum_metadata?.supplementary).length} planned lessons &middot; {weekEntries.filter(entry => entry.curriculum_metadata?.supplementary).length} additional lessons
                         </p>
-                        <p>{summary.strandSummary}</p>
-                        <p>{summary.subStrandSummary}</p>
+
                       </div>
                     </div>
 
@@ -763,24 +748,7 @@ export function SchemeDetailPage() {
                         <NotebookPen className="h-4 w-4" />
                         Edit week
                       </Button>
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => toggleWeek(week.id)}
-                      >
-                        {expanded ? (
-                          <>
-                            <ChevronUp className="h-4 w-4" />
-                            Collapse
-                          </>
-                        ) : (
-                          <>
-                            <ChevronDown className="h-4 w-4" />
-                            View lessons
-                          </>
-                        )}
-                      </Button>
+
                     </div>
                   </div>
 
@@ -832,7 +800,7 @@ export function SchemeDetailPage() {
                         </div>
                       ) : null}
 
-                      {weekEntries.length === 0 ? (
+                      {week.week_type !== 'TEACHING' || weekEntries.length === 0 ? (
                         <EmptyLessonState week={week} />
                       ) : (
                         <div className="space-y-4">
@@ -851,12 +819,12 @@ export function SchemeDetailPage() {
                                   <div>
                                     <div className="flex flex-wrap items-center gap-2">
                                       <p className="text-sm font-semibold theme-text">
-                                        Lesson {entry.lesson}
+                                        {entry.preparation?.lesson_plan?.title || `Lesson ${entry.lesson} - Not prepared`}
                                       </p>
                                       {isDirty ? (
                                         <Badge variant="warning">Unsaved changes</Badge>
                                       ) : (
-                                        <Badge variant="success">Saved</Badge>
+                                        <Badge variant="default">{entry.preparation?.lesson_plan ? (['USED', 'ARCHIVED'].includes(entry.preparation.lesson_plan.status) ? 'Completed' : entry.preparation.lesson_plan.status === 'DRAFT' ? 'In preparation' : 'Prepared') : 'Not prepared'}</Badge>
                                       )}
                                     </div>
                                     <p className="mt-1 text-sm theme-subtle">
@@ -888,9 +856,11 @@ export function SchemeDetailPage() {
                                   </div>
                                 </div>
 
+                                    {(entry.preparation?.state === 'existing' || (scheme.calendar_weeks?.find(row => row.id === week.id)?.can_prepare && !scheme.is_historical && scheme.can_edit !== false)) && Array.isArray(entry.curriculum_metadata?.outcome_ids) && entry.curriculum_metadata.outcome_ids.length > 0 ? <PrepareEntryLesson key={selectedApplication?.id} scheme={{ ...scheme, applications: visibleApplications }} entry={entry} application={selectedApplication} returnTo={currentReturnTo} /> : null}
+                                <details open={showTeacherFields || undefined} className="mt-3"><summary className="cursor-pointer text-sm">Lesson details, outcomes and reflection</summary>
                                 <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
                                   <div className="space-y-3">
-                                    {(entry.preparation?.state === 'existing' || (!scheme.is_historical && scheme.can_edit !== false)) && Array.isArray(entry.curriculum_metadata?.outcome_ids) && entry.curriculum_metadata.outcome_ids.length > 0 ? <PrepareEntryLesson key={selectedApplication?.id} scheme={{ ...scheme, applications: visibleApplications }} entry={entry} application={selectedApplication} returnTo={currentReturnTo} /> : null}
+
                                     <details><summary>Delivery by stream</summary>
                                       {visibleApplications.map((application) => {
                                         const coverage = entry.stream_coverage?.find((row) => row.cohort_subject_id === application.cohort_subject);
@@ -996,6 +966,7 @@ export function SchemeDetailPage() {
                                     </section>
                                   </div>
                                 </div>
+                                </details>
                               </div>
                             );
                           })}
@@ -1010,193 +981,7 @@ export function SchemeDetailPage() {
         </div>
       </Card>
 
-      <Card className="space-y-4">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-semibold theme-text">Exceptional Weeks</h2>
-            <p className="mt-1 text-sm theme-subtle">
-              Keep breaks, exams, holidays, and other non-standard weeks separate from the teaching
-              flow.
-            </p>
-          </div>
-          <Badge variant={exceptionalWeeks.length > 0 ? 'warning' : 'default'}>
-            {exceptionalWeeks.length} exceptional weeks
-          </Badge>
-        </div>
 
-        {exceptionalWeeks.length === 0 ? (
-          <div className="rounded-xl border theme-border bg-gray-50 px-4 py-4 text-sm theme-subtle">
-            No exceptional weeks are recorded in this scheme.
-          </div>
-        ) : (
-          <div className="space-y-4">
-            {exceptionalWeeks.map((week) => {
-              const weekEntries = entriesByWeek.get(week.id) ?? [];
-              const summary = getWeekSummary(weekEntries);
-              const expanded = expandedWeekId === week.id;
-              const editing = editingWeekId === week.id;
-              const draft = weekDrafts[week.id] ?? buildWeekDraft(week);
-              const isWeekDirty =
-                week.week_type !== draft.week_type ||
-                week.label !== draft.label ||
-                week.notes !== draft.notes ||
-                week.affects_learning !== draft.affects_learning;
-
-              return (
-                <div key={week.id} className="overflow-hidden rounded-xl border theme-border">
-                  <div className="flex flex-col gap-4 px-4 py-4">
-                    <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-                      <div className="space-y-3">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <h3 className="text-base font-semibold theme-text">
-                            Week {week.week_number}
-                          </h3>
-                          <Badge variant={getWeekStatusVariant()}>
-                            {week.label || getSchemeWeekTypeLabel(week.week_type)}
-                          </Badge>
-                          <Badge variant="default">
-                            {week.affects_learning ? 'Affects learning' : 'Context only'}
-                          </Badge>
-                        </div>
-                        <div className="grid gap-2 text-sm theme-subtle sm:grid-cols-3">
-                          <p>
-                            {summary.lessonCount} lesson{summary.lessonCount === 1 ? '' : 's'}
-                          </p>
-                          <p>{summary.strandSummary}</p>
-                          <p>
-                            {summary.hasReflection ? 'Reflection present' : 'No reflections yet'}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="flex flex-wrap gap-2">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => {
-                            openWeek(week.id);
-                            setEditingWeekId((current) => (current === week.id ? null : week.id));
-                          }}
-                        >
-                          <NotebookPen className="h-4 w-4" />
-                          Edit week
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => toggleWeek(week.id)}
-                        >
-                          {expanded ? (
-                            <>
-                              <ChevronUp className="h-4 w-4" />
-                              Collapse
-                            </>
-                          ) : (
-                            <>
-                              <ChevronDown className="h-4 w-4" />
-                              View week
-                            </>
-                          )}
-                        </Button>
-                      </div>
-                    </div>
-
-                    {expanded ? (
-                      <div className="space-y-4 border-t theme-border pt-4">
-                        {editing ? (
-                          <div className="rounded-xl border theme-border bg-gray-50 px-4 py-4">
-                            <div className="grid gap-4 xl:grid-cols-2">
-<p className="text-sm theme-subtle">{getSchemeWeekTypeLabel(week.week_type)} ? Managed in the term calendar</p>
-                            </div>
-
-                            <div className="mt-4 grid gap-4">
-                              <TextAreaField
-                                label="Week notes"
-                                value={draft.notes}
-                                onChange={(event) =>
-                                  setWeekDrafts((current) => ({
-                                    ...current,
-                                    [week.id]: {
-                                      ...draft,
-                                      notes: event.target.value,
-                                    },
-                                  }))
-                                }
-                                disabled={readOnly}
-                                rows={3}
-                              />
-                            </div>
-
-                            <div className="mt-4 flex flex-wrap justify-end gap-2">
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => setEditingWeekId(null)}
-                              >
-                                Close
-                              </Button>
-                              <Button
-                                type="button"
-                                size="sm"
-                                onClick={() => void handleSaveWeek(week)}
-                                disabled={!isWeekDirty || savingWeekId === week.id || readOnly}
-                              >
-                                <Save className="h-4 w-4" />
-                                {savingWeekId === week.id ? 'Saving...' : 'Save week'}
-                              </Button>
-                            </div>
-                          </div>
-                        ) : null}
-
-                        {weekEntries.length === 0 ? (
-                          <EmptyLessonState week={week} />
-                        ) : (
-                          <div className="space-y-4">
-                            {weekEntries.map((entry) => (
-                              <div
-                                key={entry.id}
-                                className="rounded-xl border theme-border bg-gray-50 px-4 py-4"
-                              >
-                                <div className="flex flex-wrap items-center justify-between gap-3">
-                                  <div>
-                                    <p className="text-sm font-semibold theme-text">
-                                      Lesson {entry.lesson}
-                                    </p>
-                                    <p className="mt-1 text-sm theme-subtle">
-                                      {entry.strand || 'No strand recorded yet'}
-                                    </p>
-                                  </div>
-                                  <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={() => {
-                                      openWeek(week.id);
-                                      setExpandedTeacherFields((current) => ({
-                                        ...current,
-                                        [entry.id]: true,
-                                      }));
-                                    }}
-                                  >
-                                    Review lesson
-                                  </Button>
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    ) : null}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </Card>
     </div>
   );
 }

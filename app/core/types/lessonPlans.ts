@@ -302,6 +302,7 @@ export interface LessonPlanCreatePayload {
     scheme_entry?: number;
     scheme_application?: number;
     scheme_revision?: number;
+    scheme_week?: number;
     operation_id?: string;
     expected_revision?: number;
     cohort_subject: number;

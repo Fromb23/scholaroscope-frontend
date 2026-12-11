@@ -358,3 +358,46 @@ frontend workflow tests; an actual browser-submitted generation journey was not 
 The final focused backend run passed 66 SQLite tests. MySQL concurrency tests are added
 but remain unexecuted locally because the validation login was rejected. That limitation
 must not be interpreted as SQLite proving row-lock/concurrent submission correctness.
+
+
+## Calendar placement and weekly detail (December 2026)
+
+Default preparation resolves today's teaching week through the completed term
+calendar in Africa/Nairobi. Missing/reopened calendars, dates outside the term,
+and holiday/exam periods require an explicit valid teaching-week selection.
+Historical/future planned dates require selection and must fall inside that week.
+Entry-origin preparation retains the entry's week. Reconciliation examines only
+that week's template entries and the selected application's supplements. Canonical
+topic identity and authorized outcome containment remain required; ambiguity returns
+the existing contextual entry choice. Additional lessons never change weekly load.
+
+The create payload adds optional scheme_week (scheme-week ID). Scheme detail adds
+calendar_weeks with dates, current-period identity, preparation eligibility and an
+explanation. Backend deployment precedes this client; no migration is required.
+The canonical preparation page offers teaching-week selection. The scheme route
+renders one URL-selected chronological week, including calendar breaks/exams, with
+Previous/Next boundaries and Current week navigation. Invalid week URLs require
+selection; they do not fall back to week one. Entry links retain application/week
+and safe return context. Linked titles/actions are immediate; secondary lesson
+information and read-only reflections are disclosed per lesson.
+
+Teacher field drafts use the existing actor/organization-scoped classroom draft
+store, keyed by scheme and stable entry/week IDs. Week navigation retains edits;
+workspace generations fence restoration. Existing lesson-change notifications refresh
+the selected application. Navigation uses the existing full scheme/week responses;
+no full evidence requests or all-week detail prefetch was added.
+
+Validation: 63 focused scheme/preparation/draft tests pass. Headless Edge on the
+actual scheme route with isolated API fixtures verifies current default, Previous
+boundary, holiday action suppression, Back/refresh restoration and no horizontal
+overflow at 390 and 1280 pixels. Screenshots: Windows temp week-placement-390.png
+and week-placement-1280.png. This is not live authenticated creation/generation
+verification. Production compilation and all 92 static pages complete. Standalone
+TypeScript retains the unchanged CbcReferencePagesEditor.test.tsx context-cast error;
+full lint retains useAcademic.operationalScope.test.tsx react-hooks/globals; architecture
+stops at existing error-copy findings/expired baselines. Scoped lint passes. No
+performance improvement or capacity claim is made.
+
+The browser fixture also verifies unsaved Learning Experiences survives navigation
+from week 3 to week 2 and back. Scheme textarea labels now bind to stable input
+IDs for keyboard/screen-reader access. Six final backend placement tests pass.

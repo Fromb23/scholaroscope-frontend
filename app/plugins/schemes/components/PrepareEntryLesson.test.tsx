@@ -31,7 +31,7 @@ describe('scheme entry canonical preparation navigation', () => {
             await act(async () => { root = create(createElement(PrepareEntryLesson, { scheme, application,
                 entry: { ...entry, preparation: { state: 'existing', lesson_plan: { id: 44, title: 'Purple fractions', status } } } })); });
             expect(root.root.findByType('a').props.href).toContain('/lesson-plans/44?');
-            expect(root.root.findByType('a').children).toEqual(['Open lesson plan']);
+            expect(root.root.findByType('a').children).toEqual([status === 'DRAFT' ? 'Continue preparation' : 'View completed lesson']);
             expect(JSON.stringify(root.toJSON())).toContain('Purple fractions');
             await act(async () => root.unmount());
         }

@@ -21,7 +21,7 @@ export function PrepareEntryLesson({ entry, application, returnTo }: { scheme: S
   }
   return <div className="space-y-1">{plan ? <p className="text-sm font-medium theme-text">{plan.title}</p> : null}
     <Link className="text-sm font-medium theme-link" href={`${plan ? `/lesson-plans/${plan.id}` : '/lesson-plans/new'}?${query}`}>
-      {plan ? 'Open lesson plan' : 'Prepare lesson'}
+      {plan ? (['USED', 'ARCHIVED'].includes(plan.status) ? 'View completed lesson' : plan.status === 'DRAFT' ? 'Continue preparation' : 'View lesson') : 'Prepare lesson'}
     </Link>
   </div>;
 }
