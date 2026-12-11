@@ -200,6 +200,7 @@ export interface StructuredLessonDraft {
 }
 
 export interface LessonPlan {
+    preparation?: { state: string; can_review: boolean; next_action: 'CONTINUE' | 'PROGRESS' | 'RETRY' | 'REVIEW' | 'OPEN'; job_id: string | null; error?: Record<string, unknown> };
     can_delete?: boolean;
     delete_blocked_reason?: string | null;
     id: number;

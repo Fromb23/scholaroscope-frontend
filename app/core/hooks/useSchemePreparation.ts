@@ -21,6 +21,16 @@ export function useSchemePreparation(entry: number | null, application: number |
     return query;
 }
 
+export function usePreparationEntries(scheme: number | null, application: number | null) {
+    const { user, activeOrg, workspaceGeneration } = useAuth();
+    return useQuery({
+        queryKey: ['preparation-entries', activeOrg?.id, user?.id, workspaceGeneration, scheme, application],
+        enabled: Boolean(scheme && application && activeOrg?.id && user?.id),
+        queryFn: () => schemesAPI.getScheme(scheme!, String(application!)),
+        staleTime: 0,
+    });
+}
+
 export function useCreateSchemePreparation(entry: number | null, application: number | null) {
     return useProtectedCommand({
         domain: 'scheme-lesson', recordId: entry && application ? `${entry}:${application}` : null,
@@ -29,5 +39,14 @@ export function useCreateSchemePreparation(entry: number | null, application: nu
             emitLessonPlanDataChanged();
             return plan;
         },
+    });
+}
+
+export function usePreparationTerms(cohortSubject: number | null) {
+    const { user, activeOrg, workspaceGeneration } = useAuth();
+    return useQuery({
+        queryKey: ['preparation-terms', activeOrg?.id, user?.id, workspaceGeneration, cohortSubject],
+        enabled: Boolean(cohortSubject && activeOrg?.id && user?.id),
+        queryFn: () => schemesAPI.getPlanningTerms(cohortSubject!),
     });
 }

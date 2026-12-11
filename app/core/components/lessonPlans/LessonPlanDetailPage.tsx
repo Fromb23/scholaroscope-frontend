@@ -557,6 +557,7 @@ export function LessonPlanDetailPage() {
         () => lessonPlan
             ? resolveLessonPlanLifecycleActions({
                 status: lessonPlan.status,
+                preparation: lessonPlan.preparation,
                 canCreateTeachingRecords,
                 hasScheduledSession: Boolean(lessonPlan.session),
             })
@@ -1136,14 +1137,24 @@ export function LessonPlanDetailPage() {
             variant: 'secondary',
         }
         : null;
+    const preparationAction = lessonPlan.preparation?.next_action;
+    const source = lessonPlan.generated_context?.scheme_source as { entry_id?: number; application_id?: number } | undefined;
+    const preparationLabel = preparationAction === 'RETRY' ? 'Retry generation' : preparationAction === 'PROGRESS' ? 'View generation progress' : 'Continue preparation';
+    const continuePreparation = canCreateTeachingRecords && ['CONTINUE', 'PROGRESS', 'RETRY'].includes(preparationAction ?? '') ? {
+        key: 'continue-preparation', label: preparationLabel, icon: <Edit className="mr-1.5 h-4 w-4" />, variant: 'primary' as const,
+        onClick: () => router.push(source?.entry_id && source?.application_id
+            ? `/lesson-plans/new?scheme_entry=${source.entry_id}&scheme_application=${source.application_id}&returnTo=${encodeURIComponent(safeReturnTo ?? '/lesson-plans')}`
+            : `/lesson-plans/${lessonPlan.id}/edit`),
+    } : null;
     const nextStepActions: NextActionButton[] = [
+        ...(continuePreparation ? [continuePreparation] : []),
         ...(reviewAction ? [reviewAction] : []),
         ...(scheduleAction ? [scheduleAction] : []),
         ...(learnerTaskAction ? [learnerTaskAction] : []),
     ];
     const workflowActionBlocked = !canCreateTeachingRecords
         && ['DRAFT', 'GENERATED', 'REVIEWED'].includes(lessonPlan.status);
-    const nextStepHeading = reviewAction
+    const nextStepHeading = continuePreparation ? preparationLabel : reviewAction
         ? 'Next step: review this lesson'
         : scheduleAction
         ? canShowScheduleLessonAction
@@ -1156,8 +1167,8 @@ export function LessonPlanDetailPage() {
             : lessonPlan.status === 'USED'
                 ? 'Post-lesson follow-up'
                 : 'Lesson preparation is ready';
-    const nextStepDescription = reviewAction
-        ? 'Inspect the generated lesson plan and explicitly accept it. Editing is optional and becomes available after review.'
+    const nextStepDescription = continuePreparation ? 'Finish preparation before reviewing and scheduling this lesson.' : reviewAction
+        ? 'Inspect the lesson preparation and explicitly accept it. Editing is optional and becomes available after review.'
         : scheduleAction
         ? canShowScheduleLessonAction
             ? learnerTaskAction

@@ -154,6 +154,7 @@ function LessonPlanActions({
     const isPending = (action: string) => pendingActionKey === actionKey(lessonPlan.id, action);
     const lifecycleActions = resolveLessonPlanLifecycleActions({
         status: lessonPlan.status,
+                preparation: lessonPlan.preparation,
         canCreateTeachingRecords: canCreateTeachingRecord,
         hasScheduledSession: Boolean(lessonPlan.session),
     });
@@ -171,7 +172,9 @@ function LessonPlanActions({
         <div className={`flex flex-wrap items-center gap-2 ${className}`}>
             <DeleteLessonPlanDialog plan={lessonPlan} deletion={deletion} />
             <Button type="button" size="sm" onClick={() => onView(lessonPlan)} className={buttonClassName}>
-                Open lesson plan
+                {lessonPlan.preparation?.next_action === 'CONTINUE' ? 'Continue preparation'
+                    : lessonPlan.preparation?.next_action === 'PROGRESS' ? 'View generation progress'
+                    : lessonPlan.preparation?.next_action === 'RETRY' ? 'Retry generation' : 'Open lesson plan'}
             </Button>
             {items.length ? <ActionMenu items={items} ariaLabel={`More actions for ${lessonPlan.title}`} size="sm" /> : null}
         </div>
@@ -729,9 +732,12 @@ export function LessonPlansPage({ archiveMode = false }: LessonPlansPageProps = 
                             lessonPlan={lessonPlan}
                             canCreateTeachingRecord={canCreateTeachingRecords}
                             pendingActionKey={pendingActionKey}
-                            onView={(plan) => router.push(`/lesson-plans/${plan.id}?${new URLSearchParams({
-                                returnTo: buildWorkspaceHref(),
-                            }).toString()}`)}
+                            onView={(plan) => {
+                                const source = plan.generated_context?.scheme_source as { entry_id?: number; application_id?: number } | undefined;
+                                router.push(source?.entry_id && source?.application_id && ['CONTINUE', 'PROGRESS', 'RETRY'].includes(plan.preparation?.next_action ?? '')
+                                    ? `/lesson-plans/new?${new URLSearchParams({ scheme_entry: String(source.entry_id), scheme_application: String(source.application_id), returnTo: buildWorkspaceHref() })}`
+                                    : `/lesson-plans/${plan.id}?${new URLSearchParams({ returnTo: buildWorkspaceHref() })}`);
+                            }}
                             onMarkReviewed={(plan) => {
                                 void handleRowAction(plan, 'reviewed');
                             }}

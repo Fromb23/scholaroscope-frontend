@@ -133,3 +133,30 @@ describe('GenerateLessonPlanPage validation and error placement', () => {
     expect(pageSource).toContain('isSelfManagedTeachingAdmin');
   });
 });
+
+
+describe('canonical preparation recovery navigation', () => {
+  it('only opens existing preparation detail when the server projects review or historical workflow', () => {
+    const page = source();
+    expect(page).toContain("existing.preparation?.next_action === 'REVIEW' || existing.preparation?.next_action === 'OPEN'");
+    expect(page).toContain('setDraftLessonPlan({ id: existing.id');
+    expect(page).toContain('if (!resumeJobId || entryCommand.hasPendingOperation) return;');
+    expect(page).toContain('lessonPlanAPI.getGenerationJob(resumeJobId, controller.signal)');
+  });
+
+  it('confirms pending creation without treating persistence as review readiness', () => {
+    const recovery = source().split('entryCommand.resolvePendingOperation()')[1].split('Confirm preparation')[0];
+    expect(recovery).toContain('setDraftLessonPlan({ id: plan.id');
+    expect(recovery).toContain('entryContext.refetch()');
+    expect(recovery).not.toContain('router.push');
+  });
+
+  it('offers every applicable entry through the same canonical route', () => {
+    const page = source();
+    expect(page).toContain('usePreparationEntries');
+    expect(page).toContain('applicable_for_preparation !== false');
+    expect(page).toContain('scheme_entry: String(entry.id)');
+    expect(page).toContain('scheme_application: String(schemeRequirement.application_id)');
+    expect(page).toContain('Choose a planned scheme entry before continuing.');
+  });
+});

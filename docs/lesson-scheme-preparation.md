@@ -243,3 +243,35 @@ report pre-existing findings in unrelated files. No check was bypassed.
 No connected browser session was available; rendered interaction and an actual
 browser-submitted payload remain unverified. Scope identity and catalogue ordering
 were exercised with isolated fixtures. No production writes were attempted.
+
+
+## Canonical readiness and resumption (December 2026)
+
+Persistence is not preparation readiness. The backend projects INCOMPLETE/CONTINUE,
+GENERATING/PROGRESS, FAILED/RETRY, READY/REVIEW, or the historical lifecycle/OPEN.
+Review uses backend eligibility and remains a separate step before scheduling.
+Manual preparation uses the supported draft normalization and pedagogical validation.
+
+Default preparation resolves class/term application and lists all applicable entries,
+including existing preparations; selection enters the same constrained canonical form
+as scheme preparation. Empty drafts retain their ID. Pending creation is confirmed
+before another operation. Active generation reconnects to its existing job; failure
+stays visible and retry uses the existing generation endpoint. Ready and historical
+preparations open detail. Workspace identities fence state and navigation. Lists and
+detail consume projected readiness rather than treating every draft as reviewable.
+
+The protected creation boundary, generation lock and downstream session entry/application
+link remain authoritative. Reflection and evidence progression are unchanged. No schema
+migration, historical relinking, production repair, Phase 3 change or new generation
+service is introduced. Deploy backend before frontend; rollback as paired code reverts.
+
+Validation: 120 focused frontend tests pass; scoped lint and diff checks pass. Backend
+entry invariants pass on MySQL including concurrent creation; active-job reuse/retry
+identity also passes. Backend architecture, Django checks and migration drift pass.
+Full API checks have six unchanged fixture errors assigning Grade 7 English to a
+Grade 8 Cambridge cohort. Session closure retains its documented self-managed-admin
+viewer_can_advance baseline failure. TypeScript reports the three generated route params
+errors plus the unchanged CbcReferencePagesEditor test fixture context cast. Frontend
+architecture stops at expired error-copy baselines after boundaries/pages/loading pass.
+No connected browser document session exists: rendered success, failure/retry, refresh,
+and narrow-screen journeys remain unverified; source tests are not visual verification.

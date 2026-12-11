@@ -65,6 +65,7 @@ export default function Page() {
 
     const lifecycleActions = resolveLessonPlanLifecycleActions({
         status: lessonPlan.status,
+        preparation: lessonPlan.preparation,
         canCreateTeachingRecords: true,
         hasScheduledSession: Boolean(lessonPlan.session),
     });
