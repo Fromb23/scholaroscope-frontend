@@ -678,3 +678,18 @@ Original report: **633 findings processed: 530 removed, 103 retained with eviden
 The initial dependency junction pointed into the Phase 3 worktree. An in-place install encountered locked native files; the rollover now has independent dependencies, and the shared dependency tree was restored without modifying Phase 3 tracked files. All changes are frontend-only. No merge, deployment or backend mutation was performed.
 
 Cleanup commits before this validation/lockfile record: `c140827`, `5aeeb23`, `b573a08`, `3224971`. The branch can be rolled back by reverting the cleanup commits. Existing validation debt remains a release limitation; no actionable audit item is blocked.
+
+## Production lockfile correction — 2026-12-11
+
+Deployment of merge commit `d479e3a` failed at the deployment script's line 114, during `npm ci`. Rolldown's optional WASI binding requires `@emnapi/core` and `@emnapi/runtime` at exactly `1.10.0`. Their nested lockfile records had been removed by the first cleanup (`99190f3`), leaving only root `1.11.0` records, which cannot satisfy those exact dependencies. The Windows-only install verification above did not detect the incomplete optional-platform graph; its conclusion about portable install reproducibility was insufficient.
+
+Restored both original nested `1.10.0` records, including integrity hashes and existing dependency metadata, from the pre-cleanup lockfile. This is a 23-line lockfile repair; package.json, selected package versions, install policy and application code are unchanged.
+
+Validation in isolated Linux containers using Node 24.24.0/npm 11.21.3 (`node:24`, image digest `sha256:2eff7bfe375e165896a9398f15ec98647a1882909c9fb31fca16dd3e1dfe3624`):
+
+- Original lockfile: `npm ci --ignore-scripts --no-audit --no-fund --dry-run` reproduced EUSAGE and both missing `1.10.0` entries, exit 1.
+- Repaired lockfile: actual `npm ci --no-audit --no-fund` passed, exit 0, installing 449 packages from an empty dependency directory. No legacy-peer-deps, force, omitted optional dependencies or install-script overrides were used. The installed fixture lockfile SHA-256 matches the repaired repository lockfile.
+- `npm run build` using that fresh Linux dependency tree passed compilation, TypeScript, static generation and production output, exit 0.
+- `git diff --check` passed.
+
+Future lockfile regeneration must be verified with a fresh Linux `npm ci`; a successful Windows install alone does not validate optional-platform dependencies. Reverting this repair restores the known Linux install failure. No deployment or merge was performed.
