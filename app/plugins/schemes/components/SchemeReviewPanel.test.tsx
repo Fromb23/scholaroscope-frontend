@@ -11,7 +11,7 @@ vi.mock('./CarryForwardSuggestions', () => ({ CarryForwardSuggestions: () => nul
 vi.mock('./ContentSequenceEditor', () => ({ ContentSequenceEditor: ({ onChange }: { onChange: (value: unknown[]) => void }) => createElement('button', { onClick: () => onChange([{ entry_id: 'replacement', sub_strand_id: 11 }]) }, 'Choose replacement') }));
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 it('previews protected entries and submits only selected slots after explicit review', async () => {
-  const scheme = { id: 1, revision: 3, applications: [], entries: [
+  const scheme = { id: 1, revision: 3, can_edit: true, applications: [], entries: [
     { id: 10, can_regenerate: false, sub_strand: 'Delivered earlier content' },
     { id: 11, can_regenerate: true, sub_strand: 'Upcoming content' },
   ] } as unknown as SchemeOfWork;
@@ -27,5 +27,13 @@ it('previews protected entries and submits only selected slots after explicit re
   await act(async () => { view.root.findAllByType('input')[2].props.onChange({ target: { checked: true } }); });
   await act(async () => { button('Save reviewed sequence').props.onClick(); });
   expect(await submit.mock.results[0].value).toMatchObject({ expected_revision: 3, entry_ids: [11], action: 'adapt' });
+  await act(async () => view.unmount());
+});
+
+it('keeps formal approval hidden from an editor without approval capability', async () => {
+  let view!: ReactTestRenderer;
+  await act(async () => { view = create(createElement(SchemeReviewPanel, { scheme: { id: 1, revision: 0, can_edit: true, applications: [] } as unknown as SchemeOfWork, onChanged: async () => {} })); });
+  expect(view.root.findAllByType('button').some((item) => item.children.join('').includes('Approve reviewed'))).toBe(false);
+  expect(view.root.findAllByType('button').some((item) => item.children.join('') === 'Review content sequence')).toBe(true);
   await act(async () => view.unmount());
 });
