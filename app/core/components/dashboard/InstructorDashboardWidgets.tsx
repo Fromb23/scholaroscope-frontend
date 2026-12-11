@@ -9,7 +9,7 @@
 
 import { useRouter } from 'next/navigation';
 import {
-Calendar,Clock,Award,AlertCircle,RefreshCw,Target,ChevronRight,UserX,TrendingDown
+Calendar,Clock,Award,AlertCircle,RefreshCw,ChevronRight,UserX,TrendingDown
 } from 'lucide-react';
 import type { Session } from '@/app/core/types/session';
 import type { AssessmentScore } from '@/app/core/types/assessment';
@@ -21,7 +21,7 @@ type TeachingActionQueue,
 } from '@/app/core/lib/teachingActionQueue';
 import { themeClasses } from '@/app/core/theme/themeClasses';
 
-const dashboardHeaderCardClass = `${themeClasses.dashboardCard} rounded-3xl p-8`;
+const dashboardHeaderCardClass = `py-2`;
 const dashboardCardClass = `${themeClasses.dashboardCard} p-6`;
 
 function getTodayScheduleStatusLabel(session: Session) {
@@ -59,39 +59,35 @@ interface InstructorHeaderProps {
 }
 
 export function InstructorHeader({
-    firstName, termName, yearName,
+    termName, yearName,
     lastRefresh, onRefresh,
 }: InstructorHeaderProps) {
     return (
         <div className={dashboardHeaderCardClass}>
             <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
                 <div className="flex items-center gap-3">
-                    <div className="p-3 bg-gradient-to-br from-green-500 to-emerald-600 rounded-2xl shadow-lg">
-                        <Target className="w-6 h-6 text-white" />
-                    </div>
                     <div>
-                        <h1 className="text-3xl md:text-4xl font-bold theme-text">
-                            Welcome back, {firstName}!
+                        <h1 className="text-2xl font-semibold theme-text">
+                            Teaching Today
                         </h1>
                         <p className="theme-muted mt-1 flex items-center gap-2">
                             <Calendar className="w-4 h-4" />
-                            {termName} - {yearName}
+                            {new Date().toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })} ? {termName} ? {yearName} ? Teaching week unavailable
                         </p>
                     </div>
                 </div>
 
                 <div className="flex items-center gap-3">
                     <button
+                        aria-label="Refresh Teaching Today"
                         onClick={onRefresh}
-                        className="theme-focus-ring theme-button-ghost theme-hover-success rounded-xl p-3 transition-all duration-300 hover:scale-110"
+                        className="theme-focus-ring theme-button-ghost inline-flex items-center gap-2 rounded-lg px-3 py-2"
                     >
-                        <RefreshCw className="w-5 h-5" />
+                        <RefreshCw className="w-4 h-4" /><span className="text-sm">Refresh</span>
                     </button>
 
-                    <div className={`${themeClasses.dashboardMutedPanel} hidden px-4 py-2 text-right lg:block`}>
-                        <p className="text-sm font-semibold theme-text">
-                            {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}
-                        </p>
+                    <div className={`${themeClasses.dashboardMutedPanel} px-2 py-2 text-right`}>
+
                         <p className="text-xs theme-muted">
                             Updated {lastRefresh.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
                         </p>

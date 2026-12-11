@@ -34,9 +34,8 @@ const cbcNavigationExtension = read('app/plugins/cbc/registry/navigationExtensio
 const gradePoliciesPage = read('app/core/components/reports/GradePoliciesPageClient.tsx');
 const reportPoliciesHubPage = read('app/core/components/reports/ReportPoliciesHubPageClient.tsx');
 
-const primaryActionIndex = instructorDashboard.indexOf('<TeacherNextActionPanel');
-const assignmentWorkPanelIndex = instructorDashboard.indexOf('<TeachingAssignmentWorkPanel');
-const followUpQueueIndex = instructorDashboard.indexOf('<TeachingFollowUpQueue');
+const sectionSurface = read('app/core/components/dashboard/TeachingTodaySections.tsx');
+const primaryActionIndex = instructorDashboard.indexOf('<TeachingTodaySections');
 const workspaceIndex = instructorDashboard.indexOf('<TeachingWorkspaceCard');
 
 check(
@@ -55,21 +54,18 @@ check(
 
 check(
   'InstructorDashboard must render assignment work from the teaching action queue',
-  assignmentWorkPanelIndex >= 0
-    && instructorDashboard.includes('function TeachingAssignmentWorkPanel')
-    && instructorDashboard.includes('queue.actions.filter((action) => (')
-    && instructorDashboard.includes("action.objectType === 'assignment'"),
+  primaryActionIndex >= 0
+    && sectionSurface.includes("section === 'Learner work'")
+    && sectionSurface.includes("action.objectType === 'assignment' || action.objectType === 'assessment'"),
   'Open assignment workflow items must be rendered from the central queue, not from a second dashboard action engine.',
 );
 
 check(
   'Assignment work must not only exist inside a sliced generic follow-up queue',
-  assignmentWorkPanelIndex >= 0
-    && followUpQueueIndex >= 0
-    && assignmentWorkPanelIndex < followUpQueueIndex
-    && instructorDashboard.includes("filter((action) => action.objectType !== 'assignment')")
-    && instructorDashboard.includes('ASSIGNMENT_WORK_VISIBLE_LIMIT')
-    && instructorDashboard.includes('View all assignment work'),
+  primaryActionIndex >= 0
+    && sectionSurface.includes('previewWithRecommendation(filtered, isRecommended)')
+    && sectionSurface.includes('setExpanded(!expanded)')
+    && sectionSurface.includes('All assignment work'),
   'Assignment work needs a dedicated visible panel and collapsed count, not only supportingActions.slice(0, 5).',
 );
 
@@ -94,10 +90,8 @@ check(
 check(
   'Workspace shortcuts must not render before primary teaching action or active assignment work',
   primaryActionIndex >= 0
-    && assignmentWorkPanelIndex >= 0
     && workspaceIndex >= 0
-    && primaryActionIndex < assignmentWorkPanelIndex
-    && assignmentWorkPanelIndex < workspaceIndex
+    && primaryActionIndex < workspaceIndex
     && instructorDashboard.includes('quiet={teachingActionQueue.quiet && !hasActiveAssignmentWork}'),
   'Workspace shortcuts should only become prominent when the dashboard queue is quiet and no assignment work is open.',
 );
@@ -157,8 +151,8 @@ check(
 
 check(
   'Dashboard must gate learner-risk memory before rendering LearnersAtRisk',
-  instructorDashboard.includes('shouldRenderLearnerRiskMemory')
-    && instructorDashboard.includes('showLearnerRiskMemory ? (')
+  sectionSurface.includes("section === 'Attendance'")
+    && sectionSurface.includes('!groups.size && !attendanceError')
     && dashboardWidgets.includes('export function shouldRenderLearnerRiskMemory')
     && dashboardWidgets.includes('return null;'),
   'LearnersAtRisk must not be mounted as a permanent empty attendance or academic-support shell.',
@@ -166,8 +160,8 @@ check(
 
 check(
   'Dashboard must gate assessment memory before rendering AssessmentsSummaryCard',
-  instructorDashboard.includes('shouldRenderAssessmentsSummaryCard')
-    && instructorDashboard.includes('showAssessmentMemory ? (')
+  sectionSurface.includes("section === 'Learner work'")
+    && sectionSurface.includes('!filtered.length && !error')
     && dashboardWidgets.includes('export function shouldRenderAssessmentsSummaryCard')
     && dashboardWidgets.includes('getAssessmentDashboardWorkItems'),
   'AssessmentsSummaryCard must render only for pending review rows or unfinalized assessment work.',
