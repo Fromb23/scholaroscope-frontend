@@ -26,6 +26,9 @@ import { useInstructors } from '@/app/core/hooks/useInstructors';
 import { useAcademicTodayMode } from '@/app/core/hooks/useAcademicTodayMode';
 import { useInstructorCohortAccess } from '@/app/core/hooks/useInstructorCohortAccess';
 import { useLessonPlans } from '@/app/core/hooks/useLessonPlans';
+import { useLessonPlanDeletion } from '@/app/core/hooks/useLessonPlanDeletion';
+import { LessonPlanDeletionRecovery } from '@/app/core/components/lessonPlans/LessonPlanDeletionRecovery';
+import { DeleteLessonPlanDialog } from '@/app/core/components/lessonPlans/DeleteLessonPlanDialog';
 import { ActionMenu } from '@/app/components/ui/ActionMenu';
 import {
     buildLessonPlanGroups as buildSharedLessonPlanGroups,
@@ -147,6 +150,7 @@ function LessonPlanActions({
     className = '',
     buttonClassName = '',
 }: LessonPlanActionsProps) {
+    const deletion = useLessonPlanDeletion(lessonPlan);
     const isPending = (action: string) => pendingActionKey === actionKey(lessonPlan.id, action);
     const lifecycleActions = resolveLessonPlanLifecycleActions({
         status: lessonPlan.status,
@@ -154,7 +158,7 @@ function LessonPlanActions({
         hasScheduledSession: Boolean(lessonPlan.session),
     });
 
-    const items = archiveOnly ? (
+    const lifecycleItems = archiveOnly ? (
         lifecycleActions.canRestore ? [{ label: 'Restore', onSelect: () => onRestore(lessonPlan), disabled: isPending('restored') }] : []
     ) : [
         ...(lifecycleActions.canReview ? [{ label: 'Review lesson plan', onSelect: () => onMarkReviewed(lessonPlan), disabled: isPending('reviewed') }] : []),
@@ -162,8 +166,10 @@ function LessonPlanActions({
         ...(lifecycleActions.canArchive ? [{ label: 'Archive', onSelect: () => onArchive(lessonPlan), disabled: isPending('archived') }] : []),
         ...(lifecycleActions.canRestore ? [{ label: 'Restore', onSelect: () => onRestore(lessonPlan), disabled: isPending('restored') }] : []),
     ];
+    const items = [...lifecycleItems, deletion.item];
     return (
         <div className={`flex flex-wrap items-center gap-2 ${className}`}>
+            <DeleteLessonPlanDialog plan={lessonPlan} deletion={deletion} />
             <Button type="button" size="sm" onClick={() => onView(lessonPlan)} className={buttonClassName}>
                 Open lesson plan
             </Button>
@@ -777,6 +783,7 @@ export function LessonPlansPage({ archiveMode = false }: LessonPlansPageProps = 
 
     return (
         <div className="space-y-6">
+            <LessonPlanDeletionRecovery />
             <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
                 <div>
                     <h1 className="text-2xl font-semibold text-gray-900">

@@ -200,6 +200,8 @@ export interface StructuredLessonDraft {
 }
 
 export interface LessonPlan {
+    can_delete?: boolean;
+    delete_blocked_reason?: string | null;
     id: number;
     organization: number | null;
     session: number | null;
