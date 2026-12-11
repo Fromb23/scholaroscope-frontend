@@ -2,7 +2,7 @@
 
 import { resolveErrorMessage } from '@/app/core/errors';
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useParams, usePathname, useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -69,6 +69,7 @@ import type {
 } from '@/app/core/types/session';
 import { calcAttendanceStats } from '@/app/utils/sessionUtils';
 import { useAuth } from '@/app/context/AuthContext';
+import { useSemanticPageTitle } from '@/app/core/pageIdentity/PageTitleProvider';
 import { useAssistantPageContext } from '@/app/core/components/assistant/useAssistantPageContext';
 import {
     getDefaultOpenLessonWorkflowSection,
@@ -382,6 +383,10 @@ export function SessionDetailPage() {
     const [confirmingTaughtOutcomes, setConfirmingTaughtOutcomes] = useState(false);
     const [deliveryStatus, setDeliveryStatus] = useState<'TAUGHT' | 'PARTIALLY_TAUGHT' | 'NOT_TAUGHT' | ''>('');
     const [deliveryReflection, setDeliveryReflection] = useState('');
+    useEffect(() => {
+        setDeliveryStatus('');
+        setDeliveryReflection('');
+    }, [sessionId, activeOrg?.id, user?.id, workspaceGeneration]);
     const [savingDelivery, setSavingDelivery] = useState(false);
     const [taughtOutcomesValidationError, setTaughtOutcomesValidationError] = useState<string | null>(null);
     const [issuingPreparedTask, setIssuingPreparedTask] = useState(false);
@@ -399,7 +404,6 @@ export function SessionDetailPage() {
     const [highlightedAssignmentId, setHighlightedAssignmentId] = useState<number | null>(null);
     const [resolvedClosureEvidenceWorkflowHref, setResolvedClosureEvidenceWorkflowHref] = useState<string | null>(null);
     const [closureEvidenceWorkflowPending, setClosureEvidenceWorkflowPending] = useState(false);
-    const closureIntentRef = useRef(false);
     const {
         session,
         attendanceRecords,
@@ -417,6 +421,7 @@ export function SessionDetailPage() {
         confirmTaughtOutcomes,
         recordDelivery,
     } = useSessionDetail(hasValidSessionId ? sessionId : null, {
+        workspaceScope: `${activeOrg?.id}:${user?.id}:${workspaceGeneration}`,
         includeOperationalData: isStaffAcademicViewer,
         authorityMode,
     });
@@ -505,6 +510,8 @@ export function SessionDetailPage() {
         && attendanceRecords.every((record) => record.status !== null)
     );
 
+    const lessonTitle = session?.id === sessionId ? (session.lesson_plan_title?.trim() || session.title?.trim() || 'Lesson') : 'Loading lesson...';
+    useSemanticPageTitle(lessonTitle);
     const hasLessonPlan = Boolean(session?.lesson_plan_id);
     const confirmedTaughtOutcomes = session?.taught_outcomes ?? [];
     const hasConfirmedTaughtOutcomes = confirmedTaughtOutcomes.length > 0;
@@ -952,10 +959,9 @@ export function SessionDetailPage() {
             return { closureState: latestClosureState, completed: false };
         }
 
-        if (explicitClosureIntent && isInProgress) {
+        if (explicitClosureIntent && latestClosureState.ready && isInProgress) {
             const completedSession = await completeSession();
             const refreshedClosureState = completedSession?.closure_state ?? latestClosureState;
-            closureIntentRef.current = false;
             setGuidedSection('post-lesson');
             setWorkflowSuccess(
                 teachingSurface ? 'Lesson record closed. Post-lesson actions are ready below.' : 'Lesson record closed.'
@@ -968,7 +974,6 @@ export function SessionDetailPage() {
 
         openCompletionSection();
         setWorkflowNotice('All required teaching records are complete. Close the lesson record.');
-        closureIntentRef.current = false;
         return { closureState: latestClosureState, completed: false };
     }, [
         completeSession,
@@ -989,10 +994,6 @@ export function SessionDetailPage() {
             navigateForEvidence?: boolean;
         },
     ): Promise<{ closureState: SessionClosureState; completed: boolean } | null> => {
-        if (typeof options?.explicitClosureIntent === 'boolean') {
-            closureIntentRef.current = options.explicitClosureIntent;
-        }
-
         if (reason === 'participation_changed') {
             setTransientWorkflowNotice({
                 message: 'Participating class updated. The lesson workspace has refreshed to the current required step.',
@@ -1025,7 +1026,7 @@ export function SessionDetailPage() {
         }
 
         return routeClosureStateFromBackend(latestClosureState, {
-            explicitClosureIntent: closureIntentRef.current,
+            explicitClosureIntent: options?.explicitClosureIntent === true,
             navigateForEvidence: options?.navigateForEvidence ?? false,
         });
     }, [
@@ -1282,7 +1283,8 @@ export function SessionDetailPage() {
         workspaceGeneration,
     });
 
-    const workflowSteps = useMemo(() => ([
+    const workflowSteps = useMemo(() => {
+        const steps = [
         {
             title: 'Start lesson',
             icon: PlayCircle,
@@ -1351,7 +1353,12 @@ export function SessionDetailPage() {
                         ? 'All required teaching records are ready. Close the lesson record.'
                         : 'Use End lesson to continue the missing closure step.',
         },
-    ]), [
+        ];
+        if (session?.outcome_capture_mode === 'AI_REFLECTION') {
+            return [steps[0], steps[1], steps[4], steps[2], steps[3], steps[5]];
+        }
+        return steps;
+    }, [session?.outcome_capture_mode,
         confirmedTaughtOutcomes.length,
         closureReady,
         hasReflection,
@@ -1572,7 +1579,7 @@ export function SessionDetailPage() {
     ]);
     const assistantContext = useMemo(() => ({
         pageKey: 'session_detail',
-        pageTitle: 'Lesson Workspace',
+        pageTitle: lessonTitle,
         state: {
             is_loading: loading,
             status: sessionStatus,
@@ -1679,6 +1686,7 @@ export function SessionDetailPage() {
         isInProgress,
         isNotTaughtInterrupted,
         loading,
+        lessonTitle,
         needsCompletion,
         nextSafeAssistantAction,
         requiresEvidence,
@@ -1696,7 +1704,6 @@ export function SessionDetailPage() {
     const handleStartLesson = async () => {
         try {
             clearWorkflowFeedback();
-            closureIntentRef.current = false;
             await startSession();
             setGuidedSection('attendance');
             setWorkflowSuccess(
@@ -1885,7 +1892,7 @@ export function SessionDetailPage() {
 
     const sourceReturnToPortfolio = isPortfolioReturnTarget(backHref);
 
-    if (loading && !session && hasValidSessionId) {
+    if ((loading && !session || session && session.id !== sessionId) && hasValidSessionId) {
         return <SessionDetailSkeleton />;
     }
 
@@ -1926,7 +1933,7 @@ export function SessionDetailPage() {
                             {backLabel}
                         </Button>
                     </Link>
-                    <h1 className="mt-3 text-2xl font-semibold text-gray-900">{session.title}</h1>
+                    <h1 className="mt-3 text-2xl font-semibold text-gray-900">{lessonTitle}</h1>
                     <p className="mt-1 text-sm text-gray-500">
                         {session.subject_name || 'Lesson'} · {session.cohort_name || 'Class'}
                     </p>
@@ -2236,7 +2243,7 @@ export function SessionDetailPage() {
                 <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
                         <h1 className="flex flex-wrap items-center gap-2 text-xl font-semibold">
-                            <span className="truncate">{session.title || session.subject_name}</span>
+                            <span className="truncate">{lessonTitle}</span>
                             {showMergedBadge ? (
                                 <Badge variant="maroon">
                                     <Layers className="mr-1 h-3 w-3" />
@@ -2245,7 +2252,7 @@ export function SessionDetailPage() {
                             ) : null}
                             {isHistorical ? <Badge variant="default">Historical</Badge> : null}
                         </h1>
-                        <p className="mt-0.5 text-sm text-gray-500">{session.term_name}</p>
+                        <p className="mt-0.5 text-sm text-gray-500">{[session.subject_name, session.cohort_name, session.term_name].filter(Boolean).join(" / ")}</p>
                     </div>
 
                     <div className="shrink-0 space-y-2">
@@ -2986,12 +2993,12 @@ export function SessionDetailPage() {
                 </CollapsibleSection>
             ) : null}
 
-            {session.outcome_capture_mode === 'AI_REFLECTION' && isInProgress && hasCompleteAttendance ? (
+            {session.outcome_capture_mode === 'AI_REFLECTION' && isInProgress && hasCompleteAttendance && !hasConfirmedTaughtOutcomes ? (
                 <Card>
                     <div className="space-y-4">
                         <div>
                             <h2 className="text-lg font-semibold theme-text">Lesson delivery</h2>
-                            <p className="mt-1 text-sm theme-muted">Confirm whether teaching occurred. Curriculum coverage will be processed after you leave this page.</p>
+                            <p className="mt-1 text-sm theme-muted">Confirm whether teaching occurred. Save your reflection, resolve covered outcomes, record learner performance, then explicitly close the lesson.</p>
                         </div>
                         <div className="grid gap-3 md:grid-cols-3">
                             {(['TAUGHT', 'PARTIALLY_TAUGHT', 'NOT_TAUGHT'] as const).map((value) => (
@@ -3010,25 +3017,30 @@ export function SessionDetailPage() {
                             </label>
                         ) : null}
                         {session.outcome_attribution_status ? (
-                            <p className="text-sm theme-muted">Outcome processing: {session.outcome_attribution_status.toLowerCase().replace('_', ' ')}</p>
+                            <div className="space-y-2">
+                                <p className="text-sm theme-muted">Outcome processing: {session.outcome_attribution_status.toLowerCase().replace('_', ' ')}</p>
+                                <p className="text-sm theme-muted">Coverage identifies taught outcomes. Record learner performance separately. If processing fails or needs review, confirm the canonical outcomes below; your saved reflection is retained.</p>
+                                <Button variant="secondary" onClick={() => { void refetch(); }}>Refresh outcome processing</Button>
+                            </div>
                         ) : null}
                         <Button disabled={!deliveryStatus || savingDelivery || (deliveryStatus !== 'NOT_TAUGHT' && !deliveryReflection.trim())}
                             onClick={async () => {
                                 if (!deliveryStatus) return;
                                 setSavingDelivery(true); setWorkflowError(null);
                                 try {
-                                    await recordDelivery({ delivery_status: deliveryStatus, reflection: deliveryReflection });
-                                    setWorkflowSuccess(deliveryStatus === 'NOT_TAUGHT' ? 'Lesson marked not taught. Choose reschedule or cancel.' : 'Lesson completed. Outcome alignment is processing in the background.');
+                                    const updated = await recordDelivery({ delivery_status: deliveryStatus, reflection: deliveryReflection });
+                                    if (!updated) return;
+                                    setWorkflowSuccess(deliveryStatus === 'NOT_TAUGHT' ? 'Lesson marked not taught. Choose reschedule or cancel.' : 'Reflection saved. Outcome alignment is processing. Refresh to continue, or confirm covered outcomes below.');
                                 } catch (error) { setWorkflowError(resolveErrorMessage(error, 'Could not record lesson delivery.')); }
                                 finally { setSavingDelivery(false); }
                             }}>
-                            {savingDelivery ? 'Saving...' : deliveryStatus === 'NOT_TAUGHT' ? 'Continue to reschedule or cancel' : 'Complete lesson'}
+                            {savingDelivery ? 'Saving...' : deliveryStatus === 'NOT_TAUGHT' ? 'Continue to reschedule or cancel' : 'Save reflection'}
                         </Button>
                     </div>
                 </Card>
             ) : null}
 
-            {showTaughtOutcomesSection && session.outcome_capture_mode !== 'AI_REFLECTION' ? (
+            {showTaughtOutcomesSection && (session.outcome_capture_mode !== 'AI_REFLECTION' || hasReflection) ? (
                 <CollapsibleSection
                     sectionId="taught-outcomes-section"
                     title="Confirm what was taught"
