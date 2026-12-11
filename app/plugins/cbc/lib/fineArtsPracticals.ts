@@ -1,3 +1,4 @@
+import { parseAppDestination } from '@/app/core/auth/navigation';
 import type { Term } from '@/app/core/types/academic';
 import type {
 FineArtsEvidenceType,
@@ -216,4 +217,21 @@ export function hasResolvedFineArtsPracticalContract(
     contract: FineArtsPracticalContract | null | undefined,
 ): boolean {
     return Boolean(contract?.resolved && contract.coursework_task);
+}
+
+export function buildFineArtsPracticalWorkflowHref(
+    sessionId: number,
+    returnTo?: string | null,
+): string {
+    const searchParams = new URLSearchParams({
+        action: 'record-evidence',
+        notice: 'closure-evidence-required',
+    });
+
+    const safeReturnTo = parseAppDestination(returnTo);
+    if (safeReturnTo) {
+        searchParams.set('returnTo', safeReturnTo);
+    }
+
+    return `/cbc/teaching/sessions/${sessionId}/practical?${searchParams.toString()}`;
 }
