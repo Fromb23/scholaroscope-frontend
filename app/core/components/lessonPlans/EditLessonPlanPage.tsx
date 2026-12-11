@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useSemanticPageTitle } from '@/app/core/pageIdentity/PageTitleProvider';
 import { useParams } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
 import { Button } from '@/app/components/ui/Button';
@@ -31,8 +32,10 @@ export default function Page() {
         error: curriculumError,
     } = useLessonPlanCurriculumContext(lessonPlan?.cohort_subject ?? null, lessonPlan?.term ?? null);
 
+    useSemanticPageTitle(lessonPlan?.title || 'Loading lesson plan...');
+
     if (loading && !lessonPlan) {
-        return <LoadingSpinner message="Loading lesson plan..." fullScreen={false} />;
+        return <div className="space-y-4"><h1 className="text-2xl font-semibold">Loading lesson plan...</h1><LoadingSpinner message="Loading lesson plan..." fullScreen={false} /></div>;
     }
 
     if (error) {
@@ -95,7 +98,7 @@ export default function Page() {
                 </Link>
 
                 <div>
-                    <h1 className="text-2xl font-semibold text-gray-900">Edit Lesson Plan</h1>
+                    <h1 className="text-2xl font-semibold text-gray-900">{lessonPlan.title}</h1>
                     <p className="mt-1 text-gray-600">
                         Update the teacher-authored sections of this lesson plan.
                     </p>

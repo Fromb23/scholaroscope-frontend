@@ -5,6 +5,7 @@ import { resolveErrorMessage } from '@/app/core/errors';
 import type { FormEvent, ReactNode } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useSemanticPageTitle } from '@/app/core/pageIdentity/PageTitleProvider';
 import { useParams, usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
     AlertTriangle,
@@ -1044,8 +1045,10 @@ export function LessonPlanDetailPage() {
 
     useAssistantPageContext(assistantContext);
 
+    useSemanticPageTitle(lessonPlan?.title || 'Loading lesson plan...');
+
     if (loading && !lessonPlan) {
-        return <LoadingSpinner message="Loading lesson plan..." fullScreen={false} />;
+        return <div className="space-y-4"><h1 className="text-2xl font-semibold">Loading lesson plan...</h1><LoadingSpinner message="Loading lesson plan..." fullScreen={false} /></div>;
     }
 
     if (error) {
