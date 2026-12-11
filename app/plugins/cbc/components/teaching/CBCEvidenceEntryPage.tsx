@@ -1,16 +1,13 @@
 'use client';
 
 import Link from 'next/link';
+import { useSemanticPageTitle } from '@/app/core/pageIdentity/PageTitleProvider';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import {
     AlertCircle,
-    ChevronDown,
-    ChevronRight,
     Layers,
     ShieldAlert,
-    Target,
-    Users,
 } from 'lucide-react';
 import { useEvidenceEntry } from '@/app/plugins/cbc/hooks/useEvidenceEntry';
 import { useAssistantPageContext } from '@/app/core/components/assistant/useAssistantPageContext';
@@ -89,13 +86,16 @@ export function CBCEvidenceEntryPage() {
     const returnTo = parseAppDestination(searchParams.get('returnTo'));
 
     const page = useEvidenceEntry(sessionId, learningOutcomeId);
+    useSemanticPageTitle(page.outcome?.description || 'Recorded observations');
+    const parentHref = `/cbc/teaching/sessions/${sessionId}/outcomes`;
+    const backHref = returnTo?.startsWith(parentHref) ? returnTo : withQueryParams(parentHref, { returnTo: returnTo || `/sessions/${sessionId}` });
     const isLoading = page.isPageLoading || page.isEvidencePanelLoading;
     const learnerCount = page.learners.length;
     const eligibleLearnerCount = page.eligibleLearners.length;
     const eligibleWithEvidenceCount = page.eligibleWithEvidence.length;
     const eligibleWithoutEvidenceCount = page.eligibleWithoutEvidence.length;
     const isEmpty = !page.isPageLoading && !page.isEvidencePanelLoading && learnerCount === 0;
-    const canRecordEvidence = page.session?.status === 'IN_PROGRESS' && !page.hasBlockingAttendance && eligibleLearnerCount > 0;
+    const canRecordEvidence = page.session?.status === 'IN_PROGRESS' && page.session?.viewer_actions?.can_advance_teaching_record === true && !page.hasBlockingAttendance && eligibleLearnerCount > 0;
     const hasSession = Boolean(page.session);
     const hasOutcome = Boolean(page.outcome);
     const sessionStatus = page.session?.status ?? null;
@@ -103,20 +103,15 @@ export function CBCEvidenceEntryPage() {
         ? Math.round((eligibleWithEvidenceCount / eligibleLearnerCount) * 100)
         : 0;
     const workflowStep = page.hasBlockingAttendance ? 'complete_attendance_first' : 'record_cbc_evidence';
-    const hasWorkflowIntent = (
-        section === 'evidence'
-        || section === 'learning-observations'
-        || action === 'record-evidence'
-        || Boolean(highlightStudentId)
-    );
     const hasRecordedEvidence = eligibleWithEvidenceCount > 0 || page.bulkSuccess !== null;
-    const canOfferEndSession = page.session?.status === 'IN_PROGRESS' && hasRecordedEvidence;
-    const lessonWorkspaceHref = buildLessonWorkspaceHref(sessionId, canOfferEndSession, returnTo);
+    const canOfferEndSession = canRecordEvidence && hasRecordedEvidence;
+    const sessionReturnTo = returnTo?.startsWith(parentHref) ? parseAppDestination(new URLSearchParams(returnTo.split('?')[1]).get('returnTo')) : returnTo;
+    const lessonWorkspaceHref = buildLessonWorkspaceHref(sessionId, canOfferEndSession, sessionReturnTo);
     const completedLessonWorkspaceHref = withQueryParams(
-        returnTo || `/sessions/${sessionId}`,
+        sessionReturnTo || `/sessions/${sessionId}`,
         { notice: 'lesson-closed' }
     );
-    const [observationsOpen, setObservationsOpen] = useState(() => hasWorkflowIntent);
+
     const [completionPending, setCompletionPending] = useState(false);
     const [completionError, setCompletionError] = useState<string | null>(null);
     const [workflowNotice, setWorkflowNotice] = useState<WorkflowNotice | null>(null);
@@ -158,19 +153,14 @@ export function CBCEvidenceEntryPage() {
         return null;
     }, [action, highlightStudentId, notice, section]);
 
-    useEffect(() => {
-        if (hasWorkflowIntent) {
-            setObservationsOpen(true);
-        }
-    }, [hasWorkflowIntent]);
 
     useEffect(() => {
-        if (!workflowNoticeConfig) {
+        if (!canRecordEvidence || !workflowNoticeConfig) {
             return;
         }
 
         setWorkflowNotice(workflowNoticeConfig);
-    }, [workflowNoticeConfig]);
+    }, [workflowNoticeConfig, canRecordEvidence]);
 
     const scrollToObservations = useCallback(() => {
         document.getElementById('learning-observations-section')?.scrollIntoView({
@@ -181,20 +171,14 @@ export function CBCEvidenceEntryPage() {
 
     const openBulkEvidenceModal = useCallback(() => {
         setCompletionError(null);
-        setObservationsOpen(true);
-        setShowBulk(true);
-    }, [setShowBulk]);
+        if (canRecordEvidence) setShowBulk(true);
+    }, [setShowBulk, canRecordEvidence]);
 
     const continueRecordingEvidence = useCallback(() => {
         setCompletionError(null);
-        setObservationsOpen(true);
         scrollToObservations();
     }, [scrollToObservations]);
 
-    const handleOpenObservations = useCallback(() => {
-        setObservationsOpen(true);
-        scrollToObservations();
-    }, [scrollToObservations]);
 
     const handleEndSession = useCallback(async () => {
         if (!page.session || page.session.status !== 'IN_PROGRESS') {
@@ -254,7 +238,7 @@ export function CBCEvidenceEntryPage() {
             {
                 label: 'Back to what was taught',
                 type: 'navigate' as const,
-                href: `/cbc/teaching/sessions/${sessionId}/outcomes`,
+                href: backHref,
             },
             ...(canRecordEvidence
                 ? [{
@@ -283,6 +267,7 @@ export function CBCEvidenceEntryPage() {
             : undefined,
     }), [
         canRecordEvidence,
+        backHref,
         coveragePercentage,
         eligibleWithEvidenceCount,
         hasOutcome,
@@ -341,7 +326,7 @@ export function CBCEvidenceEntryPage() {
                 ]}
             />
             <CBCTeachingSessionNav sessionId={sessionId} active="outcomes" />
-            {page.session.cohort_subject > 0 && (
+            {canRecordEvidence && page.session.cohort_subject > 0 && (
                 <EvidenceFollowUps
                     cohortSubjectId={page.session.cohort_subject}
                     outcomeId={learningOutcomeId}
@@ -350,7 +335,7 @@ export function CBCEvidenceEntryPage() {
                 />
             )}
 
-            {workflowNotice ? (
+            {canRecordEvidence && workflowNotice ? (
                 <ErrorBanner
                     message={workflowNotice.message}
                     variant={workflowNotice.variant}
@@ -359,7 +344,7 @@ export function CBCEvidenceEntryPage() {
                 />
             ) : null}
 
-            {page.bulkSuccess !== null ? (
+            {canRecordEvidence && page.bulkSuccess !== null ? (
                 <EvidenceSuccessBanner
                     sessionId={sessionId}
                     result={page.bulkSuccess}
@@ -382,93 +367,15 @@ export function CBCEvidenceEntryPage() {
                 />
             ) : null}
 
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-                <div>
-                    <h1 className="text-2xl font-bold theme-text">Class performance</h1>
-                    <p className="mt-1 text-sm theme-muted">
-                        Record learning observations for this lesson.
-                    </p>
-                </div>
-                <div className="text-sm theme-muted">
-                    <p className="font-medium theme-text">
-                        {page.session.cohort_name} · {page.session.subject_name}
-                    </p>
-                    <p>
-                        Lesson:{' '}
-                        {new Date(page.session.session_date).toLocaleDateString('en-GB', {
-                            day: 'numeric',
-                            month: 'short',
-                            year: 'numeric',
-                        })}
-                    </p>
-                </div>
-            </div>
-
-            <Card className="border-purple-500/20 bg-purple-500/10">
-                <div className="flex items-start gap-4">
-                    <div className="shrink-0 rounded-lg bg-purple-600 p-3">
-                        <Target className="h-6 w-6 text-white" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                        <div className="mb-2 flex items-center gap-2 flex-wrap">
-                            <Badge variant="purple" size="lg" className="font-mono font-semibold">
-                                {page.outcome.code}
-                            </Badge>
-                            <span className="text-xs theme-muted">
-                                {page.outcome.strand_name} → {page.outcome.sub_strand_name}
-                            </span>
-                        </div>
-                        <p className="font-medium theme-text">{page.outcome.description}</p>
-                    </div>
-                </div>
-            </Card>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
-                {[
-                    { label: 'Total Learners', value: page.learners.length, color: 'text-blue-600' },
-                    { label: 'In Lesson', value: page.eligibleLearners.length, color: 'text-indigo-600' },
-                    { label: 'Observed', value: page.eligibleWithEvidence.length, color: 'text-emerald-600' },
-                    { label: 'Not yet observed', value: page.eligibleWithoutEvidence.length, color: 'text-slate-600' },
-                    { label: 'Not part of this lesson', value: page.ineligibleLearners.length, color: 'theme-subtle' },
-                ].map(stat => (
-                    <Card key={stat.label} className="text-center">
-                        <div className={`text-3xl font-bold ${stat.color}`}>
-                            {page.isEvidencePanelLoading ? '—' : stat.value}
-                        </div>
-                        <div className="mt-1 text-sm theme-muted">{stat.label}</div>
-                    </Card>
-                ))}
-            </div>
-
+            <header className="space-y-2">
+                <h1 className="break-words text-2xl font-bold theme-text">{page.outcome.description}</h1>
+                <p className="text-sm theme-muted">{page.session.title?.trim() || 'Lesson'} ? {page.session.cohort_name} ? {page.session.session_date}</p>
+                <details className="text-sm theme-muted"><summary className="cursor-pointer">Curriculum details</summary>{page.outcome.code} ? {page.outcome.strand_name} ? {page.outcome.sub_strand_name}</details>
+            </header>
             <div id="learning-observations-section">
                 <Card className="overflow-hidden p-0">
-                    <button
-                        type="button"
-                        onClick={() => setObservationsOpen((current) => !current)}
-                        className="theme-focus-ring flex w-full items-start gap-3 px-5 py-4 text-left transition-colors theme-hover-surface"
-                    >
-                        <div className="theme-surface-muted mt-0.5 rounded-lg border p-1.5 theme-border">
-                            {observationsOpen ? (
-                                <ChevronDown className="h-4 w-4 text-purple-600" />
-                            ) : (
-                                <ChevronRight className="h-4 w-4 theme-subtle" />
-                            )}
-                        </div>
-                        <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-2">
-                                <Users className="h-5 w-5 text-purple-600" />
-                                <h2 className="text-xl font-semibold theme-text">
-                                    Learning observations
-                                </h2>
-                            </div>
-                            <p className="mt-1 text-sm theme-muted">
-                                {observationsOpen
-                                    ? 'Record class performance or individual learner observations. Existing evidence stays visible and you can keep adding more.'
-                                    : `${learnerCount} learners · ${eligibleWithEvidenceCount} observed · ${eligibleWithoutEvidenceCount} not yet observed`}
-                            </p>
-                        </div>
-                    </button>
-
+                    <h2 className="text-lg font-semibold theme-text">Recorded observations</h2>
+                    {!page.isEvidencePanelLoading && !page.learnersError && !page.evidenceError ? <p className="text-sm theme-muted">{eligibleWithEvidenceCount} of {eligibleLearnerCount} participating learners observed ? {page.ineligibleLearners.length} not participating{page.unmarkedLearners.length > 0 ? ` ? ${page.unmarkedLearners.length} attendance unmarked` : ''}</p> : null}
                     <div className="space-y-4 border-t px-5 py-4 theme-border">
                         {page.hasBlockingAttendance && sessionStatus !== 'COMPLETED' ? (
                             <div className="theme-warning-surface rounded-lg p-4">
@@ -486,14 +393,14 @@ export function CBCEvidenceEntryPage() {
                             </div>
                         ) : null}
 
-                        {observationsOpen ? (
+                        {(
                             <>
                                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                                     <p className="text-sm theme-muted">
-                                        Keep recording class-wide or learner-specific observations for this lesson outcome.
+                                        {canRecordEvidence ? 'Record class or individual observations.' : 'View recorded learner observations.'}
                                     </p>
                                     <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
-                                        <Link href={`/cbc/teaching/sessions/${sessionId}/outcomes`} className="w-full sm:w-auto">
+                                        <Link href={backHref} className="w-full sm:w-auto">
                                             <Button variant="ghost" size="md" className="w-full sm:w-auto">
                                                 Back to what was taught
                                             </Button>
@@ -530,7 +437,7 @@ export function CBCEvidenceEntryPage() {
                                                 </div>
                                             </Card>
                                         ) : null}
-                                        <div className="space-y-3">
+                                        <div className="divide-y theme-border">
                                             {page.eligibleWithoutEvidence.length > 0 ? (
                                                 <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
                                                     Not yet observed ({page.eligibleWithoutEvidence.length})
@@ -540,7 +447,7 @@ export function CBCEvidenceEntryPage() {
                                                 <div className="py-10 text-center">
                                                     <AlertCircle className="mx-auto mb-3 h-10 w-10 theme-subtle" />
                                                     <p className="theme-muted">
-                                                        No learners can be recorded for this lesson yet.
+                                                        No participating learners for this lesson.
                                                     </p>
                                                 </div>
                                             ) : page.sortedEligibleLearners.map(learner => (
@@ -567,7 +474,7 @@ export function CBCEvidenceEntryPage() {
                                         </div>
 
                                         {page.ineligibleLearners.length > 0 ? (
-                                            <div className="space-y-3 border-t pt-6 theme-border">
+                                            <details className="border-t py-3 theme-border"><summary className="cursor-pointer text-sm">Nonparticipating learners</summary>
                                                 <div>
                                                     <h3 className="text-base font-semibold theme-text">
                                                         Not part of this lesson
@@ -599,49 +506,11 @@ export function CBCEvidenceEntryPage() {
                                                         </div>
                                                     ))}
                                                 </div>
-                                            </div>
+                                            </details>
                                         ) : null}
                                     </div>
                                 )}
                             </>
-                        ) : page.learnersError || page.evidenceError ? (
-                            <CBCError error={page.learnersError ?? page.evidenceError} />
-                        ) : page.isEvidencePanelLoading ? (
-                            <CBCLoading message="Loading learners and observations…" />
-                        ) : (
-                            <div className="space-y-4">
-                                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                                    {[
-                                        { label: 'Total learners', value: learnerCount },
-                                        { label: 'Observed', value: eligibleWithEvidenceCount },
-                                        { label: 'Not yet observed', value: eligibleWithoutEvidenceCount },
-                                    ].map((summary) => (
-                                        <div key={summary.label} className="theme-card-muted rounded-xl p-4">
-                                            <p className="text-xs font-semibold uppercase tracking-wide theme-muted">
-                                                {summary.label}
-                                            </p>
-                                            <p className="mt-1 text-2xl font-semibold theme-text">
-                                                {summary.value}
-                                            </p>
-                                        </div>
-                                    ))}
-                                </div>
-
-                                <div className="flex flex-col gap-2 sm:flex-row">
-                                    <Button type="button" variant="secondary" size="md" onClick={handleOpenObservations}>
-                                        Open learner observations
-                                    </Button>
-                                    {canRecordEvidence ? <Button
-                                        type="button"
-                                        size="md"
-                                        onClick={openBulkEvidenceModal}
-                                        disabled={page.hasBlockingAttendance || page.eligibleLearners.length === 0}
-                                    >
-                                        <Layers className="mr-2 h-4 w-4" />
-                                        {bulkActionLabel}
-                                    </Button> : null}
-                                </div>
-                            </div>
                         )}
                     </div>
                 </Card>

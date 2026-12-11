@@ -1,72 +1,34 @@
-// app/plugins/cbc/components/outcomes/SessionHeader.tsx
-import { BookOpen } from 'lucide-react';
-import { Card } from '@/app/components/ui/Card';
-import { Badge } from '@/app/components/ui/Badge';
 import { SessionStatusBadge } from '@/app/plugins/cbc/components/CBCComponents';
-import type { TeachingSession, TeachingSessionSummary, OutcomeSessionWithEvidence } from '@/app/plugins/cbc/types/cbc';
-
+import type {
+  TeachingSession,
+  TeachingSessionSummary,
+  OutcomeSessionWithEvidence,
+} from '@/app/plugins/cbc/types/cbc';
 interface Props {
-    session: TeachingSession;
-    links: OutcomeSessionWithEvidence[];
-    summary?: TeachingSessionSummary;
-    coveredCount: number;
-    progress: number;
-    withEvidenceCount: number;
+  session: TeachingSession;
+  links: OutcomeSessionWithEvidence[];
+  summary?: TeachingSessionSummary;
+  coveredCount: number;
+  progress: number;
+  withEvidenceCount: number;
 }
-
-export function SessionHeader({ session, links, summary, coveredCount, progress, withEvidenceCount }: Props) {
-    return (
-        <Card className="shadow-sm">
-            <div className="flex flex-col items-start gap-4 sm:flex-row">
-                <div className="theme-info-surface shrink-0 rounded-xl border border-blue-500/20 p-3">
-                    <BookOpen className="h-7 w-7 text-blue-600" />
-                </div>
-                <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-3 flex-wrap mb-1">
-                        <h1 className="break-words text-xl font-bold theme-text">
-                            {session.subject_name ?? 'Lesson'}
-                        </h1>
-                        <SessionStatusBadge status={session.status} />
-                    </div>
-                    <p className="mb-2 break-words theme-muted">{session.cohort_name}</p>
-                    <p className="text-sm theme-muted">
-                        {new Date(session.session_date).toLocaleDateString('en-GB', {
-                            weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
-                        })}
-                    </p>
-                </div>
-            </div>
-
-            {links.length > 0 && (
-                <div className="mt-4 border-t pt-4 theme-border">
-                    <div className="mb-2 flex flex-col gap-1 text-sm sm:flex-row sm:items-center sm:justify-between">
-                        <span className="break-words theme-muted">
-                            {coveredCount} of {links.length} learning goals marked taught
-                        </span>
-                        <span className="font-semibold text-blue-600">{progress}%</span>
-                    </div>
-                    <div className="theme-surface-muted h-2 overflow-hidden rounded-full">
-                        <div
-                            className="h-full bg-blue-500 rounded-full transition-all duration-500"
-                            style={{ width: `${progress}%` }}
-                        />
-                    </div>
-                </div>
-            )}
-
-            {summary && (
-                <div className="mt-3 flex flex-wrap gap-3">
-                    <Badge variant="blue" size="sm">
-                        {summary.evidence.total_records} observation record{summary.evidence.total_records !== 1 ? 's' : ''}
-                    </Badge>
-                    <Badge variant="purple" size="sm">
-                        {summary.evidence.students_with_evidence} learner{summary.evidence.students_with_evidence !== 1 ? 's' : ''} observed
-                    </Badge>
-                    <Badge variant="green" size="sm">
-                        {withEvidenceCount}/{links.length} learning goal{links.length !== 1 ? 's' : ''} observed
-                    </Badge>
-                </div>
-            )}
-        </Card>
-    );
+export function SessionHeader({ session, links, summary, coveredCount }: Props) {
+  return (
+    <header className="space-y-2">
+      <p className="text-sm theme-muted">Recorded evidence</p>
+      <h1 className="break-words text-2xl font-bold theme-text">
+        {session.title?.trim() || 'Lesson'}
+      </h1>
+      <div className="flex flex-wrap items-center gap-2 text-sm theme-muted">
+        <span>
+          {session.cohort_name} ? {session.subject_name} ? {session.session_date}
+        </span>
+        <SessionStatusBadge status={session.status} />
+      </div>
+      <p className="text-sm theme-muted">
+        {coveredCount} of {links.length} outcomes marked taught
+        {summary ? ` ? ${summary.evidence.total_records} observation records` : ''}
+      </p>
+    </header>
+  );
 }

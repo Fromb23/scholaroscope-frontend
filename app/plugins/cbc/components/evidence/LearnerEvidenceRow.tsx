@@ -48,10 +48,7 @@ export function LearnerEvidenceRow({
     const hasEvidence = evidence.length > 0;
 
     return (
-        <div className={`border rounded-xl overflow-hidden transition-all ${isHighlighted ? 'border-blue-500 shadow-md' :
-            hasEvidence ? 'border-emerald-300/70 bg-emerald-500/5' :
-                'theme-border theme-surface-muted'
-            }`}>
+        <div className={`py-3 ${isHighlighted ? 'border-l-2 border-blue-500 pl-3' : ''}`}>
             <div className="theme-surface flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-center gap-4 flex-1 min-w-0">
                     <div className={`w-2.5 h-2.5 rounded-full shrink-0 ${hasEvidence ? 'bg-emerald-500' : 'bg-slate-400'
@@ -86,7 +83,7 @@ export function LearnerEvidenceRow({
                 <div className="theme-surface border-t px-4 pb-3 theme-border">
                     <div className="space-y-2 pt-2">
                         {evidence.map(ev => (
-                            <div key={ev.id} className="theme-card-muted rounded-lg p-3 text-sm">
+                            <div key={ev.id} className="py-2 text-sm">
                                 <div className="mb-1 flex items-center gap-2">
                                     <Badge variant="blue" size="sm">{EVALUATION_LABELS[ev.evaluation_type]}</Badge>
                                     <span className="text-xs theme-muted">

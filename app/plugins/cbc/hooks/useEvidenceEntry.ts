@@ -90,7 +90,7 @@ export function useEvidenceEntry(sessionId: number, learningOutcomeId: number) {
     };
 
     const handleSubmit = async (studentId: number) => {
-        if (!session) return;
+        if (!session || session.status !== 'IN_PROGRESS' || session.viewer_actions?.can_advance_teaching_record !== true || eligibility.hasBlockingAttendance || !eligibility.eligibleLearners.some(learner => learner.id === studentId)) return;
         setFormError(null);
         try {
             await createEvidence.mutateAsync({
