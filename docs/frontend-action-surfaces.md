@@ -171,3 +171,44 @@ authenticated application end-to-end check. Architecture validation passed
 boundaries, thin pages and loading, then stopped at existing error-copy
 violations and expired October 2026 baselines. Browser assets and tooling
 remain outside the repository.
+## Calm Teaching Today dashboard
+
+The instructor dashboard now renders one active section (Today, Learner work,
+Attendance or Support) in a single surface. The existing teaching-action queue
+continues to own ranking. Session ID owns row identity: Today deduplicates its
+input and earlier follow-ups exclude all represented IDs. The recommendation
+is emphasized within its row and included in the four-row preview. Earlier
+unfinished work starts collapsed; all task stages retain their canonical links.
+
+The page and document title remain Teaching Today through section changes and
+refresh. Workspace/actor/generation changes remount section selection. Refresh
+keeps usable aggregate content mounted. Unavailable data is identified separately
+from an empty workload. Attendance counts distinct learners using the existing
+report; support uses the existing score threshold, groups by assessment class,
+and counts distinct learners. These populations are never summed.
+
+Contract limits: assessment lists and score data are previews, so task/support
+badges explicitly say shown. A complete learner-support projection with reasons
+and priority is not supplied by this endpoint; existing score-based support
+remains available through its owning learner surface. Teaching week is not
+supplied and is explicitly unavailable rather than calculated from term dates.
+No backend contracts or Phase 3 behavior changed.
+
+Work measurement: added HTTP requests = 0; per-row/class requests = 0; wire
+payload delta = 0 bytes (unchanged endpoints, filters and fields). Manual refresh
+retains the existing five owning refresh calls. Aggregate cache keys still carry
+organization, actor and workspace generation, with 30-second freshness and the
+existing visible-window refresh policy. The section consumes the attendance
+items already fetched alongside its counts. Client work is bounded by the
+existing returned lists, using ID maps and sets; no population fetch was added.
+These are request-graph measurements, not a production network/latency benchmark.
+
+Validation: 40 focused dashboard/queue tests, TypeScript, scoped lint and the production build passed.
+Architecture boundaries, thin pages and loading checks passed; the suite stops
+on pre-existing error-copy violations and expired baselines. The teaching-memory
+guard was updated for single-surface composition and stops on the existing CBC
+report-policy navigation capability check. No guard was bypassed. Desktop/mobile
+browser screenshots and authenticated interaction verification remain unperformed:
+no connected browser automation tool or authenticated fixture was available.
+React component interaction tests exercise selection, refresh and workspace reset.
+Rollback is the focused presentation commit; no data migration is required.

@@ -246,11 +246,12 @@ export function useInstructorDashboard() {
     );
     const { currentTerm, loading: termLoading } = useCurrentTerm();
     const { currentYear, loading: yearLoading } = useCurrentAcademicYear();
-    const { assessments, loading: assessmentsLoading, refetch: refetchAssessments } = useAssessments({
+    const { assessments, error: assessmentsError, loading: assessmentsLoading, refetch: refetchAssessments } = useAssessments({
         term: currentTerm?.id,
     });
     const {
         scores,
+        error: scoresError,
         loading: scoresLoading,
         refetch: refetchScores,
     } = useAssessmentScores({
@@ -262,6 +263,7 @@ export function useInstructorDashboard() {
     const sessionReminders = dashboardQuery.data?.session_reminders ?? [];
     const assignmentWorkError = dashboardQuery.error?.message ?? null;
     const {
+        items: attendanceRiskItems,
         count: attendanceRiskCount,
         uniqueLearnerCount: attendanceRiskLearnerCount,
         loading: attendanceRiskLoading,
@@ -271,8 +273,7 @@ export function useInstructorDashboard() {
         termId: currentTerm?.id,
     });
 
-    const isLoading = studentsLoading || dashboardQuery.isLoading ||
-        assessmentsLoading || scoresLoading || termLoading || yearLoading;
+    const isLoading = !dashboardQuery.data && (studentsLoading || dashboardQuery.isLoading || assessmentsLoading || scoresLoading || termLoading || yearLoading);
 
     const metrics = useMemo(
         () => computeInstructorMetrics(
@@ -344,6 +345,16 @@ export function useInstructorDashboard() {
     ]);
 
     return {
+        learnerWorkLoading: assessmentsLoading || scoresLoading,
+        supportGroups: Object.values(scores.filter(score => score.score !== null && score.total_marks > 0 && (score.score / score.total_marks) * 100 < 50).reduce<Record<string, { name: string; learners: number[] }>>((groups, score) => {
+            const assessment = assessments.find(item => item.id === score.assessment);
+            const key = String(assessment?.cohort_id ?? "unknown");
+            const group = groups[key] ?? { name: assessment?.cohort_name ?? "Class unavailable", learners: [] };
+            if (!group.learners.includes(score.student)) group.learners.push(score.student);
+            groups[key] = group;
+            return groups;
+        }, {})),
+        supportLearnerCount: new Set(scores.filter(score => score.score !== null && score.total_marks > 0 && (score.score / score.total_marks) * 100 < 50).map(score => score.student)).size,
         metrics,
         alerts,
         sessions,
@@ -357,11 +368,12 @@ export function useInstructorDashboard() {
         teachingLoad,
         teachingHistory,
         attendanceRiskLoading,
+        attendanceRiskItems,
         attendanceRiskError,
         pendingReviewRows,
         assignmentWork,
         assignmentWorkError,
         sessionReminders,
-        dashboardError: dashboardQuery.error?.message ?? null,
+        dashboardError: dashboardQuery.error?.message ?? assessmentsError ?? scoresError ?? null,
     };
 }

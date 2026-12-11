@@ -16,6 +16,7 @@ import {
     Settings,
     Users,
 } from 'lucide-react';
+import { useSemanticPageTitle } from '@/app/core/pageIdentity/PageTitleProvider';
 import { useAuth } from '@/app/context/AuthContext';
 import { Badge } from '@/app/components/ui/Badge';
 import { Button } from '@/app/components/ui/Button';
@@ -25,16 +26,9 @@ import { LoadingMessage, PageSkeleton } from '@/app/components/ui/loading';
 import { useInstructorDashboard } from '@/app/core/hooks/useInstructorDashboard';
 import { useAcademicLifecycleContext } from '@/app/core/hooks/useAcademic';
 import { useInstructorCohortAccess } from '@/app/core/hooks/useInstructorCohortAccess';
-import { SessionReminderPanelContent } from '@/app/core/components/dashboard/SessionReminderPanel';
-import { TeacherNextActionPanel } from '@/app/core/components/dashboard/TeacherNextActionPanel';
+import { TeachingTodaySections } from './TeachingTodaySections';
 import {
     InstructorHeader,
-    InstructorAlertsBanner,
-    TodayScheduleCard,
-    LearnersAtRisk,
-    AssessmentsSummaryCard,
-    shouldRenderLearnerRiskMemory,
-    shouldRenderAssessmentsSummaryCard,
 } from '@/app/core/components/dashboard/InstructorDashboardWidgets';
 import { useAssistantPageContext } from '@/app/core/components/assistant/useAssistantPageContext';
 import { AcademicTransitionPrompt } from '@/app/core/components/academic/AcademicTransitionPrompt';
@@ -82,7 +76,7 @@ const freelanceMoreActionIcons = {
     Settings: <Settings className="h-4 w-4" />,
 } satisfies Record<string, ReactNode>;
 
-function TeachingFollowUpQueue({ queue }: { queue: TeachingActionQueue }) {
+export function TeachingFollowUpQueue({ queue }: { queue: TeachingActionQueue }) {
     const followUps = queue.supportingActions
         .filter((action) => action.objectType !== 'assignment')
         .slice(0, 5);
@@ -247,7 +241,7 @@ function getAssignmentWorkListHref(actions: TeachingActionItem[]): string {
     return '/academic/cohorts';
 }
 
-function TeachingAssignmentWorkPanel({ queue }: { queue: TeachingActionQueue }) {
+export function TeachingAssignmentWorkPanel({ queue }: { queue: TeachingActionQueue }) {
     const assignmentActions = queue.actions.filter((action) => (
         action.objectType === 'assignment'
         && action.assignmentWork
@@ -483,8 +477,9 @@ export function InstructorDashboard({
 }: {
     embeddedInManagement?: boolean;
 }) {
+    useSemanticPageTitle('Teaching Today');
     const router = useRouter();
-    const { user, activeOrg, activeOperatingContext, capabilities } = useAuth();
+    const { user, activeOrg, activeOperatingContext, capabilities, workspaceGeneration } = useAuth();
     const instructorAccess = useInstructorCohortAccess();
     const isTeachingDashboardActor = instructorAccess.isTeachingActor;
     const managementEmbedAllowed = embeddedInManagement
@@ -496,10 +491,10 @@ export function InstructorDashboard({
         && isTeachingDashboardActor;
 
     const {
-        metrics, alerts, sessions, assessments, teachingCohorts,
+        metrics, sessions, assessments, attendanceRiskItems, supportGroups, supportLearnerCount,
         currentTerm, currentYear,
         lastRefresh, isLoading, refresh, teachingLoad,
-        attendanceRiskLoading, attendanceRiskError,
+        attendanceRiskLoading, attendanceRiskError, learnerWorkLoading,
       pendingReviewRows,
       assignmentWork,
       sessionReminders,
@@ -570,18 +565,6 @@ export function InstructorDashboard({
         () => teachingActionQueue.actions.some((action) => action.objectType === 'assignment'),
         [teachingActionQueue.actions]
     );
-    const showTodayScheduleMemory = sessions.length > 0;
-    const showLearnerRiskMemory = shouldRenderLearnerRiskMemory({
-        needsSupport: metrics.performance.needsSupport,
-        attendanceRiskCount: metrics.attendance.riskCount,
-        attendanceRiskLearnerCount: metrics.attendance.riskLearnerCount,
-    });
-    const showAssessmentMemory = shouldRenderAssessmentsSummaryCard({
-        needsGrading: metrics.assessments.needsGrading,
-        pendingReviewRows,
-        queue: teachingActionQueue,
-    });
-    const showMemoryGrid = showTodayScheduleMemory || showLearnerRiskMemory || showAssessmentMemory;
     const assistantContext = useMemo(() => ({
         pageKey: 'instructor_dashboard',
         pageTitle: 'Teaching Today',
@@ -647,6 +630,7 @@ export function InstructorDashboard({
     if (dashboardLoading) {
         return (
             <div className="max-w-[1800px] mx-auto space-y-6">
+                <h1 className="text-2xl font-semibold theme-text">Teaching Today</h1>
                 <LoadingMessage title={`Preparing ${activeOrg?.name ?? 'your'} teaching dashboard...`} />
                 <PageSkeleton variant="dashboard" />
             </div>
@@ -666,55 +650,9 @@ export function InstructorDashboard({
                 context={academicLifecycleQuery.data}
                 actor={instructorAccess.isSelfManagedTeachingAdmin ? 'self_managed' : 'instructor'}
             />
-            <TeacherNextActionPanel
-                queue={teachingActionQueue}
-                alerts={alerts}
-                metrics={metrics}
-                teachingCohorts={teachingCohorts}
-                currentTerm={currentTerm}
-                currentYear={currentYear}
-                todayLessonCount={sessions.length}
-            />
-            <TeachingAssignmentWorkPanel queue={teachingActionQueue} />
-            <TeachingFollowUpQueue queue={teachingActionQueue} />
-            <SessionReminderPanelContent
-                reminders={sessionReminderState.reminders}
-                needsClosingCount={sessionReminderState.needsClosingCount}
-                unfinishedCount={sessionReminderState.unfinishedCount}
-                loading={sessionReminderState.loading}
-                error={sessionReminderState.error}
-                refetch={sessionReminderState.refetch}
-                queue={teachingActionQueue}
-            />
-            <InstructorAlertsBanner alerts={alerts} />
-            {showMemoryGrid ? (
-                <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-                    {showTodayScheduleMemory || showLearnerRiskMemory ? (
-                        <div className="xl:col-span-2 space-y-6">
-                            {showTodayScheduleMemory ? (
-                                <TodayScheduleCard sessions={sessions} queue={teachingActionQueue} />
-                            ) : null}
-                            {showLearnerRiskMemory ? (
-                                <LearnersAtRisk
-                                    needsSupport={metrics.performance.needsSupport}
-                                    attendanceRiskCount={metrics.attendance.riskCount}
-                                    attendanceRiskLearnerCount={metrics.attendance.riskLearnerCount}
-                                    attendanceRiskLoading={attendanceRiskLoading}
-                                    attendanceRiskError={attendanceRiskError}
-                                />
-                            ) : null}
-                        </div>
-                    ) : null}
-                    {showAssessmentMemory ? (
-                        <AssessmentsSummaryCard
-                            needsGrading={metrics.assessments.needsGrading}
-                            upcomingAssessments={metrics.assessments.upcoming}
-                            pendingReviewRows={pendingReviewRows}
-                            queue={teachingActionQueue}
-                        />
-                    ) : null}
-                </div>
-            ) : null}
+            <TeachingTodaySections key={String(activeOrg?.id) + ':' + user.id + ':' + workspaceGeneration} sessions={sessions} queue={teachingActionQueue}
+                attendance={attendanceRiskItems} attendanceCount={metrics.attendance.riskLearnerCount}
+                attendanceLoading={attendanceRiskLoading} workLoading={learnerWorkLoading} attendanceError={attendanceRiskError} error={dashboardError} supportCount={supportLearnerCount} supportGroups={supportGroups} />
             {instructorAccess.isSelfManagedTeachingAdmin ? (
                 <TeachingWorkspaceCard
                     actions={freelancePrimaryActions}

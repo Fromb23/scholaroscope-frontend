@@ -250,14 +250,14 @@ function buildReadySessionAction(session: Session, now: Date): TeachingActionIte
         urgency: overdue ? 'warning' : 'success',
         title: overdue ? 'Decide on the missed lesson start' : 'Start the next lesson',
         description: overdue
-            ? `${label} was scheduled earlier today. Open the lesson to start, reschedule, or cancel it.`
+            ? `${label} has not started. Start time has passed. Open the lesson to start, reschedule, or cancel it.`
             : `${label} is ready${session.venue ? ` in ${session.venue}` : ''}.`,
         primaryLabel: overdue ? 'Open lesson' : 'Start lesson',
         primaryHref: `/sessions/${session.id}`,
         secondaryActions: session.lesson_plan_id
             ? [{ label: 'Review lesson plan', href: `/lesson-plans/${session.lesson_plan_id}` }]
             : [{ label: 'Prepare lesson', href: '/lesson-plans/new' }],
-        stageLabel: overdue ? 'Needs attention' : 'Ready to start',
+        stageLabel: overdue ? 'Not started' : 'Ready to start',
         source: 'today_schedule',
         createdAt: sessionDateTime(session, now),
         session,
