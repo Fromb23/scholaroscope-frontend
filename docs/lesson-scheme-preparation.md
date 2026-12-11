@@ -120,3 +120,52 @@ compiled successfully in 51 seconds, then stopped at the same CBC route type
 error. Architecture passed boundaries, thin pages and loading, then stopped at
 expired error-copy baselines. No connected browser automation tool was available;
 rendered desktop/mobile interaction is not claimed as verified.
+
+## Canonical entry/application preparation
+
+Scheme entries consume a batched, selected-application preparation projection.
+Prepare lesson links to `/lesson-plans/new` with entry/application hints and a
+validated internal return destination. It performs no write. Existing plans show
+the selected class's lesson title and Open lesson plan, including archived/used
+history. Unresolved or ambiguous linkage never offers Prepare.
+
+The existing canonical screen loads backend-validated context and prepopulates
+the selected class, provider source and canonical strand/sub-strand/outcomes.
+The class selector is locked for this context. The teacher supplies the required
+title and references and uses the ordinary generation workflow. A durable
+protected command submits canonical creation with the entry, application,
+revision and operation ID; uncertain saves can be confirmed after remount.
+Existing-plan conflicts refresh context and open the existing plan without
+replacing its contents or starting a second generation.
+
+Existing classroom preparation drafts are partitioned additionally by
+entry/application; typed edits persist on the device and restored drafts take
+precedence over initial prefill. Organization, actor and workspace generation
+partition context queries and fence commands and late completion navigation.
+The return URL carries application, week and entry; the existing scheme detail
+restores that expansion without changing the Learning Weeks layout. Save,
+generation, title edits and deletion refresh affected lesson/scheme projections
+through the existing lesson change event.
+
+Backend migration schemes.0008 and the backend contract must precede this client.
+The backend owning document describes the read-only legacy inventory and explicit
+idempotent repair command. No production repair was performed. Keep link data,
+receipts and deleted-plan history on rollback; rollback is a paired code revert.
+
+Validation (2026-12-11): 99 tests passed across 20 focused scheme, canonical
+lesson, preparation draft, context fencing and protected-command suites. Scoped
+ESLint and diff checks pass. TypeScript passed before the production build;
+after route type generation it reports only the three documented params/Promise
+errors in CBC outcomes/add and revenue cycles/statements. Webpack compiled in
+55 seconds, then stopped at the existing CBC route parameter type error.
+Architecture passed boundaries, thin pages and loading, then stopped at the
+existing expired error-copy baseline. No check was bypassed. No connected browser
+automation session was available; authenticated rendered desktop/mobile behavior
+is not claimed as verified. No merge, deployment or production-data mutation was
+performed.
+
+Resumed verification (2026-12-11): 119 tests across 25 focused scheme, lesson,
+preparation and draft suites passed. Scoped ESLint and diff checks passed.
+TypeScript still reports exactly the three generated route params/Promise errors
+listed above; architecture still stops at expired error-copy baselines. No browser
+automation tool is connected, so authenticated rendered behavior remains unverified.

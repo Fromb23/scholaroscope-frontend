@@ -289,6 +289,14 @@ export function SchemeDetailPage() {
       return;
     }
 
+    const requestedWeek = Number(searchParams.get('week'));
+    if (weeks.some((week) => week.id === requestedWeek)) {
+      setExpandedWeekId(requestedWeek);
+      const entry = Number(searchParams.get('entry'));
+      if (entry) setExpandedTeacherFields((current) => ({ ...current, [entry]: true }));
+      return;
+    }
+
     const storageKey = getExpandedWeekStorageKey(schemeId);
     const storedWeekId =
       typeof window === 'undefined'
@@ -306,7 +314,7 @@ export function SchemeDetailPage() {
 
       return weeks[0].id;
     });
-  }, [schemeId, weeks]);
+  }, [schemeId, weeks, searchParams]);
 
   useEffect(() => {
     if (!schemeId || !expandedWeekId || typeof window === 'undefined') {
@@ -524,7 +532,7 @@ export function SchemeDetailPage() {
 
   const activeApplications = (scheme.applications ?? []).filter((item) => item.status === 'ACTIVE');
   const selectedApplication = scheme.applications.find((item) => String(item.id) === searchParams.get('application'))
-    ?? scheme.applications.find((item) => item.is_origin);
+    ?? (activeApplications.length === 1 ? activeApplications[0] : undefined);
   const selectedClass = selectedApplication?.cohort_subject ?? scheme.cohort_subject;
   const visibleApplications = selectedApplication ? [selectedApplication] : [];
   const openApplicationPicker = () => {
@@ -627,7 +635,7 @@ export function SchemeDetailPage() {
         <details><summary className="cursor-pointer text-sm font-medium focus-visible:outline-2">Scheme details</summary><dl className="mt-3 grid gap-3 sm:grid-cols-2"><div><dt className="text-xs theme-subtle">Teacher</dt><dd>{scheme.teacher_name}</dd></div><div><dt className="text-xs theme-subtle">Last updated</dt><dd>{formatTimestamp(scheme.updated_at)}</dd></div></dl></details>
 
         {activeApplications.length > 1 || applicationPickerOpen ? <div className="rounded-xl border theme-border p-4">
-          {activeApplications.length > 1 ? <Select label="Class" value={String(selectedApplication?.id ?? '')} options={activeApplications.map((item) => ({ value: String(item.id), label: item.cohort_name }))} onChange={(event) => { const query = new URLSearchParams(searchParams.toString()); query.set('application', event.target.value); router.push(`${pathname}?${query}`); }} /> : null}
+          {activeApplications.length > 1 ? <Select label="Class" value={String(selectedApplication?.id ?? '')} options={[{ value: '', label: 'Choose a class' }, ...activeApplications.map((item) => ({ value: String(item.id), label: item.cohort_name }))]} onChange={(event) => { const query = new URLSearchParams(searchParams.toString()); query.set('application', event.target.value); router.push(`${pathname}?${query}`); }} /> : null}
           {applicationPickerOpen ? (
             <div className="mt-4 rounded-lg bg-gray-50 p-3">
               <p className="text-sm font-medium theme-text">Compatible assigned classes</p>
@@ -882,7 +890,7 @@ export function SchemeDetailPage() {
 
                                 <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
                                   <div className="space-y-3">
-                                    {!scheme.is_historical && scheme.can_edit !== false && Array.isArray(entry.curriculum_metadata?.outcome_ids) && entry.curriculum_metadata.outcome_ids.length > 0 ? <PrepareEntryLesson key={selectedApplication?.id} scheme={{ ...scheme, applications: visibleApplications }} entry={entry} returnTo={currentReturnTo} /> : null}
+                                    {(entry.preparation?.state === 'existing' || (!scheme.is_historical && scheme.can_edit !== false)) && Array.isArray(entry.curriculum_metadata?.outcome_ids) && entry.curriculum_metadata.outcome_ids.length > 0 ? <PrepareEntryLesson key={selectedApplication?.id} scheme={{ ...scheme, applications: visibleApplications }} entry={entry} application={selectedApplication} returnTo={currentReturnTo} /> : null}
                                     <details><summary>Delivery by stream</summary>
                                       {visibleApplications.map((application) => {
                                         const coverage = entry.stream_coverage?.find((row) => row.cohort_subject_id === application.cohort_subject);

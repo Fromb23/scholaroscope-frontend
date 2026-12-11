@@ -417,6 +417,7 @@ export const useLessonPlanDetail = (
         try {
             const updated = await lessonPlanAPI.update(lessonPlanId, payload);
             setLessonPlan(updated);
+            emitLessonPlanDataChanged();
             return updated;
         } catch (err) {
             throw new Error(getLessonPlanDetailMessage(err as ApiError));

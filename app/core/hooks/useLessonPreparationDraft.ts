@@ -12,11 +12,11 @@ export interface PreparationDraft {
 const empty: PreparationDraft = { title: '', theme: '', references: [], outcomes: [] };
 
 export function useLessonPreparationDraft(cohortSubjectId: number | null, termId: number | null,
-    restore: (draft: PreparationDraft) => void) {
+    restore: (draft: PreparationDraft) => void, entryApplication = '') {
     const { user, activeOrg, workspaceGeneration } = useAuth();
     const draft = useClassroomDraft({
         scope: user?.id && activeOrg?.id && cohortSubjectId && termId
-            ? { userId: user.id, organizationId: activeOrg.id, domain: 'lesson-preparation', recordId: `${cohortSubjectId}:${termId}` } : null,
+            ? { userId: user.id, organizationId: activeOrg.id, domain: 'lesson-preparation', recordId: `${cohortSubjectId}:${termId}${entryApplication ? `:${entryApplication}` : ''}` } : null,
         enabled: Boolean(user?.id && activeOrg?.id && cohortSubjectId && termId),
         workspaceGeneration,
         validate: (payload) => !payload.rows.preparation || (typeof payload.rows.preparation.title?.local === 'string'
@@ -24,7 +24,7 @@ export function useLessonPreparationDraft(cohortSubjectId: number | null, termId
             && Array.isArray(payload.rows.preparation.references?.local)
             && Array.isArray(payload.rows.preparation.outcomes?.local)),
     });
-    const key = `${user?.id}:${activeOrg?.id}:${workspaceGeneration}:${cohortSubjectId}:${termId}`;
+    const key = `${user?.id}:${activeOrg?.id}:${workspaceGeneration}:${cohortSubjectId}:${termId}:${entryApplication}`;
     const hydrated = useRef<string | null>(null);
     const context = useRef(key);
     useEffect(() => {
@@ -45,5 +45,5 @@ export function useLessonPreparationDraft(cohortSubjectId: number | null, termId
         ) } }));
         await draft.persistSnapshot(draft.snapshot());
     };
-    return { save, storageState: draft.storageState };
+    return { save, storageState: draft.storageState, hasDraft: Boolean(draft.payload.rows.preparation) };
 }
