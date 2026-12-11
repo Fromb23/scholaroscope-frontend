@@ -2252,17 +2252,15 @@ export function SessionDetailPage() {
                             ) : null}
                             {isHistorical ? <Badge variant="default">Historical</Badge> : null}
                         </h1>
-                        <p className="mt-0.5 text-sm text-gray-500">{[session.subject_name, session.cohort_name, session.term_name].filter(Boolean).join(" / ")}</p>
+                        <p className="mt-0.5 text-sm text-gray-500">{[session.cohort_name, session.subject_name, lessonDateLabel].filter(Boolean).join(' · ')}</p>
                     </div>
 
                     <div className="shrink-0 space-y-2">
                         <div className="flex flex-wrap items-center justify-end gap-2">
-                            <Badge variant="blue">{session.session_type_display}</Badge>
                             {isScheduled ? <Badge variant="default">Scheduled</Badge> : null}
                             {isScheduledOverdue ? <Badge variant="orange">Overdue</Badge> : null}
                             {isInProgress && !isInProgressOverdue ? <Badge variant="yellow">In progress</Badge> : null}
                             {isInProgressOverdue ? <Badge variant="red">Needs completion</Badge> : null}
-                            {isNotTaughtInterrupted ? <Badge variant="orange">Not taught</Badge> : null}
                             {isCancelled ? <Badge variant="red">Cancelled</Badge> : null}
                             {isCompleted ? <Badge variant="green">Completed</Badge> : null}
                         </div>
@@ -2560,6 +2558,8 @@ export function SessionDetailPage() {
                 </div>
             ) : null}
 
+            <details className="rounded-xl border border-gray-200 p-4">
+                <summary className="cursor-pointer text-sm font-medium">Scheduling details</summary>
             <Card>
                 <div className="space-y-4">
                     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
@@ -2614,6 +2614,7 @@ export function SessionDetailPage() {
                     </div>
                 </div>
             </Card>
+            </details>
 
             {sessionDetailExtensions.map((extension) => {
                 const ExtensionComponent = extension.Component;
@@ -2849,7 +2850,7 @@ export function SessionDetailPage() {
                 </div>
             ) : null}
 
-            {currentWorkflowStep === 'post_lesson' ? (
+            {currentWorkflowStep === 'post_lesson' && !isCompleted ? (
                 <div id="post-lesson-section">
                 <Card>
                     <div className="space-y-4">
@@ -2894,7 +2895,7 @@ export function SessionDetailPage() {
                 </div>
             ) : null}
 
-            {!isScheduled && !isCancelled ? (
+            {!isScheduled && !isCancelled && !isCompleted ? (
                 <AttendanceStatsStrip stats={attendanceStats} />
             ) : null}
 

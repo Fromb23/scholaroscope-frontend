@@ -275,3 +275,29 @@ errors plus the unchanged CbcReferencePagesEditor test fixture context cast. Fro
 architecture stops at expired error-copy baselines after boundaries/pages/loading pass.
 No connected browser document session exists: rendered success, failure/retry, refresh,
 and narrow-screen journeys remain unverified; source tests are not visual verification.
+
+## Interrupted task continuation: session evidence (2026-12-11)
+
+The CBC session detail extension reads evidence with both source type SESSION and
+exact session ID. The query key includes organization, actor and workspace generation.
+Recorded performance expands in place within the lesson, preserving the lesson
+context; it has no mutation controls. Loading, denied access, failed requests with
+retry, and successful empty results are separate states. This reader consumes
+teacher-recorded performance, not AI outcome attribution. The existing outcome
+editor additionally hides recording actions outside IN_PROGRESS.
+
+The actual SessionDetailPage now uses one class/subject/date context line, collapses
+scheduling metadata, and omits the redundant completed post-lesson panel and completed
+attendance statistics strip. This is a partial cleanup, not completion of the full
+requested compact lesson-record design.
+
+Validation: 38 focused reader/session tests passed; scoped ESLint passed. TypeScript
+reports the four previously documented generated-route/fixture failures. Boundary,
+plugin boundary, thin-page and loading checks pass; error-copy checks fail on existing
+expired baselines. No connected document/browser session was available, so rendered
+desktop and narrow viewport journeys remain unverified.
+
+Automatic preparation reconciliation, ambiguous contextual selection and supplementary
+application-owned entries remain unimplemented. Existing explicit entry preparation
+must not be described as satisfying that request. No migration or API shape change is
+introduced by this frontend reader.

@@ -6,6 +6,7 @@ import type { AxiosError } from 'axios';
 import { useQuery,useMutation,useQueryClient,type QueryClient } from '@tanstack/react-query';
 import { cbcKeys } from '@/app/plugins/cbc/lib/queryKeys';
 import { apiClient } from '@/app/core/api/client';
+import { useAuth } from '@/app/context/AuthContext';
 import { useProtectedCommand } from '@/app/core/hooks/useProtectedCommand';
 import { isEvidenceEligible } from '@/app/plugins/cbc/lib/evidenceEligibility';
 import {
@@ -402,6 +403,16 @@ export const useEvidenceBySessionOutcome = (
     enabled: sessionId !== null && learningOutcomeId !== null,
     staleTime: 2 * 60 * 1000,
   });
+
+export function useSessionEvidenceRead(sessionId: number) {
+  const { activeOrg, user, workspaceGeneration } = useAuth();
+  return useQuery<EvidenceRecord[]>({
+    queryKey: ['cbc', 'evidence', 'session-read', activeOrg?.id, user?.id, workspaceGeneration, sessionId],
+    queryFn: () => evidenceAPI.getAll({ source_type: 'SESSION', source_id: sessionId }),
+    enabled: Boolean(activeOrg?.id && user?.id && sessionId > 0),
+    staleTime: 30_000,
+  });
+}
 
 
 

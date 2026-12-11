@@ -95,7 +95,7 @@ export function CBCEvidenceEntryPage() {
     const eligibleWithEvidenceCount = page.eligibleWithEvidence.length;
     const eligibleWithoutEvidenceCount = page.eligibleWithoutEvidence.length;
     const isEmpty = !page.isPageLoading && !page.isEvidencePanelLoading && learnerCount === 0;
-    const canRecordEvidence = !page.hasBlockingAttendance && eligibleLearnerCount > 0;
+    const canRecordEvidence = page.session?.status === 'IN_PROGRESS' && !page.hasBlockingAttendance && eligibleLearnerCount > 0;
     const hasSession = Boolean(page.session);
     const hasOutcome = Boolean(page.outcome);
     const sessionStatus = page.session?.status ?? null;
@@ -470,7 +470,7 @@ export function CBCEvidenceEntryPage() {
                     </button>
 
                     <div className="space-y-4 border-t px-5 py-4 theme-border">
-                        {page.hasBlockingAttendance ? (
+                        {page.hasBlockingAttendance && sessionStatus !== 'COMPLETED' ? (
                             <div className="theme-warning-surface rounded-lg p-4">
                                 <div className="flex items-start gap-3">
                                     <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-[color:var(--color-warning)]" />
@@ -498,7 +498,7 @@ export function CBCEvidenceEntryPage() {
                                                 Back to what was taught
                                             </Button>
                                         </Link>
-                                        <Button
+                                        {canRecordEvidence ? <Button
                                             variant="primary"
                                             size="md"
                                             className="w-full sm:w-auto"
@@ -507,7 +507,7 @@ export function CBCEvidenceEntryPage() {
                                         >
                                             <Layers className="mr-2 h-4 w-4" />
                                             {bulkActionLabel}
-                                        </Button>
+                                        </Button> : null}
                                     </div>
                                 </div>
 
@@ -522,7 +522,7 @@ export function CBCEvidenceEntryPage() {
                                     </div>
                                 ) : (
                                     <div className="space-y-6">
-                                        {page.hasPendingEvidence ? (
+                                        {page.hasPendingEvidence && canRecordEvidence ? (
                                             <Card>
                                                 <div className="flex items-center justify-between gap-3">
                                                     <p className="text-sm">A saved evidence entry still needs resolution.</p>
@@ -545,6 +545,7 @@ export function CBCEvidenceEntryPage() {
                                                 </div>
                                             ) : page.sortedEligibleLearners.map(learner => (
                                                 <LearnerEvidenceRow
+                                                    readOnly={!canRecordEvidence}
                                                     key={learner.id}
                                                     learner={learner}
                                                     evidence={page.evidenceByStudent.get(learner.id) ?? []}
@@ -630,7 +631,7 @@ export function CBCEvidenceEntryPage() {
                                     <Button type="button" variant="secondary" size="md" onClick={handleOpenObservations}>
                                         Open learner observations
                                     </Button>
-                                    <Button
+                                    {canRecordEvidence ? <Button
                                         type="button"
                                         size="md"
                                         onClick={openBulkEvidenceModal}
@@ -638,7 +639,7 @@ export function CBCEvidenceEntryPage() {
                                     >
                                         <Layers className="mr-2 h-4 w-4" />
                                         {bulkActionLabel}
-                                    </Button>
+                                    </Button> : null}
                                 </div>
                             </div>
                         )}
@@ -679,7 +680,7 @@ export function CBCEvidenceEntryPage() {
                 </Card>
             ) : null}
 
-            {page.showBulk && page.session ? (
+            {canRecordEvidence && page.showBulk && page.session ? (
                 <BulkClassModal
                     sessionId={sessionId}
                     learningOutcomeId={learningOutcomeId}
