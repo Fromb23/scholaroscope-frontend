@@ -181,7 +181,7 @@ describe('SessionDetailPage attendance learner links', () => {
       component.indexOf('{learnerTaskForLesson ? ('),
     );
 
-    expect(component).toContain('const showCurrentActionCard = !isHistorical && !isCompleted;');
+    expect(component).toContain("const showCurrentActionCard = !isHistorical && !isCompleted && currentWorkflowStep !== 'complete';");
     expect(currentActionCard).toContain('{currentActionPrimary ? (');
     expect(currentActionCard).toContain('{currentActionSecondary ? (');
     expect(currentActionCard).not.toContain('isCompleted');
@@ -191,7 +191,7 @@ describe('SessionDetailPage attendance learner links', () => {
     const component = source();
 
     expect(component).toContain("{isCompleted ? <Badge variant=\"green\">Completed</Badge> : null}");
-    expect(component).toContain("{teachingSurface ? 'Back to lesson preparation' : 'Back to lesson plan'}");
+    expect(component).not.toContain("{teachingSurface ? 'Back to lesson preparation' : 'Back to lesson plan'}");
     expect(component).toContain('sectionId="lesson-preparation-section"');
     expect(component).toContain('open={lessonPreparationOpen}');
     expect(component).toContain('onToggle={toggleLessonPreparationOpen}');

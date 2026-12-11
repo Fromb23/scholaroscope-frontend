@@ -32,7 +32,6 @@ import { Button } from '@/app/components/ui/Button';
 import { Badge } from '@/app/components/ui/Badge';
 import { ErrorBanner } from '@/app/components/ui/ErrorBanner';
 import { CardSkeleton, Skeleton, SkeletonStatCard, TableSkeleton } from '@/app/components/ui/loading';
-import { AttendanceStatsStrip } from '@/app/core/components/sessions/AttendanceStats';
 import { AttendanceTable } from '@/app/core/components/sessions/AttendanceTable';
 import { ParticipatingCohorts } from '@/app/core/components/sessions/ParticipatingCohorts';
 import { LessonReflectionCard } from '@/app/core/components/sessions/LessonReflectionCard';
@@ -256,7 +255,7 @@ function CollapsibleSection({
                 <button
                     type="button"
                     onClick={onToggle}
-                    className="theme-focus-ring flex w-full items-start gap-3 px-6 py-4 text-left transition-colors theme-hover-surface"
+                    className="theme-focus-ring flex w-full items-start gap-3 px-4 py-3 text-left transition-colors theme-hover-surface"
                 >
                     <div className="theme-surface-elevated mt-0.5 shrink-0 rounded-lg border p-1.5 theme-border">
                         {open ? (
@@ -267,7 +266,7 @@ function CollapsibleSection({
                     </div>
                     <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2 flex-wrap">
-                            <h2 className="text-lg font-semibold theme-text">{title}</h2>
+                            <h2 className="text-base font-semibold theme-text">{title}</h2>
                             {badge}
                         </div>
                         <p className="mt-1 text-sm theme-muted">{summary}</p>
@@ -2218,7 +2217,7 @@ export function SessionDetailPage() {
                     : null
         )
         : null;
-    const showCurrentActionCard = !isHistorical && !isCompleted;
+    const showCurrentActionCard = !isHistorical && !isCompleted && currentWorkflowStep !== 'complete';
     const currentActionShowsLessonPreparation = showCurrentActionCard
         && currentActionPrimary?.label === 'View lesson preparation';
     const sessionDetailExtensionContext = {
@@ -2243,7 +2242,7 @@ export function SessionDetailPage() {
                 <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
                         <h1 className="flex flex-wrap items-center gap-2 text-xl font-semibold">
-                            <span className="truncate">{lessonTitle}</span>
+                            <span className="break-words">{lessonTitle}</span>
                             {showMergedBadge ? (
                                 <Badge variant="maroon">
                                     <Layers className="mr-1 h-3 w-3" />
@@ -2257,7 +2256,7 @@ export function SessionDetailPage() {
 
                     <div className="shrink-0 space-y-2">
                         <div className="flex flex-wrap items-center justify-end gap-2">
-                            {isScheduled ? <Badge variant="default">Scheduled</Badge> : null}
+                            {isScheduled && !isScheduledOverdue ? <Badge variant="default">Scheduled</Badge> : null}
                             {isScheduledOverdue ? <Badge variant="orange">Overdue</Badge> : null}
                             {isInProgress && !isInProgressOverdue ? <Badge variant="yellow">In progress</Badge> : null}
                             {isInProgressOverdue ? <Badge variant="red">Needs completion</Badge> : null}
@@ -2267,14 +2266,7 @@ export function SessionDetailPage() {
 
                         {lessonPlanHref || !isHistorical ? (
                             <div className="flex flex-wrap items-center justify-end gap-2">
-                                {lessonPlanHref ? (
-                                    <Link href={lessonPlanHref}>
-                                        <Button variant="secondary" size="sm">
-                                            <BookOpen className="mr-1.5 h-4 w-4" />
-                                            {teachingSurface ? 'Back to lesson preparation' : 'Back to lesson plan'}
-                                        </Button>
-                                    </Link>
-                                ) : null}
+
 
                                 {!isHistorical ? (
                                     <ActionMenu
@@ -2560,7 +2552,7 @@ export function SessionDetailPage() {
 
             <details className="rounded-xl border border-gray-200 p-4">
                 <summary className="cursor-pointer text-sm font-medium">Scheduling details</summary>
-            <Card>
+            <div className="pt-4">
                 <div className="space-y-4">
                     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
                         <SessionMetaItem
@@ -2613,9 +2605,10 @@ export function SessionDetailPage() {
                         ) : null}
                     </div>
                 </div>
-            </Card>
+            </div>
             </details>
 
+            <h2 className="text-lg font-semibold theme-text">Lesson record</h2>
             {sessionDetailExtensions.map((extension) => {
                 const ExtensionComponent = extension.Component;
                 return (
@@ -2711,6 +2704,7 @@ export function SessionDetailPage() {
                 </Card>
             )}
 
+            {!isCompleted ? (
             <CollapsibleSection
                 sectionId="workflow-section"
                 title={teachingSurface ? 'Teaching checklist' : 'Lesson workflow'}
@@ -2741,6 +2735,7 @@ export function SessionDetailPage() {
                     </div>
                 </div>
             </CollapsibleSection>
+            ) : null}
 
             {!isHistorical && currentWorkflowStep === 'complete' ? (
                 <div id="lesson-complete-section">
@@ -2825,9 +2820,10 @@ export function SessionDetailPage() {
                 </div>
             ) : null}
 
-            {canAdvanceTeachingWorkflow ? (
-                <div id="lesson-reflection-section">
-                    <LessonReflectionCard
+            {canAdvanceTeachingWorkflow || isCompleted ? (
+                <details id="lesson-reflection-section" open={!isCompleted && currentWorkflowStep === 'complete'} className="rounded-xl border p-4 theme-border">
+                    <summary className="cursor-pointer font-medium theme-text">Reflection</summary>
+                    {isCompleted ? <p className="mt-3 whitespace-pre-wrap text-sm theme-text">{session.recorded_reflection || (hasReflection ? 'Reflection is not available with your current access.' : 'No reflection recorded for this lesson.')}</p> : <LessonReflectionCard
                         key={session.id}
                         sessionId={session.id}
                         revision={session.reflection_revision ?? 0}
@@ -2837,8 +2833,8 @@ export function SessionDetailPage() {
                             confirmed_outcome_ids: confirmedTaughtOutcomes.map((outcome) => outcome.outcome_id),
                             confirmed_outcome_count: confirmedTaughtOutcomes.length,
                         }}
-                        title="Add lesson reflection"
-                        description="Add the lesson reflection required before this lesson record can be closed."
+                        title={isCompleted ? "Lesson reflection" : "Add lesson reflection"}
+                        description={isCompleted ? "Recorded teacher reflection" : "Add the lesson reflection required before this lesson record can be closed."}
                         onSaved={(response) => {
                             if (response.mutation.replayed) {
                                 void refetch();
@@ -2846,8 +2842,8 @@ export function SessionDetailPage() {
                             }
                             void handleReflectionSaved();
                         }}
-                    />
-                </div>
+                    />}
+                </details>
             ) : null}
 
             {currentWorkflowStep === 'post_lesson' && !isCompleted ? (
@@ -2895,9 +2891,6 @@ export function SessionDetailPage() {
                 </div>
             ) : null}
 
-            {!isScheduled && !isCancelled && !isCompleted ? (
-                <AttendanceStatsStrip stats={attendanceStats} />
-            ) : null}
 
             {renderAttendanceSection ? (
                 <CollapsibleSection
@@ -3165,6 +3158,7 @@ export function SessionDetailPage() {
             ) : null}
 
             {showParticipatingCohorts ? (
+                <details className="rounded-xl border p-4 theme-border"><summary className="cursor-pointer font-medium">Participating classes</summary>
                 <ParticipatingCohorts
                     sessionId={sessionId}
                     isHistorical={isHistorical}
@@ -3177,6 +3171,7 @@ export function SessionDetailPage() {
                         level: session.cohort_level,
                     }}
                 />
+                </details>
             ) : null}
 
             <RescheduleLessonModal

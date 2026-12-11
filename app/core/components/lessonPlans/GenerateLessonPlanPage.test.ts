@@ -151,12 +151,14 @@ describe('canonical preparation recovery navigation', () => {
     expect(recovery).not.toContain('router.push');
   });
 
-  it('offers every applicable entry through the same canonical route', () => {
+  it('reconciles default preparation through the protected canonical generation workflow', () => {
     const page = source();
-    expect(page).toContain('usePreparationEntries');
-    expect(page).toContain('applicable_for_preparation !== false');
-    expect(page).toContain('scheme_entry: String(entry.id)');
-    expect(page).toContain('scheme_application: String(schemeRequirement.application_id)');
-    expect(page).toContain('Choose a planned scheme entry before continuing.');
+    expect(page).toContain('scheme_application: schemeRequirement.application_id!');
+    expect(page).toContain('scheme_revision: preparationEntries.data!.revision');
+    expect(page).toContain('scheme_entry: reconciliationEntry');
+    expect(page).toContain('scheme_preparation_choice');
+    expect(page).toContain('scheme_preparation_exists');
+    expect(page).toContain('Which planned lesson are you preparing?');
+    expect(page).not.toContain('Choose a planned scheme entry before continuing.');
   });
 });
