@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 
 const root = process.cwd();
@@ -83,21 +83,14 @@ for (const file of walk(appRoot)) {
   }
 }
 
-const thinWrapperChecks = [
-  {
-    path: 'app/components/ui/errors/NetworkErrorState.tsx',
-    pattern: /return\s*<ErrorState\s+error=\{error\}\s+onRetry=\{onRetry\}\s+className=\{className\}\s*\/>\s*;/,
-  },
-  {
-    path: 'app/components/ui/errors/PermissionErrorState.tsx',
-    pattern: /return\s*<ErrorState\s+error=\{error\}\s+onRetry=\{onRetry\}\s+className=\{className\}\s*\/>\s*;/,
-  },
-];
-
-for (const check of thinWrapperChecks) {
-  const source = readFileSync(path.join(root, check.path), 'utf8');
-  if (check.pattern.test(source)) {
-    failures.push(`${check.path} is a pass-through ErrorState wrapper without channel-specific behavior.`);
+// These unused wrappers were retired by the second-audit cleanup. Keep the
+// shared ErrorState as the owning surface and prevent their reintroduction.
+for (const retiredPath of [
+  'app/components/ui/errors/NetworkErrorState.tsx',
+  'app/components/ui/errors/PermissionErrorState.tsx',
+]) {
+  if (existsSync(path.join(root, retiredPath))) {
+    failures.push(`${retiredPath} is retired; use the shared ErrorState surface.`);
   }
 }
 
