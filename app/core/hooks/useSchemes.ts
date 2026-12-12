@@ -377,3 +377,91 @@ export function useSchemeSharing(schemeId: number | null, enabled: boolean) {
   };
   return { targets, apply };
 }
+
+export function useSchemeTeachingDetails(schemeId: number | null, enabled: boolean) {
+  const { user, activeOrg, workspaceGeneration } = useAuth();
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const inFlight = useRef(false);
+  const scopeKey = `${schemeId}:${workspaceGeneration}:${user?.id}:${activeOrg?.id}`;
+  const currentScope = useRef(scopeKey);
+  const command = useProtectedCommand<
+    import('@/app/core/types/schemes').TeachingDetailsCommand,
+    SchemeGenerationJob
+  >({
+    domain: 'scheme-edit',
+    recordId: schemeId ? `${schemeId}:teaching-details` : null,
+    execute: (payload) => schemesAPI.generateTeachingDetails(schemeId!, payload),
+  });
+  const query = useQuery({
+    queryKey: ['scheme-teaching-details', activeOrg?.id, user?.id, workspaceGeneration, schemeId],
+    queryFn: ({ signal }) => schemesAPI.getTeachingDetailsJob(schemeId!, signal),
+    enabled: Boolean(enabled && schemeId && activeOrg && user),
+    refetchInterval: (query) =>
+      ['QUEUED', 'PROCESSING'].includes(query.state.data?.status ?? '') ? 1500 : false,
+  });
+  useEffect(() => {
+    currentScope.current = scopeKey;
+    setError(null);
+    setSubmitting(false);
+    inFlight.current = false;
+    return () => { currentScope.current = ''; };
+  }, [scopeKey]);
+  const generate = async (
+    scope: { week_id?: number; entry_id?: number; application_id?: number },
+    revision: number,
+  ) => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setSubmitting(true);
+    setError(null);
+    const authority = captureWorkspaceAuthority(activeOrg?.id);
+    try {
+      await command.submit((operation_id) => ({
+        ...scope,
+        operation_id,
+        expected_revision: revision,
+      }));
+      if (isWorkspaceAuthorityCurrent(authority) && currentScope.current === scopeKey) await query.refetch();
+    } catch (err) {
+      if (isWorkspaceAuthorityCurrent(authority) && currentScope.current === scopeKey)
+        setError(
+          resolveErrorMessage(
+            err as ApiError,
+            'Teaching details could not be queued. Retry to recover the request.',
+          ),
+        );
+    } finally {
+      if (isWorkspaceAuthorityCurrent(authority) && currentScope.current === scopeKey) {
+        setSubmitting(false);
+        inFlight.current = false;
+      }
+    }
+  };
+  return {
+    job: query.data,
+    error:
+      error ??
+      (query.error
+        ? resolveErrorMessage(
+            query.error as ApiError,
+            'Teaching detail progress could not be loaded.',
+          )
+        : null),
+    submitting,
+    generate,
+    hasPendingOperation: command.hasPendingOperation,
+    recover: () => generate({}, 0),
+    reload: query.refetch,
+    recoverJob: async () => {
+      const authority = captureWorkspaceAuthority(activeOrg?.id);
+      try {
+        await schemesAPI.recoverTeachingDetailsJob(schemeId!);
+        if (isWorkspaceAuthorityCurrent(authority) && currentScope.current === scopeKey) await query.refetch();
+      } catch (err) {
+        if (isWorkspaceAuthorityCurrent(authority) && currentScope.current === scopeKey)
+          setError(resolveErrorMessage(err as ApiError, 'Generation recovery failed. Try again.'));
+      }
+    },
+  };
+}

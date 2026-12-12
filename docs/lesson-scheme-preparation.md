@@ -492,3 +492,55 @@ The reference image was opened and inspected. Local Edge route screenshots were
 attempted at 1366x768, 390x844 and 360x844; the unauthenticated browser remains
 at session restoration. Actual lesson layout, overflow and rendered interactions
 could not be visually verified; visual equivalence is not claimed.
+
+
+## Teaching-detail enrichment and editing (2026-12-12)
+
+Scheme detail offers one selected-week Generate missing teaching details action
+and an entry action where backend eligibility reports missing fields. Backend
+projections and scheme edit capability govern visibility; role names do not grant
+authority. A one-time confirmation explains shared template suggestions versus
+selected-application supplementary content. No application is chosen arbitrarily.
+
+The typed adapter and owning hook use protected commands for durable acceptance,
+actor/workspace/generation-partitioned queries for progress, exact pending-command
+recovery and server job recovery. Queued, running, partial, failed and complete
+teaching-detail states are visible. Retry targets current missing fields. Completion
+refreshes authoritative scheme data without a browser reload. The editor retains
+local dirty fields while accepting new server values for untouched fields, and
+sends only teacher changes. Stored field bases survive draft recovery; older
+recovered drafts retain their complete local values.
+
+Edit week notes sends notes only. Edit lesson fields is a compact secondary button
+revealing four inputs with Save and Cancel. Existing collapse/draft protection
+remains. Delivered-entry and scheme lifecycle reasons remain visible. Reflection
+is read-only from the corresponding lesson. The duplicate Scheme details
+disclosure is removed without deleting stored metadata. The approved compact
+lesson/week hierarchy is retained, without adding a statistics dashboard.
+
+Validation includes focused mounted tests for generation scope/progress/partial
+retry, Save/Cancel, notes-only changes and local/server draft merging. Scoped
+ESLint and diff checks pass. TypeScript retains the three generated route params
+errors and CbcReferencePagesEditor fixture cast; architecture stops at existing
+expired error-copy baselines after boundaries, thin pages and loading checks pass.
+No check or baseline was weakened.
+
+Local headless Edge at 1366x768 and 390x844 exercised the real rendered client
+against fixture API responses: generate, progress, interrupted submission, exact
+operation-ID/payload recovery, result refresh, unsaved draft preservation, saving
+one teacher refinement while preserving other generated fields, and read-only
+reflection. No page errors or horizontal overflow were observed. Screenshots were
+inspected. This is browser/client verification with mocked transport, separate
+from MySQL service tests; it is not a live-provider or production end-to-end claim.
+
+Backend must precede this client. No migration is required. Rollback is a paired
+code revert retaining teacher drafts, receipts, jobs, metadata and academic history.
+
+Final frontend validation: 74 tests in 17 focused scheme/API suites pass. Scoped
+ESLint passes. Backend architecture, Django checks and migration drift pass;
+frontend architecture/type baseline limitations above remain unchanged.
+
+Full lint reports the existing useAcademic.operationalScope.test.tsx render-side
+assignment error only. Plugin boundaries pass. Workspace checks report existing
+expired baselines and the existing admin/instructors finding; no exemptions were
+added. Skipped job reasons use a collapsed disclosure with human lesson positions.
