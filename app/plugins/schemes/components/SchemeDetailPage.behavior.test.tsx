@@ -281,7 +281,7 @@ it('saves four editable teaching fields and cancels a later draft without changi
       .findAllByType('textarea')[0]
       .props.onChange({ target: { value: 'Teacher activity' } }),
   );
-  await act(async () => button('Save').props.onClick());
+  await act(async () => button('Save changes').props.onClick());
   expect(state.updateEntry).toHaveBeenCalledWith(
     12,
     expect.objectContaining({ learning_experiences: 'Teacher activity' }),
@@ -343,7 +343,7 @@ it('preserves dirty local fields while accepting generated values for untouched 
     'Generated resources',
     'Generated assessment',
   ]);
-  await act(async () => button('Save').props.onClick());
+  await act(async () => button('Save changes').props.onClick());
   expect(state.updateEntry).toHaveBeenCalledWith(12, {
     learning_experiences: 'Unsaved teacher activity',
   });
@@ -480,3 +480,44 @@ it('current-week navigation preserves the selected application', async () => {
   expect(state.push).toHaveBeenCalledWith('/schemes/3?application=22&week=7', { scroll: false });
   await act(async () => view.unmount());
 });
+it.each(['', 'Teacher reflection'])(
+  'places one footer after stacked content and reflection: %s',
+  async (reflection) => {
+    state.query.set('entry', '12');
+    (state.scheme.entries as Array<Record<string, unknown>>)[0].reflection = reflection;
+    let view!: ReactTestRenderer;
+    await act(async () => {
+      view = create(createElement(SchemeDetailPage));
+    });
+    const button = (text: string) =>
+      view.root.findAllByType('button').find((b) => b.children.join('') === text)!;
+    await act(async () => button('Edit lesson fields').props.onClick());
+    const footer = view.root.findByProps({ 'aria-label': 'Lesson editor actions' });
+    expect(footer.type).toBe('footer');
+    expect(footer.parent!.children.at(-1)).toBe(footer);
+    expect(footer.findAllByType('button').map((b) => b.children.join(''))).toEqual([
+      'Save changes',
+      'Cancel',
+    ]);
+    expect(button('Save changes').props.disabled).toBe(true);
+    expect(button('Close editor')).toBeUndefined();
+    expect(button('Edit lesson fields')).toBeUndefined();
+    const content = footer.parent!.children.at(-2) as typeof footer;
+    expect(content.findAllByType('textarea')).toHaveLength(4);
+    expect(content.findAllByProps({ 'aria-label': 'Lesson reflection' })).toHaveLength(
+      reflection ? 1 : 0,
+    );
+    await act(async () =>
+      view.root
+        .findAllByType('textarea')[0]
+        .props.onChange({ target: { value: 'Draft activity' } }),
+    );
+    expect(button('Save changes').props.disabled).toBe(false);
+    await act(async () => button('Cancel').props.onClick());
+    expect(state.updateEntry).not.toHaveBeenCalled();
+    expect(view.root.findAllByType('footer')).toHaveLength(0);
+    await act(async () => button('Edit lesson fields').props.onClick());
+    expect(view.root.findAllByType('textarea')[0].props.value).toBe('');
+    await act(async () => view.unmount());
+  },
+);

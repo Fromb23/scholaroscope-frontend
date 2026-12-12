@@ -1343,7 +1343,7 @@ export function SchemeDetailPage() {
                                           {entry.teaching_details_blocked_reason}
                                         </p>
                                       ) : null}
-                                      {!entryReadOnly ? (
+                                      {!entryReadOnly && !editingEntry ? (
                                         <Button
                                           className="min-h-11 w-fit"
                                           size="sm"
@@ -1356,43 +1356,13 @@ export function SchemeDetailPage() {
                                             }))
                                           }
                                         >
-                                          {editingEntry ? 'Close editor' : 'Edit lesson fields'}
+                                          Edit lesson fields
                                         </Button>
                                       ) : null}
                                       {entry.teaching_fields_blocked_reason ? (
                                         <p className="text-sm theme-subtle">
                                           {entry.teaching_fields_blocked_reason}
                                         </p>
-                                      ) : null}
-                                      {editingEntry ? (
-                                        <Button
-                                          className="min-h-11 w-fit"
-                                          size="sm"
-                                          onClick={() => void handleSaveEntry(entry)}
-                                          disabled={!isDirty || savingEntryId === entry.id}
-                                        >
-                                          {savingEntryId === entry.id ? 'Saving...' : 'Save'}
-                                        </Button>
-                                      ) : null}
-                                      {editingEntry ? (
-                                        <Button
-                                          className="min-h-11 w-fit"
-                                          size="sm"
-                                          variant="secondary"
-                                          onClick={() => {
-                                            setEntryDrafts((current) => {
-                                              const next = { ...current };
-                                              delete next[entry.id];
-                                              return next;
-                                            });
-                                            setEditingEntries((current) => ({
-                                              ...current,
-                                              [`${draftContext}:${entry.id}`]: false,
-                                            }));
-                                          }}
-                                        >
-                                          Cancel
-                                        </Button>
                                       ) : null}
                                       <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
                                         <div className="space-y-3">
@@ -1540,6 +1510,45 @@ export function SchemeDetailPage() {
                                           ) : null}
                                         </div>
                                       </div>
+                                      {editingEntry ? (
+                                        <footer
+                                          aria-label="Lesson editor actions"
+                                          className="mt-4 flex flex-wrap gap-3 border-t theme-border pt-4"
+                                        >
+                                          {editingEntry ? (
+                                            <Button
+                                              className="min-h-11 w-fit"
+                                              size="sm"
+                                              onClick={() => void handleSaveEntry(entry)}
+                                              disabled={!isDirty || savingEntryId === entry.id}
+                                            >
+                                              {savingEntryId === entry.id
+                                                ? 'Saving...'
+                                                : 'Save changes'}
+                                            </Button>
+                                          ) : null}
+                                          {editingEntry ? (
+                                            <Button
+                                              className="min-h-11 w-fit"
+                                              size="sm"
+                                              variant="secondary"
+                                              onClick={() => {
+                                                setEntryDrafts((current) => {
+                                                  const next = { ...current };
+                                                  delete next[entry.id];
+                                                  return next;
+                                                });
+                                                setEditingEntries((current) => ({
+                                                  ...current,
+                                                  [`${draftContext}:${entry.id}`]: false,
+                                                }));
+                                              }}
+                                            >
+                                              Cancel
+                                            </Button>
+                                          ) : null}
+                                        </footer>
+                                      ) : null}
                                     </div>
                                   ) : null}
                                 </div>

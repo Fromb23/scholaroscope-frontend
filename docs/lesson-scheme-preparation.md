@@ -585,3 +585,19 @@ before/after generation, interrupted submission and recovery. Mounted tests cove
 query/workspace/scheme transitions and route departure. Browser fixtures do not
 establish live-provider or production end-to-end behavior. No production writes,
 Phase 3 operations, merge or deployment were performed.
+
+## Scheme lesson action footer (2026-12-12)
+
+Expanded lesson editing now renders one Save changes/Cancel footer after the
+content grid and any nonblank read-only reflection. The viewing action remains
+near the top. Existing save, cancel, authorization and draft retention handlers
+are preserved. Normal document order also puts actions after mobile stacked fields.
+
+Validation: 18 focused scheme detail tests pass, including mounted footer order
+with/without reflection, clean/dirty save enablement, cancellation, save payloads,
+and retention after collapse. Scoped ESLint, boundary, thin-page, loading-copy and
+diff checks pass. Typecheck fails at the three documented generated route params
+errors and an unrelated CbcReferencePagesEditor test context cast. Error-copy
+checks fail on existing violations and expired baselines. Rendered browser testing
+was not performed. No contract or migration changes. Content planning and wizard
+restoration requirements remain outstanding; this change does not close them.
