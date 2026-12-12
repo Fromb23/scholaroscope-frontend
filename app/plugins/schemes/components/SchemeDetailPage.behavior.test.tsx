@@ -130,7 +130,7 @@ it('restores a requested entry and retains dirty fields after collapse', async (
   await act(async () =>
     view.root
       .findAllByType('button')
-      .find((b) => b.children.join('') === 'Edit teacher draft fields')!
+      .find((b) => b.children.join('') === 'Edit lesson fields')!
       .props.onClick(),
   );
   const field = view.root.findAllByType('textarea')[0];

@@ -492,3 +492,20 @@ The reference image was opened and inspected. Local Edge route screenshots were
 attempted at 1366x768, 390x844 and 360x844; the unauthenticated browser remains
 at session restoration. Actual lesson layout, overflow and rendered interactions
 could not be visually verified; visual equivalence is not claimed.
+
+
+## Teaching-field editor checkpoint (incomplete, 2026-12-12)
+
+Scheme detail removes the duplicate Scheme details disclosure without deleting
+metadata. Edit week notes describes the existing notes action. Edit lesson fields
+uses a compact secondary button; Save uses the existing command and Cancel removes
+the local entry draft and closes the editor. Reflection remains read-only.
+Existing durable draft recovery and dirty-collapse protection remain in place.
+
+All 65 focused scheme tests pass and scoped ESLint passes. TypeScript retains the
+three generated route params errors and CbcReferencePagesEditor fixture error.
+Architecture stops at existing expired error-copy baselines. No authenticated
+browser journey was verified. Week/entry async enrichment controls, progress,
+retry and recovery are still outstanding; this checkpoint is not feature completion.
+No migration or new API contract is introduced. Rollback retains stored metadata
+and uses a code revert.

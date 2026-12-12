@@ -35,7 +35,7 @@ import { SchemeReviewPanel } from './SchemeReviewPanel';
 import { PrepareEntryLesson } from './PrepareEntryLesson';
 import { useClassroomDraft, type ClassroomDraftPayload } from '@/app/core/drafts/classroomDraft';
 import { useAuth } from '@/app/context/AuthContext';
-import { formatTimestamp, getSchemeWeekTypeLabel } from '@/app/plugins/schemes/lib/workflow';
+import { getSchemeWeekTypeLabel } from '@/app/plugins/schemes/lib/workflow';
 import { TextAreaField } from '@/app/plugins/schemes/components/TextAreaField';
 
 const REFLECTION_NOTICE =
@@ -935,7 +935,7 @@ export function SchemeDetailPage() {
                           }}
                         >
                           <NotebookPen className="h-4 w-4" />
-                          Edit week
+                          Edit week notes
                         </Button>
                       </div>
                     </div>
@@ -1092,7 +1092,7 @@ export function SchemeDetailPage() {
                                       {!readOnly ? (
                                         <Button
                                           size="sm"
-                                          variant="ghost"
+                                          variant="secondary"
                                           onClick={() =>
                                             setEditingEntries((current) => ({
                                               ...current,
@@ -1103,7 +1103,7 @@ export function SchemeDetailPage() {
                                         >
                                           {editingEntry
                                             ? 'Close editor'
-                                            : 'Edit teacher draft fields'}
+                                            : 'Edit lesson fields'}
                                         </Button>
                                       ) : null}
                                       {editingEntry ? (
@@ -1114,8 +1114,18 @@ export function SchemeDetailPage() {
                                         >
                                           {savingEntryId === entry.id
                                             ? 'Saving...'
-                                            : 'Save draft fields'}
+                                            : 'Save'}
                                         </Button>
+                                      ) : null}
+                                      {editingEntry ? (
+                                        <Button size="sm" variant="secondary" onClick={() => {
+                                          setEntryDrafts((current) => {
+                                            const next = { ...current };
+                                            delete next[entry.id];
+                                            return next;
+                                          });
+                                          setEditingEntries((current) => ({ ...current, [`${draftContext}:${entry.id}`]: false }));
+                                        }}>Cancel</Button>
                                       ) : null}
                                       <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
                                         <div className="space-y-3">
@@ -1280,25 +1290,7 @@ export function SchemeDetailPage() {
             })}
         </div>
       </section>
-      <details>
-        <summary className="cursor-pointer text-sm font-medium focus-visible:outline-2">
-          Scheme details
-        </summary>{' '}
-        <p className="text-sm theme-subtle">
-          {scheme.entries_count} planned lessons · {scheme.active_learning_week_count} teaching
-          weeks · {scheme.lessons_per_week} periods/week · {scheme.lesson_duration_minutes} minutes
-        </p>
-        <dl className="mt-3 grid gap-3 sm:grid-cols-2">
-          <div>
-            <dt className="text-xs theme-subtle">Teacher</dt>
-            <dd>{scheme.teacher_name}</dd>
-          </div>
-          <div>
-            <dt className="text-xs theme-subtle">Last updated</dt>
-            <dd>{formatTimestamp(scheme.updated_at)}</dd>
-          </div>
-        </dl>
-      </details>
+
     </div>
   );
 }
