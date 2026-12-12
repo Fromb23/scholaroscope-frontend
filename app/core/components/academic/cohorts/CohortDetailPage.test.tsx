@@ -385,6 +385,47 @@ describe('CohortDetailPage setup readiness contract', () => {
     expect(html).toContain('Manage Class Subjects');
   });
 
+  it.each([true, false])('renders authoritative freelance readiness: %s', (ready) => {
+    mocks.pluginState.state = 'available';
+    mocks.pluginState.message = null;
+    mocks.auth.activeRole = 'ADMIN';
+    mocks.auth.activeOperatingContext = 'WORKSPACE_MANAGEMENT';
+    mocks.auth.capabilities.authorization.permission_keys = [
+      'academic.cohorts.view',
+      'academic.cohorts.manage_setup',
+    ];
+    Object.assign(mocks.cohort, {
+      name: 'Grade 10 North',
+      level: 'Grade 10',
+      cbc_profile: {
+        pathway_id: 1,
+        pathway_name: 'STEM',
+        track_id: null,
+        track_name: null,
+        combination_id: null,
+        combination_code: null,
+        combination_name: null,
+      },
+      configuration_status: 'CONFIGURED',
+      curriculum_setup: {
+        status: 'CONFIGURED',
+        configured: true,
+        locked: false,
+        active_learner_count: 0,
+        blocking_reasons: [],
+      },
+    });
+
+    mocks.auth.activeOrg.org_type = 'INDEPENDENT_TEACHER';
+    mocks.cohort.curriculum_setup.configured = ready;
+    const html = renderPage();
+    mocks.auth.activeOrg.org_type = 'INSTITUTION';
+
+    expect(html).toContain('Your teaching subjects');
+    expect(html).toContain(ready ? 'Your selected teaching subjects are ready.' : 'Add the subjects you teach and resolve any setup issues.');
+    expect(html).not.toContain('Required subjects are added.');
+  });
+
   it('explains the pathway lock and hides editing for an active senior cohort', () => {
     mocks.pluginState.state = 'available';
     mocks.pluginState.message = null;
