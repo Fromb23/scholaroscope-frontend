@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { useLessonPlanDeletion } from '@/app/core/hooks/useLessonPlanDeletion';
 import { DeleteLessonPlanDialog } from '@/app/core/components/lessonPlans/DeleteLessonPlanDialog';
+import { LinkedLessonAction } from './LinkedLessonAction';
 import { ActionMenu } from '@/app/components/ui/ActionMenu';
 import { Badge } from '@/app/components/ui/Badge';
 import { Button } from '@/app/components/ui/Button';
@@ -1184,7 +1185,7 @@ export function LessonPlanDetailPage() {
             : workflowActionBlocked
                 ? 'Your current workspace permissions do not allow review or scheduling. Ask a workspace administrator to check your lesson permissions and teaching assignment.'
             : lessonPlan.status === 'USED'
-                ? 'This lesson preparation has already been used in class. Reopen the lesson or download the plan for follow-up work.'
+                ? 'This lesson preparation has already been used in class. View the lesson or download the plan for follow-up work.'
                 : 'Review the plan, then continue with your next teaching action.';
     const learnerTaskStatus = activePreparedAssignment
         ? activePreparedAssignment.status === 'DRAFT'
@@ -1239,6 +1240,7 @@ export function LessonPlanDetailPage() {
                         <p className="text-sm text-gray-500">
                             {getLinkedLessonLabel(lessonPlan)}
                         </p>
+                        <LinkedLessonAction sessionId={lessonPlan.session} returnTo={currentReturnTo} authorityMode={authorityMode ?? undefined} />
                         {generationBadge.source === 'fallback' ? (
                             <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
                                 <span className="font-medium">Basic draft.</span>{' '}

@@ -141,7 +141,7 @@ it('keeps completed observations collapsed with one outcome heading and attendan
   await act(async () => view.root.findByProps({ 'aria-expanded': true }).props.onClick());
   expect(view.root.findByProps({ id: 'recorded-observation-rows' }).props.hidden).toBe(true);
   expect(text()).not.toContain(' ? ');
-  expect(text()).toContain('participating learners observed');
+  expect(text()).toContain('1 observed');
   expect(text()).not.toContain('Record performance');
   expect(view.root.findAllByProps({ 'data-modal': 'bulk' })).toHaveLength(0);
   expect(mocks.context.visibleActions.some((a: any) => a.label === 'Record learner evidence')).toBe(
@@ -228,4 +228,31 @@ it('keeps actionable evidence failures visible while collapsed', async () => {
   expect(view.root.findByProps({ role: 'alert' })).toBeDefined();
   expect(view.root.findByProps({ 'aria-expanded': false }).type).toBeDefined();
   expect(text()).not.toContain('participating learners observed');
+});
+
+it('contains all secondary content inside the same hidden body and preserves pending drafts', async () => {
+  fixture('IN_PROGRESS');
+  mocks.page.hasPendingEvidence = true;
+  mocks.page.narrative = 'Protected draft';
+  mocks.page.addingFor = 1;
+  mocks.page.evalType = 'DESCRIPTIVE';
+  await act(async () => { view = create(<CBCEvidenceEntryPage />); });
+  const body = () => view.root.findByProps({ id: 'recorded-observation-rows' });
+  expect(body().props.hidden).toBe(true);
+  expect(body().findAllByType('summary').some(n => n.children.includes('Nonparticipating learners'))).toBe(true);
+  await act(async () => view.root.findByProps({ 'aria-expanded': false }).props.onClick());
+  expect(body().props.hidden).toBe(false);
+  expect(text()).toContain('Protected draft');
+  expect(text()).toContain('Resolve pending entry');
+  await act(async () => view.root.findByProps({ 'aria-expanded': true }).props.onClick());
+  expect(body().props.hidden).toBe(true);
+  expect(mocks.page.setAddingFor).not.toHaveBeenCalled();
+  expect(mocks.page.narrative).toBe('Protected draft');
+});
+it('shows evidence load failures in the compact preview instead of an empty count', async () => {
+  fixture('COMPLETED'); mocks.page.evidenceError = 'Unavailable';
+  await act(async () => { view = create(<CBCEvidenceEntryPage />); });
+  expect(text()).toContain('Unable to load observations');
+  await act(async () => view.root.findByProps({ 'aria-expanded': false }).props.onClick());
+  expect(view.root.findAllByProps({ role: 'alert' })).toHaveLength(1);
 });
