@@ -9,6 +9,7 @@ import type { OutcomeSessionWithEvidence } from '@/app/plugins/cbc/types/cbc';
 interface Props {
     link: OutcomeSessionWithEvidence;
     sessionId: number;
+    readOnly: boolean;
     returnTo?: string | null;
     editingNotes: number | null;
     notesValue: string;
@@ -34,7 +35,7 @@ function buildOutcomeDetailHref(sessionId: number, learningOutcomeId: number, re
 }
 
 function buildOutcomeEvidenceHref(sessionId: number, learningOutcomeId: number, returnTo?: string | null) {
-    const params = new URLSearchParams({ action: 'record-evidence' });
+    const params = new URLSearchParams();
 
     if (returnTo) {
         params.set('returnTo', returnTo);
@@ -44,36 +45,32 @@ function buildOutcomeEvidenceHref(sessionId: number, learningOutcomeId: number, 
 }
 
 export function OutcomeRow({
-    link, sessionId,
+    link, sessionId, readOnly,
     returnTo,
     editingNotes, notesValue,
     markCoveredPending, removeLinkPending,
     onToggleCovered, onRemove,
     onEditNotes, onSaveNotes, onCancelNotes, onNotesChange,
 }: Props) {
-    const isEditing = editingNotes === link.id;
+    const isEditing = !readOnly && editingNotes === link.id;
     const hasEvidence = link.evidence_count > 0;
     const detailHref = buildOutcomeDetailHref(sessionId, link.learning_outcome, returnTo);
     const evidenceHref = buildOutcomeEvidenceHref(sessionId, link.learning_outcome, returnTo);
 
     return (
-        <div className={`w-full max-w-full overflow-hidden border rounded-xl p-4 transition-all sm:p-5 ${link.covered
-            ? 'theme-success-surface'
-            : hasEvidence
-                ? 'theme-info-surface'
-                : 'theme-border theme-surface theme-hover-border-strong'
-            }`}>
+        <div className="w-full border-b py-4 theme-border">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
-                <button
+                {!readOnly ? <button
+                    aria-label="Mark outcome taught"
                     onClick={() => onToggleCovered(link.id, link.covered, link.notes)}
-                    disabled={markCoveredPending}
+                    disabled={readOnly || markCoveredPending}
                     className="shrink-0 self-start sm:mt-1"
                 >
                     {link.covered
                         ? <CheckCircle className="h-6 w-6 text-green-600" />
                         : <Circle className="h-6 w-6 theme-subtle transition-colors hover:text-blue-600" />
                     }
-                </button>
+                </button> : <span className="text-xs theme-muted">{link.covered ? 'Taught' : 'Not marked taught'}</span>}
 
                 <div className="flex-1 min-w-0">
                     <div className="mb-2 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -96,7 +93,7 @@ export function OutcomeRow({
                                 <Lock className="h-3.5 w-3.5" />
                                 Evidence recorded
                             </Badge>
-                        ) : (
+                        ) : !readOnly ? (
                             <button
                                 onClick={() => onRemove(link.id)}
                                 disabled={removeLinkPending}
@@ -105,7 +102,7 @@ export function OutcomeRow({
                             >
                                 <Trash2 className="h-4 w-4" />
                             </button>
-                        )}
+                        ) : null}
                     </div>
 
                     <p className="mb-3 break-words text-sm theme-text">{link.learning_outcome_description}</p>
@@ -132,13 +129,13 @@ export function OutcomeRow({
                     ) : link.notes ? (
                         <div className="theme-card-muted rounded-lg p-3">
                             <p className="break-words text-sm italic theme-text">{link.notes}</p>
-                            <button
+                            {!readOnly && <button
                                 onClick={() => onEditNotes(link.id, link.notes)}
                                 className="theme-link mt-1 text-xs hover:underline">
                                 Edit notes
-                            </button>
+                            </button>}
                         </div>
-                    ) : link.covered && (
+                    ) : !readOnly && link.covered && (
                         <button
                             onClick={() => onEditNotes(link.id, '')}
                             className="theme-link text-sm hover:underline">
@@ -153,7 +150,7 @@ export function OutcomeRow({
                                 className="theme-link inline-flex items-center gap-2 text-sm font-medium"
                             >
                                 <FileText className="h-4 w-4 shrink-0" />
-                                <span className="break-words">Record performance</span>
+                                <span className="break-words">{readOnly ? 'View evidence' : 'Record performance'}</span>
                             </Link>
                             <Link href={detailHref} className="theme-link text-sm hover:underline">
                                 View learning goal details

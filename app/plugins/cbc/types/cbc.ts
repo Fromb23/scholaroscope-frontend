@@ -352,6 +352,7 @@ export interface CohortSummaryEntry {
 export type SessionStatus = 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'MISSED';
 
 export interface TeachingSession {
+  viewer_actions?: { can_advance_teaching_record: boolean } | null;
   id: number;
   cohort_subject: number;
   cohort_name: string;

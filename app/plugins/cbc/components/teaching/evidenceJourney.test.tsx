@@ -1,0 +1,180 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import { afterEach, expect, it, vi } from 'vitest';
+import { CBCEvidenceEntryPage } from './CBCEvidenceEntryPage';
+import { CBCSessionOutcomesPage } from './CBCSessionOutcomesPage';
+const mocks = vi.hoisted(() => ({
+  page: {} as any,
+  parent: {} as any,
+  query: new URLSearchParams('action=record-evidence'),
+  context: {} as any,
+}));
+vi.mock('next/navigation', () => ({
+  useParams: () => ({ sessionId: '80', learningOutcomeId: '4' }),
+  useSearchParams: () => mocks.query,
+  useRouter: () => ({ push: vi.fn() }),
+}));
+vi.mock('next/link', () => ({
+  default: ({ children, ...props }: any) => <a {...props}>{children}</a>,
+}));
+vi.mock('@/app/core/pageIdentity/PageTitleProvider', () => ({ useSemanticPageTitle: vi.fn() }));
+vi.mock('@/app/core/components/assistant/useAssistantPageContext', () => ({
+  useAssistantPageContext: (c: any) => {
+    mocks.context = c;
+  },
+}));
+vi.mock('@/app/plugins/cbc/hooks/useEvidenceEntry', () => ({ useEvidenceEntry: () => mocks.page }));
+vi.mock('@/app/plugins/cbc/hooks/useSessionOutcomes', () => ({
+  useSessionOutcomes: () => mocks.parent,
+}));
+vi.mock('@/app/plugins/cbc/components/CBCComponents', () => ({
+  CBCNav: () => null,
+  CBCBreadcrumb: () => null,
+  CBCTeachingSessionNav: () => null,
+  SessionStatusBadge: ({ status }: any) => <span>{status}</span>,
+  CBCError: () => <p role="alert">Failed</p>,
+  CBCLoading: () => <p>Loading</p>,
+}));
+vi.mock('@/app/plugins/cbc/components/evidence/EvidenceFollowUps', () => ({
+  EvidenceFollowUps: () => null,
+}));
+vi.mock('@/app/plugins/cbc/components/evidence/BulkClassModal', () => ({
+  BulkClassModal: () => <div data-modal="bulk" />,
+}));
+(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+let view: ReactTestRenderer;
+const text = () => JSON.stringify(view.toJSON());
+afterEach(async () => {
+  await act(async () => view?.unmount());
+  mocks.query = new URLSearchParams('action=record-evidence');
+});
+function fixture(status: string) {
+  const learner = {
+    id: 1,
+    first_name: 'Ada',
+    last_name: 'One',
+    admission_number: 'A1',
+    attendance_status: 'PRESENT',
+  };
+  const session = {
+    viewer_actions: { can_advance_teaching_record: true },
+    id: 80,
+    title: 'Actual lesson title',
+    subject_name: 'Computing',
+    cohort_name: 'Class 8',
+    session_date: '2026-12-11',
+    status,
+    cohort_subject: 0,
+  };
+  const outcome = { id: 4, description: 'Create a physical network topology', code: 'NET' };
+  mocks.page = {
+    session,
+    outcome,
+    learners: [learner, { id: 2 }],
+    eligibleLearners: [learner],
+    eligibleWithEvidence: [learner],
+    eligibleWithoutEvidence: [],
+    ineligibleLearners: [{ id: 2, first_name: 'Absent', attendance_status: 'ABSENT' }],
+    unmarkedLearners: [],
+    sortedEligibleLearners: [learner],
+    evidenceByStudent: new Map([
+      [
+        1,
+        [
+          {
+            id: 2,
+            narrative: 'Observed topology',
+            evaluation_type: 'DESCRIPTIVE',
+            observed_at: '2026-12-11',
+            numeric_score: null,
+          },
+        ],
+      ],
+    ]),
+    bulkSuccess: null,
+    setShowBulk: vi.fn(),
+    setBulkSuccess: vi.fn(),
+    setAddingFor: vi.fn(),
+  };
+  const link = {
+    id: 3,
+    learning_outcome: 4,
+    learning_outcome_description: outcome.description,
+    learning_outcome_code: 'NET',
+    evidence_count: 1,
+    covered: true,
+    notes: 'Existing notes',
+  };
+  mocks.parent = {
+    session,
+    links: [link],
+    filteredLinks: [link],
+    coveredCount: 1,
+    progress: 100,
+    withEvidenceCount: 1,
+    editingNotes: null,
+    filter: 'all',
+  };
+}
+it('shows completed observations directly with one outcome heading and attendance-aware counts despite stale recording intent', async () => {
+  fixture('COMPLETED');
+  mocks.page.showBulk = true;
+  mocks.page.addingFor = 1;
+  await act(async () => {
+    view = create(<CBCEvidenceEntryPage />);
+  });
+  expect(view.root.findAllByType('h1')).toHaveLength(1);
+  expect(view.root.findByType('h1').children.join('')).toBe('Create a physical network topology');
+  expect(text()).toContain('Observed topology');
+  expect(text()).toContain('participating learners observed');
+  expect(text()).not.toContain('Record performance');
+  expect(view.root.findAllByProps({ 'data-modal': 'bulk' })).toHaveLength(0);
+  expect(mocks.context.visibleActions.some((a: any) => a.label === 'Record learner evidence')).toBe(
+    false,
+  );
+  const back = view.root
+    .findAllByType('a')
+    .find((a) => a.props.href.startsWith('/cbc/teaching/sessions/80/outcomes'))!;
+  expect(new URL(back.props.href, 'https://test').searchParams.get('returnTo')).toBe(
+    '/sessions/80',
+  );
+});
+it('retains open class and individual recording actions', async () => {
+  fixture('IN_PROGRESS');
+  await act(async () => {
+    view = create(<CBCEvidenceEntryPage />);
+  });
+  expect(text()).toContain('Add another observation');
+  const bulk = view.root
+    .findAllByType('button')
+    .find((b) => b.children.includes('Add another observation'));
+  expect(bulk).toBeDefined();
+  await act(async () => bulk!.props.onClick());
+  expect(mocks.page.setShowBulk).toHaveBeenCalledWith(true);
+  const individual = view.root
+    .findAllByType('button')
+    .filter((b) => b.children.includes('Add another observation'))
+    .at(-1)!;
+  await act(async () => individual.props.onClick());
+  expect(mocks.page.setAddingFor).toHaveBeenCalledWith(1);
+});
+it('uses the lesson title and completed viewing links with readable notes and no write controls', async () => {
+  fixture('COMPLETED');
+  mocks.query = new URLSearchParams('returnTo=%2Fsessions%2F80');
+  await act(async () => {
+    view = create(<CBCSessionOutcomesPage />);
+  });
+  expect(view.root.findByType('h1').children.join('')).toBe('Actual lesson title');
+  expect(text()).toContain('Existing notes');
+  expect(text()).toContain('View evidence');
+  expect(text()).not.toContain('Edit notes');
+  expect(text()).not.toContain('Record performance');
+  expect(
+    view.root.findAllByType('button').some((b) => b.props['aria-label'] === 'Mark outcome taught'),
+  ).toBe(false);
+  const evidence = view.root.findAllByType('a').find((a) => a.props.href.includes('/4/evidence'))!;
+  const url = new URL(evidence.props.href, 'https://test');
+  expect(url.searchParams.has('action')).toBe(false);
+  expect(url.searchParams.get('returnTo')).toContain('/outcomes?returnTo=');
+  expect(mocks.context.nextSafeAction).toBeUndefined();
+});

@@ -127,3 +127,28 @@ in the task report; no guardrails or unrelated baseline files were changed.
 Full lint reports one existing react-hooks/globals error in
 useAcademic.operationalScope.test.tsx. Scoped ESLint and diff whitespace checks
 pass. No interactive browser run was performed.
+
+### Recorded evidence navigation and document layout
+
+The session extension now uses the existing session summary (one bounded request,
+no evidence-page scan) and links to the existing outcomes workspace with a local
+session return destination. The outcomes workspace uses the lesson title; its
+child uses the outcome description. Browser titles use the shared semantic title
+provider. Observations are visible immediately, with attendance-eligible counts
+and optional curriculum/nonparticipating details. Outcome filters describe record
+presence and taught coverage separately.
+
+Both surfaces require in-progress lifecycle and the server-projected
+viewer_actions.can_advance_teaching_record for recording controls and assistant
+actions. Completed viewing links omit mutation intent. Child links retain the
+parent URL and its originating-session return context; direct child URLs fall
+back through the parent to the session. Protected commands, bulk entry, follow-ups
+and closure checks retain their existing owners.
+
+Validation: 20 focused runtime/adapter tests passed; scoped ESLint passed. Full
+lint remains blocked by useAcademic.operationalScope.test.tsx react-hooks/globals;
+typecheck by the existing CbcReferencePagesEditor.test.tsx fixture type mismatch.
+Production build passed. Architecture stops at existing expired error-copy
+baselines. No browser runner/authenticated fixture was available, so actual
+responsive rendering, keyboard traversal and authenticated refresh remain
+unverified. No production data was changed.
