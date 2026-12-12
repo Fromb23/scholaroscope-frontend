@@ -54,6 +54,15 @@ describe('scheme application API', () => {
     });
   });
 
+  it('exports the explicitly selected application with blob handling', async () => {
+    const blob = new Blob(['document']);
+    get.mockResolvedValue({ data: blob, headers: { 'content-disposition': 'attachment; filename="class.docx"' } });
+    await expect(schemesAPI.downloadSchemeDocx(4, 9)).resolves.toEqual({ blob, fileName: 'class.docx' });
+    expect(get).toHaveBeenCalledWith('/schemes/4/export-docx/', {
+      responseType: 'blob', params: { application: 9 },
+    });
+  });
+
   it('detaches by application identity without deleting the scheme document', async () => {
     deleteRequest.mockResolvedValue({});
 
@@ -61,4 +70,13 @@ describe('scheme application API', () => {
 
     expect(deleteRequest).toHaveBeenCalledWith('/schemes/4/applications/9/');
   });
+});
+
+it('sends revision and operation identity with explicit lifecycle scope', async () => {
+  deleteRequest.mockResolvedValue({ data: { id: 4, revision: 3 } });
+  await schemesAPI.lifecycle(4, { action: 'remove_application', application: 9,
+    operation_id: 'remove-class', expected_revision: 2 });
+  expect(deleteRequest).toHaveBeenCalledWith('/schemes/4/applications/9/', { data: {
+    action: 'remove_application', application: 9, operation_id: 'remove-class', expected_revision: 2,
+  } });
 });

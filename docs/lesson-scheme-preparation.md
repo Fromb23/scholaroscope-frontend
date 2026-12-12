@@ -666,3 +666,62 @@ makes no provider calls. Backend fixture SQL/payload/equivalence measurements ar
 the owning backend document; no latency or production-capacity claim is made.
 Deploy backend first. Rollback is a paired code revert retaining receipts, jobs and
 academic history. No merge, deployment or production-data mutation was performed.
+
+
+## Application export integration checkpoint (2026-12-12)
+
+Detail downloads now send the selected application identity through the existing
+hook and typed adapter, retaining blob/error and filename handling. When the
+route omits application, the explicitly projected origin application is sent.
+The backend authorizes selection and owns content/reflection isolation and order.
+No UI redesign, model migration or teaching-history mutation is introduced.
+Deploy the backend export contract first. This checkpoint does not complete
+flexible-slot assignment or scheme/application lifecycle removal.
+
+Validation: 24 focused adapter/detail tests and scoped ESLint pass. TypeScript
+reports the four previously documented route-params/reference-editor test errors.
+Architecture passes boundary, thin-page and loading checks, then fails existing
+error-copy violations and expired baselines. No baseline was changed. Browser
+and complete workflow verification remain unperformed.
+
+The production build completed successfully (Turbopack). The separately run
+TypeScript check above still failed; no type-check baseline was weakened.
+
+
+## Flexible time and lifecycle actions (2026-12-12)
+
+This supersedes the export-only checkpoint. Unfilled positions say Unallocated
+teaching time with Assign content, link to canonical preparation with stable
+application/entry/week context, and allow the provider's compatible content
+choices. They do not display empty prepared-lesson fields. Filled positions show
+the actual content/preparation and count as allocated planned capacity; extra
+lessons remain separately labelled. Spare positions may remain unallocated.
+
+More exposes Remove from this class, Delete scheme and Archive scheme using
+server-owned capabilities and blocked reasons. Scope confirmations explain
+retained records and shared/archive scope. The existing protected command store
+retains operation/revision and exact application identity, fences workspace
+changes, and offers explicit recovery for ambiguous outcomes, including when
+a soft-deleted detail read returns not-found. No action automatically cancels
+teaching, clears evidence or recreates an origin application. Server rejection
+preserves local context and uses the existing page error surface.
+
+Deploy backend migration schemes.0011 and its API first, then this client.
+No new client reporting/state engine or redesign is introduced. Authenticated
+rendered desktop/mobile action discovery remains unverified without a connected
+browser; mounted tests do not establish visual or production verification.
+
+
+Final client validation: 49 tests across six focused suites pass, including
+flexible assignment navigation, selected downloads, durable lifecycle operation
+remount/replay and workspace fences. Scoped ESLint and production build pass.
+The separate TypeScript check reports the pre-existing CBC reference-editor test
+context cast; full ESLint fails on the unchanged useAcademic.operationalScope
+render-time assignment. Architecture passes boundary/pages/loading and then fails
+existing error-copy violations and expired baselines. No baseline was weakened.
+The backend owning document records fixture journey coverage and the unavailable
+MySQL/browser verification. There was no merge, deployment or production repair.
+
+The additional 17 canonical preparation component checks passed (66 focused
+client tests across seven suites in total). Final workspace fencing includes
+lifecycle completion navigation and page errors.

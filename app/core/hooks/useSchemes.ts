@@ -328,7 +328,7 @@ export function useSchemeDetail(schemeId: number | null, application?: string | 
     }
 
     try {
-      await schemesAPI.triggerSchemeDocxDownload(schemeId);
+      await schemesAPI.triggerSchemeDocxDownload(schemeId, application ?? scheme?.applications?.find((row) => row.is_origin)?.id);
     } catch (err) {
       throw new Error(
         resolveErrorMessage(err as ApiError, 'Could not download the scheme of work.'),
@@ -479,4 +479,12 @@ export function useSchemeTeachingDetails(schemeId: number | null, enabled: boole
       }
     },
   };
+}
+
+
+export function useSchemeLifecycle(id: number | null) {
+  return useProtectedCommand<import('@/app/core/types/schemes').SchemeCommand & {
+    action: 'remove_application' | 'delete' | 'archive'; application?: number;
+  }, { id: number; revision: number; action: string }>({ domain: 'scheme-lifecycle', recordId: id,
+    execute: (payload) => schemesAPI.lifecycle(id!, payload) });
 }

@@ -130,3 +130,15 @@ it('uses completed wording only for confirmed delivery in the selected class', a
   expect(view.root.findByType('a').children).toEqual(['View completed lesson']);
   await act(async () => view.unmount());
 });
+
+it('labels unallocated time as assigning content through canonical preparation', async () => {
+  let view!: ReactTestRenderer;
+  await act(async () => { view = create(createElement(PrepareEntryLesson, {
+    scheme, application, entry: { ...entry, curriculum_metadata: { flexible: true } },
+  })); });
+  const link = view.root.findByType('a');
+  expect(link.children).toEqual(['Assign content']);
+  expect(link.props.href).toContain('scheme_entry=12');
+  expect(link.props.href).toContain('scheme_application=22');
+  await act(async () => view.unmount());
+});

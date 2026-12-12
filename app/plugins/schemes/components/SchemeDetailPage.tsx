@@ -31,6 +31,7 @@ import { useAssistantPageContext } from '@/app/core/components/assistant/useAssi
 import { isSafeNextPath, parseAppDestination } from '@/app/core/auth/navigation';
 import {
   useSchemeDetail,
+  useSchemeLifecycle,
   useSchemeSharing,
   useSchemeTeachingDetails,
 } from '@/app/core/hooks/useSchemes';
@@ -294,6 +295,7 @@ export function SchemeDetailPage() {
     downloadSchemeDocx,
   } = useSchemeDetail(schemeId, searchParams.get('application'));
 
+  const lifecycleCommand = useSchemeLifecycle(schemeId);
   const teaching = useSchemeTeachingDetails(
     schemeId,
     Boolean(scheme?.can_edit && !scheme?.is_historical && !scheme?.approved_revision),
@@ -421,6 +423,15 @@ export function SchemeDetailPage() {
     : null;
 
   const router = useRouter();
+  const confirmLifecycle = async () => {
+    const authority = captureWorkspaceAuthority(activeOrg?.id);
+    try {
+      const result = await lifecycleCommand.resolvePendingOperation();
+      if (result && isWorkspaceAuthorityCurrent(authority)) router.push('/schemes');
+    } catch (failure) {
+      if (isWorkspaceAuthorityCurrent(authority)) setActionError(resolveErrorMessage(failure, 'The original scheme action could not be confirmed.'));
+    }
+  };
   const serverTitle = scheme?.title;
   const titleScope = JSON.stringify([schemeId, activeOrg?.id, user?.id, workspaceGeneration]);
   const [establishedTitle, setEstablishedTitle] = useState({
@@ -649,6 +660,16 @@ export function SchemeDetailPage() {
   }
 
   if (error || !scheme) {
+    if (lifecycleCommand.hasPendingOperation) return (
+      <div className="space-y-3 rounded-lg border theme-border p-4">
+        <p role="status">The scheme may have been removed by your original request. Confirm its result before taking another action.</p>
+        {actionError ? <p role="alert">{actionError}</p> : null}
+        <Button onClick={() => void confirmLifecycle()}>
+          Confirm original action
+        </Button>
+        <Link href="/schemes">Back to schemes</Link>
+      </div>
+    );
     return (
       <ErrorState message={error ?? 'This scheme of work could not be found.'} fullScreen={false} />
     );
@@ -698,6 +719,14 @@ export function SchemeDetailPage() {
 
   return (
     <div className="min-w-0 space-y-4 pb-24 lg:pb-12">
+      {lifecycleCommand.hasPendingOperation ? (
+        <div role="status" className="rounded-lg border theme-border p-3">
+          A scheme action needs confirmation. Resolve the original request before starting another.
+          <Button onClick={() => void confirmLifecycle()}>
+            Confirm original action
+          </Button>
+        </div>
+      ) : null}
       <div className="flex flex-wrap items-center gap-3">
         <Link href={safeReturnTo ?? '/schemes'}>
           <Button type="button" variant="secondary" size="sm">
@@ -784,8 +813,8 @@ export function SchemeDetailPage() {
               <h1 className="min-w-0 break-words text-2xl font-bold leading-tight tracking-tight theme-text lg:text-3xl">
                 {scheme.title}
               </h1>
-              <Badge variant={scheme.is_historical ? 'warning' : 'success'}>
-                {scheme.status_display}
+              <Badge variant={scheme.is_historical || scheme.archived_at ? 'warning' : 'success'}>
+                {scheme.archived_at ? 'Archived' : scheme.status_display}
               </Badge>
             </div>
             <p className="text-sm theme-subtle">
@@ -808,6 +837,26 @@ export function SchemeDetailPage() {
             <ActionMenu
               ariaLabel="More scheme actions"
               items={[
+                ...(['remove_application', 'delete', 'archive'] as const).map((action) => {
+                  const capability = scheme.lifecycle?.[action];
+                  return {
+                    label: (action === 'remove_application' ? 'Remove from this class' : action === 'delete' ? 'Delete scheme' : 'Archive scheme') + (capability?.blocked_reason ? `: ${capability.blocked_reason}` : ''),
+                    disabled: !capability?.allowed || lifecycleCommand.hasPendingOperation,
+                    onSelect: () => {
+                      const message = action === 'remove_application'
+                        ? 'Remove this scheme from the selected class? Preparations, sessions, reflections and evidence remain retained. Other classes keep their scheme.'
+                        : action === 'delete'
+                          ? 'Remove this unused scheme from active lists? Its planning structure and audit records will be retained.'
+                          : 'Archive this shared scheme for all participating classes? Records remain readable, but new teaching work will be blocked.';
+                      if (!window.confirm(message)) return;
+                      const authority = captureWorkspaceAuthority(activeOrg?.id);
+                      void lifecycleCommand.submit((operation_id) => ({ operation_id, expected_revision: scheme.revision,
+                        action, application: action === 'remove_application' ? selectedApplication?.id : undefined }))
+                        .then(() => { if (isWorkspaceAuthorityCurrent(authority)) router.push('/schemes'); })
+                        .catch((error) => { if (isWorkspaceAuthorityCurrent(authority)) setActionError(resolveErrorMessage(error, 'The scheme action could not be completed. Refresh and try again.')); });
+                    },
+                  };
+                }),
                 {
                   label: 'Version history',
                   onSelect: () => {
@@ -1131,7 +1180,7 @@ export function SchemeDetailPage() {
                           <p>
                             {
                               weekEntries.filter(
-                                (entry) => !entry.curriculum_metadata?.supplementary,
+                                (entry) => !entry.curriculum_metadata?.supplementary && !entry.curriculum_metadata?.flexible,
                               ).length
                             }{' '}
                             planned lessons &middot;{' '}
@@ -1140,7 +1189,8 @@ export function SchemeDetailPage() {
                                 (entry) => entry.curriculum_metadata?.supplementary,
                               ).length
                             }{' '}
-                            additional lessons
+                            additional lessons &middot;{' '}
+                            {weekEntries.filter((entry) => entry.curriculum_metadata?.flexible).length} unallocated slots
                           </p>
                         </div>
                       </div>
@@ -1264,7 +1314,7 @@ export function SchemeDetailPage() {
                                           {entry.preparation?.lesson_plan?.title ||
                                             entry.sub_strand ||
                                             entry.strand ||
-                                            `Lesson ${entry.lesson}`}
+                                            (entry.curriculum_metadata?.flexible ? "Unallocated teaching time" : `Lesson ${entry.lesson}`)}
                                         </span>
                                         <span className="block break-words text-sm theme-subtle">
                                           {[entry.strand, entry.sub_strand]
@@ -1301,7 +1351,7 @@ export function SchemeDetailPage() {
                                           ' ',
                                         ) ||
                                           (entry.preparation?.state === 'available'
-                                            ? 'Not prepared'
+                                            ? entry.curriculum_metadata?.flexible ? 'Unallocated' : 'Not prepared'
                                             : 'Unavailable')}
                                       </Badge>
                                     </div>
@@ -1321,7 +1371,10 @@ export function SchemeDetailPage() {
                                       ) : null}
                                     </div>
                                   </div>
-                                  {showTeacherFields ? (
+                                  {showTeacherFields && entry.curriculum_metadata?.flexible ? (
+                                    <p className="mt-3 text-sm theme-subtle">This teaching time is available. Assign content when needed; spare time can remain unallocated.</p>
+                                  ) : null}
+                                  {showTeacherFields && !entry.curriculum_metadata?.flexible ? (
                                     <div
                                       id={`entry-${entry.id}`}
                                       className="mt-3 border-t theme-border pt-3"

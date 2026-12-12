@@ -133,6 +133,7 @@ export interface SchemeGenerationJob {
 }
 
 export interface SchemeEntry {
+    source_slot?: number | null;
     missing_teaching_fields?: string[];
     can_enrich_teaching_details?: boolean;
     teaching_details_blocked_reason?: string | null;
@@ -181,6 +182,9 @@ export interface SchemeWeek {
 }
 
 export interface SchemeOfWork {
+    archived_at?: string | null;
+    deleted_at?: string | null;
+    lifecycle?: Partial<Record<'remove_application' | 'delete' | 'archive', { allowed: boolean; blocked_reason: string | null }>> | null;
     calendar_weeks?: { id: number; start_date: string; end_date: string; is_current: boolean; can_prepare: boolean; explanation: string }[];
     can_edit?: boolean;
     can_approve?: boolean;

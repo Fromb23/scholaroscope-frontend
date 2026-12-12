@@ -1,4 +1,4 @@
-﻿import { createElement } from 'react';
+import { createElement } from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { SchemeDetailPage } from './SchemeDetailPage';
@@ -56,6 +56,7 @@ vi.mock('@/app/core/hooks/useSchemes', () => ({
     updateEntry: state.updateEntry,
     updateWeek: state.updateWeek,
   }),
+  useSchemeLifecycle: () => ({ hasPendingOperation: false, submit: vi.fn(), resolvePendingOperation: vi.fn() }),
   useSchemeSharing: () => ({ targets: {} }),
   useSchemeTeachingDetails: () => state.teaching,
 }));
@@ -554,5 +555,15 @@ it('keeps the bottom save action pending and preserves the draft after a rejecte
   });
   expect(view.root.findAllByType('textarea')[0].props.value).toBe('Keep after conflict');
   expect(button('Save changes').props.disabled).toBe(false);
+  await act(async () => view.unmount());
+});
+
+it('shows unallocated time and a canonical Assign content action', async () => {
+  state.scheme.entries = [{ id: 12, scheme: 3, week: 7, lesson: 1,
+    curriculum_metadata: { flexible: true }, preparation: { state: 'available', lesson_plan: null } }];
+  let view!: ReactTestRenderer;
+  await act(async () => { view = create(createElement(SchemeDetailPage)); });
+  expect(JSON.stringify(view.toJSON())).toContain('Unallocated teaching time');
+  expect(view.root.findAllByType('a').filter((link) => link.children.join('') === 'Assign content')).toHaveLength(1);
   await act(async () => view.unmount());
 });
