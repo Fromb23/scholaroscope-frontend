@@ -93,6 +93,12 @@ it('renders the full title, selected week, one canonical action and no initial r
   expect(view.root.findAllByType('h1')).toHaveLength(1);
   expect(view.root.findByType('h1').children).toEqual([state.scheme.title]);
   expect(view.root.findAllByType('aside')).toHaveLength(0);
+  expect(view.root.findAllByType('textarea')).toHaveLength(0);
+  expect(
+    view.root.findAllByType('button').find((b) => b.props['aria-controls'] === 'entry-12')!.props[
+      'aria-expanded'
+    ],
+  ).toBe(false);
   expect(
     view.root.findAllByType('a').filter((a) => a.children.join('') === 'Prepare lesson'),
   ).toHaveLength(1);
@@ -120,6 +126,13 @@ it('restores a requested entry and retains dirty fields after collapse', async (
   const disclosure = () =>
     view.root.findAllByType('button').find((b) => b.props['aria-controls'] === 'entry-12')!;
   expect(disclosure().props['aria-expanded']).toBe(true);
+  expect(view.root.findAllByType('textarea')).toHaveLength(0);
+  await act(async () =>
+    view.root
+      .findAllByType('button')
+      .find((b) => b.children.join('') === 'Edit teacher draft fields')!
+      .props.onClick(),
+  );
   const field = view.root.findAllByType('textarea')[0];
   await act(async () => field.props.onChange({ target: { value: 'Retain my draft' } }));
   await act(async () => disclosure().props.onClick());
