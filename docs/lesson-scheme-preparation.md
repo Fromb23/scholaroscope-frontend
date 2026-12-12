@@ -436,3 +436,38 @@ findings and expired baselines. No checks were bypassed. No connected browser
 session or installed browser automation package was available; desktop/narrow
 rendering and native keyboard activation remain unverified. No production writes,
 merge or deployment were performed.
+
+## Compact scheme detail presentation (December 2026)
+
+The saved title and lifecycle now use a semantic header. Scheme totals are inside
+Scheme details; class selection retains the application URL and single-class text.
+Selected-week navigation leads directly to divided lesson rows. Entry disclosures
+retain local drafts when collapsed and expose their dirty marker. Preparation
+renders one canonical action without repeating the title. Completed-action wording
+requires selected-class confirmed taught coverage; USED/ARCHIVED alone does not
+prove delivery. Inapplicable entries are excluded from the selected-week list.
+Reflection help appears with the expanded reflection, scoped to selected context.
+
+More opens explicit revision or history views. A visited review stays mounted while
+hidden so returning to lessons or switching modes retains the revision draft.
+The existing capability gates, pending recovery, preservation confirmation and
+mutation/refetch handlers remain in the owning panel. No backend contracts, week
+allocation, capacity, query infrastructure or mutation endpoints changed. Initial
+render no longer mounts the review hooks; opening More itself does not write.
+Rollback is a frontend revert and must preserve stored teacher drafts and receipts.
+
+Validation: 65 scheme tests across 16 suites pass, including mounted page coverage
+for header/title, boundaries, URL restoration, class switching, entry expansion,
+dirty collapse, historical controls and inapplicable entries. Scoped lint and diff
+checks pass. Full lint reports the existing useAcademic.operationalScope.test.tsx
+render-assignment error. TypeScript reports the same three generated route params
+errors and CbcReferencePagesEditor fixture cast. Webpack compiled in 37.4 seconds,
+then failed on the existing CBC outcomes/add route params contract. Architecture
+passes boundaries/pages/loading then stops on existing expired error-copy baselines;
+plugin boundaries pass; workspace check reports existing expired baselines and the
+admin/instructors finding. No exceptions or checks were weakened.
+
+No connected browser/document session was available. The mockup attachment was not
+present in the task context; the written hierarchy governed implementation. Actual
+1366x768 and narrow viewport fit, focus interaction and authenticated rendered
+journeys remain unverified. Mounted component tests do not establish visual parity.
