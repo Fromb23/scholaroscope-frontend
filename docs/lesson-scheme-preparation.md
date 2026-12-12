@@ -666,3 +666,23 @@ makes no provider calls. Backend fixture SQL/payload/equivalence measurements ar
 the owning backend document; no latency or production-capacity claim is made.
 Deploy backend first. Rollback is a paired code revert retaining receipts, jobs and
 academic history. No merge, deployment or production-data mutation was performed.
+
+
+## Application export integration checkpoint (2026-12-12)
+
+Detail downloads now send the selected application identity through the existing
+hook and typed adapter, retaining blob/error and filename handling. When the
+route omits application, the explicitly projected origin application is sent.
+The backend authorizes selection and owns content/reflection isolation and order.
+No UI redesign, model migration or teaching-history mutation is introduced.
+Deploy the backend export contract first. This checkpoint does not complete
+flexible-slot assignment or scheme/application lifecycle removal.
+
+Validation: 24 focused adapter/detail tests and scoped ESLint pass. TypeScript
+reports the four previously documented route-params/reference-editor test errors.
+Architecture passes boundary, thin-page and loading checks, then fails existing
+error-copy violations and expired baselines. No baseline was changed. Browser
+and complete workflow verification remain unperformed.
+
+The production build completed successfully (Turbopack). The separately run
+TypeScript check above still failed; no type-check baseline was weakened.

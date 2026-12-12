@@ -328,7 +328,7 @@ export function useSchemeDetail(schemeId: number | null, application?: string | 
     }
 
     try {
-      await schemesAPI.triggerSchemeDocxDownload(schemeId);
+      await schemesAPI.triggerSchemeDocxDownload(schemeId, application ?? scheme?.applications?.find((row) => row.is_origin)?.id);
     } catch (err) {
       throw new Error(
         resolveErrorMessage(err as ApiError, 'Could not download the scheme of work.'),
