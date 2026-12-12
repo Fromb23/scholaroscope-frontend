@@ -112,6 +112,14 @@ export function CBCEvidenceEntryPage() {
         { notice: 'lesson-closed' }
     );
 
+    const disclosureKey = sessionId + ':' + learningOutcomeId;
+    const [expandedRecord, setExpandedRecord] = useState<string | null>(null);
+    const [previousDisclosureKey, setPreviousDisclosureKey] = useState(disclosureKey);
+    if (previousDisclosureKey !== disclosureKey) {
+        setPreviousDisclosureKey(disclosureKey);
+        setExpandedRecord(null);
+    }
+    const observationsExpanded = expandedRecord === disclosureKey;
     const [completionPending, setCompletionPending] = useState(false);
     const [completionError, setCompletionError] = useState<string | null>(null);
     const [workflowNotice, setWorkflowNotice] = useState<WorkflowNotice | null>(null);
@@ -176,8 +184,9 @@ export function CBCEvidenceEntryPage() {
 
     const continueRecordingEvidence = useCallback(() => {
         setCompletionError(null);
+        setExpandedRecord(disclosureKey);
         scrollToObservations();
-    }, [scrollToObservations]);
+    }, [scrollToObservations, disclosureKey]);
 
 
     const handleEndSession = useCallback(async () => {
@@ -369,13 +378,14 @@ export function CBCEvidenceEntryPage() {
 
             <header className="space-y-2">
                 <h1 className="break-words text-2xl font-bold theme-text">{page.outcome.description}</h1>
-                <p className="text-sm theme-muted">{page.session.title?.trim() || 'Lesson'} ? {page.session.cohort_name} ? {page.session.session_date}</p>
-                <details className="text-sm theme-muted"><summary className="cursor-pointer">Curriculum details</summary>{page.outcome.code} ? {page.outcome.strand_name} ? {page.outcome.sub_strand_name}</details>
+                <p className="text-sm theme-muted">{[page.session.title?.trim() || 'Lesson', page.session.cohort_name, page.session.session_date].filter(Boolean).join(' · ')}</p>
+                <details className="text-sm theme-muted"><summary className="cursor-pointer">Curriculum details</summary>{[page.outcome.code, page.outcome.strand_name, page.outcome.sub_strand_name].filter(Boolean).join(' · ')}</details>
             </header>
             <div id="learning-observations-section">
                 <Card className="overflow-hidden p-0">
                     <h2 className="text-lg font-semibold theme-text">Recorded observations</h2>
-                    {!page.isEvidencePanelLoading && !page.learnersError && !page.evidenceError ? <p className="text-sm theme-muted">{eligibleWithEvidenceCount} of {eligibleLearnerCount} participating learners observed ? {page.ineligibleLearners.length} not participating{page.unmarkedLearners.length > 0 ? ` ? ${page.unmarkedLearners.length} attendance unmarked` : ''}</p> : null}
+                    <Button type="button" size="sm" variant="ghost" aria-expanded={observationsExpanded} aria-controls="recorded-observation-rows" onClick={() => setExpandedRecord(observationsExpanded ? null : disclosureKey)}>{observationsExpanded ? 'Hide observations' : 'Show observations'}</Button>
+                    {!page.isEvidencePanelLoading && !page.learnersError && !page.evidenceError ? <p className="text-sm theme-muted">{eligibleWithEvidenceCount} of {eligibleLearnerCount} participating learners observed · {page.ineligibleLearners.length} not participating{page.unmarkedLearners.length > 0 ? ` · ${page.unmarkedLearners.length} attendance unmarked` : ''}</p> : null}
                     <div className="space-y-4 border-t px-5 py-4 theme-border">
                         {page.hasBlockingAttendance && sessionStatus !== 'COMPLETED' ? (
                             <div className="theme-warning-surface rounded-lg p-4">
@@ -437,7 +447,7 @@ export function CBCEvidenceEntryPage() {
                                                 </div>
                                             </Card>
                                         ) : null}
-                                        <div className="divide-y theme-border">
+                                        <div id="recorded-observation-rows" key={disclosureKey} hidden={!observationsExpanded} className="divide-y theme-border">
                                             {page.eligibleWithoutEvidence.length > 0 ? (
                                                 <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
                                                     Not yet observed ({page.eligibleWithoutEvidence.length})

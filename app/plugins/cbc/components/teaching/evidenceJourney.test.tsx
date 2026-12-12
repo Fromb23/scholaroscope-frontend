@@ -2,15 +2,22 @@
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, expect, it, vi } from 'vitest';
 import { CBCEvidenceEntryPage } from './CBCEvidenceEntryPage';
+import { CBCSessionLearnersPage } from './CBCSessionLearnersPage';
 import { CBCSessionOutcomesPage } from './CBCSessionOutcomesPage';
 const mocks = vi.hoisted(() => ({
   page: {} as any,
   parent: {} as any,
   query: new URLSearchParams('action=record-evidence'),
   context: {} as any,
+  params: { sessionId: '80', learningOutcomeId: '4' },
+}));
+vi.mock('@/app/plugins/cbc/hooks/useCBC', () => ({
+  useTeachingSession: () => ({ data: mocks.page.session }),
+  useSessionLearners: () => ({ data: [{ id: 1, first_name: 'Ada', session_evidence_count: 2 }, { id: 2, first_name: 'Ben', session_evidence_count: 0 }] }),
+  useOutcomeSessions: () => ({ data: [{ learning_outcome: 4 }] }),
 }));
 vi.mock('next/navigation', () => ({
-  useParams: () => ({ sessionId: '80', learningOutcomeId: '4' }),
+  useParams: () => mocks.params,
   useSearchParams: () => mocks.query,
   useRouter: () => ({ push: vi.fn() }),
 }));
@@ -46,6 +53,7 @@ let view: ReactTestRenderer;
 const text = () => JSON.stringify(view.toJSON());
 afterEach(async () => {
   await act(async () => view?.unmount());
+  mocks.params = { sessionId: '80', learningOutcomeId: '4' };
   mocks.query = new URLSearchParams('action=record-evidence');
 });
 function fixture(status: string) {
@@ -116,7 +124,7 @@ function fixture(status: string) {
     filter: 'all',
   };
 }
-it('shows completed observations directly with one outcome heading and attendance-aware counts despite stale recording intent', async () => {
+it('keeps completed observations collapsed with one outcome heading and attendance-aware counts despite stale recording intent', async () => {
   fixture('COMPLETED');
   mocks.page.showBulk = true;
   mocks.page.addingFor = 1;
@@ -125,7 +133,14 @@ it('shows completed observations directly with one outcome heading and attendanc
   });
   expect(view.root.findAllByType('h1')).toHaveLength(1);
   expect(view.root.findByType('h1').children.join('')).toBe('Create a physical network topology');
+  expect(view.root.findByProps({ id: 'recorded-observation-rows' }).props.hidden).toBe(true);
+  const disclosure = view.root.findByProps({ 'aria-controls': 'recorded-observation-rows', 'aria-expanded': false });
+  await act(async () => disclosure.props.onClick());
+  expect(view.root.findByProps({ id: 'recorded-observation-rows' }).props.hidden).toBe(false);
   expect(text()).toContain('Observed topology');
+  await act(async () => view.root.findByProps({ 'aria-expanded': true }).props.onClick());
+  expect(view.root.findByProps({ id: 'recorded-observation-rows' }).props.hidden).toBe(true);
+  expect(text()).not.toContain(' ? ');
   expect(text()).toContain('participating learners observed');
   expect(text()).not.toContain('Record performance');
   expect(view.root.findAllByProps({ 'data-modal': 'bulk' })).toHaveLength(0);
@@ -177,4 +192,40 @@ it('uses the lesson title and completed viewing links with readable notes and no
   expect(url.searchParams.has('action')).toBe(false);
   expect(url.searchParams.get('returnTo')).toContain('/outcomes?returnTo=');
   expect(mocks.context.nextSafeAction).toBeUndefined();
+});
+
+it('resets disclosure when outcome or session changes and preserves editor state on toggle', async () => {
+  fixture('IN_PROGRESS');
+  mocks.page.addingFor = 1;
+  await act(async () => { view = create(<CBCEvidenceEntryPage />); });
+  await act(async () => view.root.findByProps({ 'aria-expanded': false }).props.onClick());
+  await act(async () => view.root.findByProps({ 'aria-expanded': true }).props.onClick());
+  expect(mocks.page.setAddingFor).not.toHaveBeenCalled();
+  for (const params of [{ sessionId: '80', learningOutcomeId: '5' }, { sessionId: '81', learningOutcomeId: '5' }, { sessionId: '80', learningOutcomeId: '4' }]) {
+    mocks.params = params;
+    await act(async () => view.update(<CBCEvidenceEntryPage />));
+    expect(view.root.findByProps({ id: 'recorded-observation-rows' }).props.hidden).toBe(true);
+    await act(async () => view.root.findByProps({ 'aria-expanded': false }).props.onClick());
+  }
+});
+
+it('renders one compact learner summary with unchanged independent counts and actual title', async () => {
+  fixture('COMPLETED');
+  await act(async () => { view = create(<CBCSessionLearnersPage />); });
+  expect(view.root.findByType('h1').children.join('')).toBe('Actual lesson title');
+  const summary = view.root.findAllByType('p').filter(p => p.children.join('').includes('performance records'));
+  expect(summary).toHaveLength(1);
+  expect(summary[0].children.join('')).toBe('2 participating learners \u00b7 1 observed \u00b7 2 performance records');
+  expect(text()).not.toContain('Total participating learners');
+  expect(text()).not.toContain(' ? ');
+  expect(text()).toContain('View performance');
+  expect(view.root.findAllByType('span').filter(s => s.children.includes('COMPLETED'))).toHaveLength(1);
+});
+it('keeps actionable evidence failures visible while collapsed', async () => {
+  fixture('COMPLETED');
+  mocks.page.evidenceError = 'Request failed';
+  await act(async () => { view = create(<CBCEvidenceEntryPage />); });
+  expect(view.root.findByProps({ role: 'alert' })).toBeDefined();
+  expect(view.root.findByProps({ 'aria-expanded': false }).type).toBeDefined();
+  expect(text()).not.toContain('participating learners observed');
 });

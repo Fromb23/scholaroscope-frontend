@@ -235,3 +235,13 @@ it('requires a fresh explicit completion action after saving workflow records', 
   expect(source()).toContain('explicitClosureIntent && latestClosureState.ready && isInProgress');
   expect(source()).not.toContain('closureIntentRef.current');
 });
+
+it('removes the scheduling disclosure while retaining operational start guidance and lifecycle actions', () => {
+  const component = source();
+  expect(component).not.toContain('Scheduling details');
+  expect(component).toContain('<SessionMetadataLines context={[session.cohort_name, session.subject_name, lessonDateLabel]} details={[lessonTimeLabel, session.venue, session.term_name, session.session_type_display]} />');
+  expect(component).toContain('{startAvailabilityMessage ? (');
+  expect(component).toContain('You can start it from');
+  expect(component).toContain('Reschedule lesson');
+  expect(component).toContain('Ask admin about attendance');
+});

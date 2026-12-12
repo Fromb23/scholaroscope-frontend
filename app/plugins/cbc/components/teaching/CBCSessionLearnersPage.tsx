@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useMemo } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { BookOpen, FileText, Target, Users } from 'lucide-react';
+import { FileText, Target, Users } from 'lucide-react';
 import { useAssistantPageContext } from '@/app/core/components/assistant/useAssistantPageContext';
 import {
   useTeachingSession,
@@ -20,7 +20,6 @@ import {
 } from '@/app/plugins/cbc/components/CBCComponents';
 import { Card } from '@/app/components/ui/Card';
 import { Button } from '@/app/components/ui/Button';
-import { Badge } from '@/app/components/ui/Badge';
 
 export function CBCSessionLearnersPage() {
   const { sessionId: raw } = useParams<{ sessionId: string }>();
@@ -188,62 +187,15 @@ export function CBCSessionLearnersPage() {
       />
       <CBCTeachingSessionNav sessionId={sessionId} active="learners" lessonHref={lessonHref} />
 
-      <Card>
-        <div className="flex flex-col sm:flex-row items-start gap-4">
-          <div className="theme-border theme-surface-elevated rounded-xl border p-3 shrink-0">
-            <BookOpen className="h-7 w-7 text-purple-600" />
-          </div>
-          <div className="flex-1">
-            <div className="flex items-center gap-3 flex-wrap mb-1">
-              <h1 className="text-xl font-bold theme-text">{session.subject_name ?? 'Lesson'}</h1>
-              <SessionStatusBadge status={session.status} />
-            </div>
-            <p className="theme-muted mb-2">{session.cohort_name}</p>
-            <p className="text-sm theme-muted mb-2">
-              Learners shown here reflect the session&apos;s active participation scope.
-            </p>
-            <div className="flex items-center gap-4 text-sm theme-muted flex-wrap">
-              <span>
-                {new Date(session.session_date).toLocaleDateString('en-GB', {
-                  weekday: 'long',
-                  day: 'numeric',
-                  month: 'long',
-                  year: 'numeric',
-                })}
-              </span>
-              <div className="flex items-center gap-2">
-                <Badge variant="blue" size="sm">
-                  {links.length} learning goal{links.length !== 1 ? 's' : ''}
-                </Badge>
-                <Badge variant="purple" size="sm">
-                  {learners.length} learners
-                </Badge>
-              </div>
-            </div>
-          </div>
+      <header className="space-y-2">
+        <p className="text-sm theme-muted">Learners</p>
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="break-words text-2xl font-bold theme-text">{session.title?.trim() || 'Lesson'}</h1>
+          <SessionStatusBadge status={session.status} />
         </div>
-      </Card>
-
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        {[
-          {
-            label: 'Total participating learners',
-            value: learners.length,
-            color: 'text-purple-600',
-          },
-          { label: 'Observed', value: learnersWithEvidence, color: 'text-emerald-600' },
-          {
-            label: 'Performance Records',
-            value: learners.reduce((sum, learner) => sum + learner.session_evidence_count, 0),
-            color: 'text-blue-600',
-          },
-        ].map((stat) => (
-          <Card key={stat.label} className="text-center">
-            <div className={`text-3xl font-bold ${stat.color}`}>{stat.value}</div>
-            <div className="mt-1 text-sm theme-muted">{stat.label}</div>
-          </Card>
-        ))}
-      </div>
+        <p className="text-sm theme-muted">{[session.cohort_name, session.subject_name, new Date(session.session_date).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })].filter(Boolean).join(' · ')}</p>
+        {!learnersLoading && <p className="text-sm theme-muted">{learners.length} participating learners · {learnersWithEvidence} observed · {learners.reduce((sum, learner) => sum + learner.session_evidence_count, 0)} performance records</p>}
+      </header>
 
       <Card>
         <div className="mb-5">
