@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import {
     AlertCircle,
+    ChevronDown,
     Layers,
     ShieldAlert,
 } from 'lucide-react';
@@ -382,11 +383,17 @@ export function CBCEvidenceEntryPage() {
                 <details className="text-sm theme-muted"><summary className="cursor-pointer">Curriculum details</summary>{[page.outcome.code, page.outcome.strand_name, page.outcome.sub_strand_name].filter(Boolean).join(' · ')}</details>
             </header>
             <div id="learning-observations-section">
-                <Card className="overflow-hidden p-0">
-                    <h2 className="text-lg font-semibold theme-text">Recorded observations</h2>
-                    <Button type="button" size="sm" variant="ghost" aria-expanded={observationsExpanded} aria-controls="recorded-observation-rows" onClick={() => setExpandedRecord(observationsExpanded ? null : disclosureKey)}>{observationsExpanded ? 'Hide observations' : 'Show observations'}</Button>
-                    {!page.isEvidencePanelLoading && !page.learnersError && !page.evidenceError ? <p className="text-sm theme-muted">{eligibleWithEvidenceCount} of {eligibleLearnerCount} participating learners observed · {page.ineligibleLearners.length} not participating{page.unmarkedLearners.length > 0 ? ` · ${page.unmarkedLearners.length} attendance unmarked` : ''}</p> : null}
+                <Card className="overflow-hidden" style={{ padding: 0 }}>
+                    <h2>
+                        <button type="button" className="theme-focus-ring flex w-full items-center gap-3 px-5 py-3 text-left" aria-expanded={observationsExpanded} aria-controls="recorded-observation-rows" onClick={() => setExpandedRecord(observationsExpanded ? null : disclosureKey)}>
+                            <span className="font-semibold theme-text">Recorded observations</span>
+                            <span className="text-xs theme-muted">{page.learnersError || page.evidenceError ? 'Unable to load observations' : page.isEvidencePanelLoading ? 'Loading observations...' : `${eligibleWithEvidenceCount} observed`}</span>
+                            <ChevronDown aria-hidden="true" className={`ml-auto h-4 w-4 shrink-0 transition-transform ${observationsExpanded ? 'rotate-180' : ''}`} />
+                        </button>
+                    </h2>
+                    <div id="recorded-observation-rows" hidden={!observationsExpanded}>
                     <div className="space-y-4 border-t px-5 py-4 theme-border">
+                        {!page.isEvidencePanelLoading && !page.learnersError && !page.evidenceError ? <p className="text-sm theme-muted">{eligibleWithEvidenceCount} of {eligibleLearnerCount} participating learners observed &middot; {page.ineligibleLearners.length} not participating{page.unmarkedLearners.length > 0 ? ` \u00b7 ${page.unmarkedLearners.length} attendance unmarked` : ''}</p> : null}
                         {page.hasBlockingAttendance && sessionStatus !== 'COMPLETED' ? (
                             <div className="theme-warning-surface rounded-lg p-4">
                                 <div className="flex items-start gap-3">
@@ -447,7 +454,7 @@ export function CBCEvidenceEntryPage() {
                                                 </div>
                                             </Card>
                                         ) : null}
-                                        <div id="recorded-observation-rows" key={disclosureKey} hidden={!observationsExpanded} className="divide-y theme-border">
+                                        <div key={disclosureKey} className="divide-y theme-border">
                                             {page.eligibleWithoutEvidence.length > 0 ? (
                                                 <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
                                                     Not yet observed ({page.eligibleWithoutEvidence.length})
@@ -522,6 +529,7 @@ export function CBCEvidenceEntryPage() {
                                 )}
                             </>
                         )}
+                    </div>
                     </div>
                 </Card>
             </div>

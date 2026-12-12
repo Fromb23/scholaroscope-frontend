@@ -401,3 +401,38 @@ performance improvement or capacity claim is made.
 The browser fixture also verifies unsaved Learning Experiences survives navigation
 from week 3 to week 2 and back. Scheme textarea labels now bind to stable input
 IDs for keyboard/screen-reader access. Six final backend placement tests pass.
+
+
+## Linked lesson navigation and observation disclosure
+
+Preparation detail now checks the persisted session ID through the existing
+session-detail hook and shows a compact View lesson link after access resolves,
+regardless of preparation or session lifecycle. It preserves a validated return
+URL. Missing linkage, pending access, denial and failed reads have distinct copy;
+failed access checks offer retry. The backend LessonPlan.session relationship is
+one-to-one, so multiple linked sessions are not representable by this contract.
+No backend projection or migration is necessary. This adds one exact session
+read per mounted linked preparation, with no session-list scan or write.
+
+The outcome evidence page uses one native button disclosure for its entire
+Recorded observations body, including learner records, attendance context,
+pending recovery and nonparticipating learners. It starts collapsed and resets
+when session/outcome changes. The hidden body remains mounted to retain editor
+state; collapse does not invoke reset or discard pending operations. Completed
+lessons retain read-only rows even with recording query parameters. The compact
+preview distinguishes loading/failure from zero evidence. Existing pagination
+adapters and recording authority remain unchanged. Rollback is a frontend revert.
+
+Validation: 55 tests in seven focused suites pass, including mounted linked-session
+navigation for differing IDs and all three statuses, missing/denied/failed linkage,
+real evidence expansion, complete-body hiding, draft retention, pending recovery,
+completed-query protections and pagination. Changed-file ESLint and diff checks
+pass. Full lint fails in the unchanged useAcademic.operationalScope test at line 33
+(react-hooks/globals). Typecheck reports the existing three generated route params
+errors and CbcReferencePagesEditor.test fixture context cast. Webpack compiles in
+67 seconds, then fails the existing CBC outcomes/add params check. Architecture
+passes boundaries, thin pages and loading before failing existing error-copy
+findings and expired baselines. No checks were bypassed. No connected browser
+session or installed browser automation package was available; desktop/narrow
+rendering and native keyboard activation remain unverified. No production writes,
+merge or deployment were performed.
