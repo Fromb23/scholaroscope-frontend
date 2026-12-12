@@ -152,3 +152,43 @@ Production build passed. Architecture stops at existing expired error-copy
 baselines. No browser runner/authenticated fixture was available, so actual
 responsive rendering, keyboard traversal and authenticated refresh remain
 unverified. No production data was changed.
+
+
+### Compact lesson and observation presentation (2026-12-12)
+
+Recorded observations now start collapsed behind a native button with expanded
+state and a controlled learner-row region. The region stays mounted while
+hidden to preserve edits; changing session/outcome resets disclosure and keys
+row identity. Request failures, loading, attendance guidance, pending-command
+recovery and class recording remain outside the hidden rows. Explicit continue
+recording reveals individual rows. Completed lessons retain the existing
+server-authority/lifecycle guards despite legacy recording query parameters.
+The outcome description remains the heading and semantic title.
+
+The session header renders context and nonempty time/venue/term/type in two
+plain paragraphs. The duplicate scheduling container is removed; the existing
+start-window message, lifecycle badges, actions and historical notices remain.
+SessionMetaItem still serves the learner attendance surface. The learners page
+uses the lesson title and one summary of three unchanged independent values.
+CBC parallel metadata uses UTF-8 middle dots and omits missing fields.
+
+This presentation change adds no HTTP calls, count queries, cache or mutation
+path. Evidence pagination and session-to-outcomes navigation remain intact.
+Hidden editors retain the existing bounded data/render work; no lazy-fetch or
+production performance improvement is claimed. Rollback is a frontend revert.
+
+Validation: 43 focused tests pass across five files, including mounted disclosure,
+recording/read-only, identity reset, learner summary and metadata tests plus
+existing pagination coverage. Scoped lint and production build pass. Typecheck
+still reports only the existing CbcReferencePagesEditor fixture mismatch. Full
+lint fails on the existing useAcademic.operationalScope react-hooks/globals
+finding. Architecture aggregate stops at existing error-copy violations and
+expired baselines; individually running the remaining guards also finds existing
+form, workspace, teaching-memory navigation and report-size violations. Other
+guards pass. No baselines or unrelated files were changed.
+
+No browser tool or authenticated fixture was available for /sessions/80,
+/cbc/teaching/sessions/80/outcomes/573/evidence or its learners route. Desktop,
+narrow layout and actual native keyboard activation remain unverified in a
+browser; mounted tests exercise the native button's click/ARIA state and
+wrapping paragraph structure. Production records were not mutated.

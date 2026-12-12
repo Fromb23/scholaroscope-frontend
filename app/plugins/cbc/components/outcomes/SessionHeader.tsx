@@ -21,13 +21,13 @@ export function SessionHeader({ session, links, summary, coveredCount }: Props) 
       </h1>
       <div className="flex flex-wrap items-center gap-2 text-sm theme-muted">
         <span>
-          {session.cohort_name} ? {session.subject_name} ? {session.session_date}
+          {[session.cohort_name, session.subject_name, session.session_date].filter(Boolean).join(' · ')}
         </span>
         <SessionStatusBadge status={session.status} />
       </div>
       <p className="text-sm theme-muted">
         {coveredCount} of {links.length} outcomes marked taught
-        {summary ? ` ? ${summary.evidence.total_records} observation records` : ''}
+        {summary ? ` · ${summary.evidence.total_records} observation records` : ''}
       </p>
     </header>
   );

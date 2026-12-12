@@ -1,5 +1,7 @@
 'use client';
 
+import { SessionMetadataLines } from './SessionMetadataLines';
+
 import { resolveErrorMessage } from '@/app/core/errors';
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -544,18 +546,13 @@ export function SessionDetailPage() {
     const lessonTimeLabel = [
         formatSessionTime(session?.start_time),
         formatSessionTime(session?.end_time),
-    ].filter(Boolean).join(' - ') || 'Not set';
+    ].filter(Boolean).join(' - ');
     const scheduledStartLabel = formatSessionDateTime(session?.session_date, session?.start_time);
     const startAvailableDateTimeLabel = formatSessionDateTime(
         session?.start_available_date ?? null,
         session?.start_available_time ?? null
     );
     const startAvailableTimeLabel = formatSessionTime(session?.start_available_time ?? null);
-    const startAvailabilityLabel = (
-        session?.start_available_date === session?.session_date && startAvailableTimeLabel
-    )
-        ? startAvailableTimeLabel
-        : (startAvailableDateTimeLabel || '5 minutes before the scheduled start');
     const startAvailabilityMessage = useMemo(() => {
         if (!isScheduled) {
             return null;
@@ -2251,7 +2248,7 @@ export function SessionDetailPage() {
                             ) : null}
                             {isHistorical ? <Badge variant="default">Historical</Badge> : null}
                         </h1>
-                        <p className="mt-0.5 text-sm text-gray-500">{[session.cohort_name, session.subject_name, lessonDateLabel].filter(Boolean).join(' · ')}</p>
+                        <SessionMetadataLines context={[session.cohort_name, session.subject_name, lessonDateLabel]} details={[lessonTimeLabel, session.venue, session.term_name, session.session_type_display]} />
                     </div>
 
                     <div className="shrink-0 space-y-2">
@@ -2550,63 +2547,7 @@ export function SessionDetailPage() {
                 </div>
             ) : null}
 
-            <details className="rounded-xl border border-gray-200 p-4">
-                <summary className="cursor-pointer text-sm font-medium">Scheduling details</summary>
-            <div className="pt-4">
-                <div className="space-y-4">
-                    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-                        <SessionMetaItem
-                            icon={BookOpen}
-                            label="Subject"
-                            value={session.subject_name || session.title || 'Not set'}
-                        />
-                        <SessionMetaItem
-                            icon={Layers}
-                            label="Class"
-                            value={session.cohort_name || 'Not set'}
-                        />
-                        <SessionMetaItem
-                            icon={Calendar}
-                            label={teachingSurface ? 'Lesson date' : 'Scheduled date'}
-                            value={lessonDateLabel || 'Not set'}
-                        />
-                        <SessionMetaItem
-                            icon={Clock}
-                            label="Lesson time"
-                            value={lessonTimeLabel}
-                        />
-                        <SessionMetaItem
-                            icon={MapPin}
-                            label="Venue"
-                            value={session.venue || 'Not set'}
-                        />
-                    </div>
 
-                    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                        <SessionMetaItem
-                            icon={Target}
-                            label="Term"
-                            value={session.term_name || 'Not set'}
-                        />
-                        {isScheduled ? (
-                            <SessionMetaItem
-                                icon={PlayCircle}
-                                label="Start availability"
-                                value={startAvailabilityLabel}
-                            />
-                        ) : null}
-                        {session.session_type_display ? (
-                            <div className="space-y-1">
-                                <div className="text-sm text-gray-500">Session type</div>
-                                <div className="flex items-center gap-2">
-                                    <Badge variant="blue">{session.session_type_display}</Badge>
-                                </div>
-                            </div>
-                        ) : null}
-                    </div>
-                </div>
-            </div>
-            </details>
 
             <h2 className="text-lg font-semibold theme-text">Lesson record</h2>
             {sessionDetailExtensions.map((extension) => {
