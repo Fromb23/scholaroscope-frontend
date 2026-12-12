@@ -172,6 +172,7 @@ function buildScopedHref(path: string, params: Record<string, string | number | 
 }
 
 function CbcSeniorSetupSection({
+    selfManaged,
     ready,
     hasCBCPlugin,
     canConfigure,
@@ -186,6 +187,7 @@ function CbcSeniorSetupSection({
     activeLearnerCount,
     locked,
 }: {
+    selfManaged: boolean;
     ready: boolean;
     hasCBCPlugin: boolean;
     canConfigure: boolean;
@@ -203,8 +205,8 @@ function CbcSeniorSetupSection({
     return (
         <section className="space-y-4">
             <div className="space-y-1">
-                <h2 className="text-xl font-semibold text-gray-900">Class Subject Setup</h2>
-                <p className="text-sm text-gray-500">Choose the subjects this class will offer.</p>
+                <h2 className="text-xl font-semibold text-gray-900">{selfManaged ? 'Your teaching subjects' : 'Class Subject Setup'}</h2>
+                <p className="text-sm text-gray-500">{selfManaged ? 'Add the subjects you teach.' : 'Choose the subjects this class will offer.'}</p>
             </div>
 
             <Card>
@@ -223,7 +225,9 @@ function CbcSeniorSetupSection({
                                 </Badge>
                             </div>
 
-                            {!pathwayName ? (
+                            {selfManaged ? (
+                                <p className="text-sm text-gray-600">{ready ? 'Your selected teaching subjects are ready.' : 'Add the subjects you teach and resolve any setup issues.'}</p>
+                            ) : !pathwayName ? (
                                 <div className="space-y-1">
                                     <p className="text-sm font-semibold text-amber-800">Pathway setup required</p>
                                     <p className="text-sm text-gray-600">
@@ -877,6 +881,7 @@ export default function CohortHubPage() {
 
             {isCbcSeniorCohort ? (
                 <CbcSeniorSetupSection
+                    selfManaged={isPersonalTeachingWorkspace}
                     ready={isCbcSetupReady}
                     hasCBCPlugin={hasCBCPlugin}
                     canConfigure={canManageCohortSetup}

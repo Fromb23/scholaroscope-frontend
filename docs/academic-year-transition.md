@@ -292,3 +292,17 @@ production build failed because Turbopack rejects the existing node_modules
 junction outside this worktree root. Backend behavior is unchanged; no backend
 commit or backend mutation test changes are required. Focus/scroll coverage uses
 React node mocks rather than a browser layout runner.
+
+## Class-subject readiness
+
+CBC cohort detail and subject modal render the same server readiness policy.
+Self-managed workspaces use teaching-subject copy and choose the subjects they
+teach; institutional required-subject guidance remains. Add/remove reloads the
+allowed-subject snapshot and awaits the parent cohort/detail subject refresh.
+No optimistic readiness, URL changes, draft clearing or additional cache is used.
+
+Validation: focused rendering/mutation tests and mobile cohort guard pass.
+Desktop/mobile wrapping uses existing responsive containers; no browser visual
+inspection was available. TypeScript remains blocked by the unrelated
+CbcReferencePagesEditor.test.tsx context cast; workspace guard reports existing
+expired baselines and admin instructor copy.
