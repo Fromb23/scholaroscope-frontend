@@ -43,7 +43,6 @@ Resumed verification (2026-12-11): 17 focused preparation/context/draft tests
 passed; TypeScript and scoped ESLint passed. Architecture again stopped at the
 existing error-copy baseline after boundary, thin-page and loading checks passed.
 
-
 ## Scheme workflow cleanup (December 2026)
 
 Creation retains its heading while context loads and across wizard steps. The
@@ -71,7 +70,6 @@ unverified. No visual verification claim is made.
 
 Backend must deploy first. No migration is required; preserve receipts and approved
 history on rollback. No lesson-plan redesign is included.
-
 
 ## Lesson cleanup checkpoint (incomplete)
 
@@ -170,7 +168,6 @@ TypeScript still reports exactly the three generated route params/Promise errors
 listed above; architecture still stops at expired error-copy baselines. No browser
 automation tool is connected, so authenticated rendered behavior remains unverified.
 
-
 ## Session reflection and evidence correction
 
 The actual `/sessions/[id]` route renders core SessionDetailPage. Its H1 and semantic
@@ -188,7 +185,6 @@ at the existing expired error-copy baselines after boundaries/pages/loading pass
 No connected browser document session exists, so rendered desktop/mobile workflow
 verification remains unperformed. See backend validation limitations before release.
 
-
 Final session validation: 26 focused tests pass, including two mounted hook tests
 that fence late session reads and delivery mutation responses after workspace changes.
 Scoped ESLint passes. TypeScript passed before build. Webpack compiled successfully
@@ -199,7 +195,6 @@ changed or bypassed. The session hook receives organization/actor/generation sco
 clears remote state on scope change and rejects stale responses. Delivery input state
 resets across session/workspace identities. No authenticated browser session was
 available; desktop/mobile visual inspection remains unverified.
-
 
 Final closure actions require a fresh explicit click with current backend readiness;
 reflection/evidence refreshes never inherit an earlier close intent. The final focused
@@ -243,7 +238,6 @@ report pre-existing findings in unrelated files. No check was bypassed.
 No connected browser session was available; rendered interaction and an actual
 browser-submitted payload remain unverified. Scope identity and catalogue ordering
 were exercised with isolated fixtures. No production writes were attempted.
-
 
 ## Canonical readiness and resumption (December 2026)
 
@@ -302,7 +296,6 @@ application-owned entries remain unimplemented. Existing explicit entry preparat
 must not be described as satisfying that request. No migration or API shape change is
 introduced by this frontend reader.
 
-
 ## Completed reconciliation and lesson-record continuation (December 2026)
 
 Default preparation now selects authorized curriculum content directly. It submits
@@ -359,7 +352,6 @@ The final focused backend run passed 66 SQLite tests. MySQL concurrency tests ar
 but remain unexecuted locally because the validation login was rejected. That limitation
 must not be interpreted as SQLite proving row-lock/concurrent submission correctness.
 
-
 ## Calendar placement and weekly detail (December 2026)
 
 Default preparation resolves today's teaching week through the completed term
@@ -401,7 +393,6 @@ performance improvement or capacity claim is made.
 The browser fixture also verifies unsaved Learning Experiences survives navigation
 from week 3 to week 2 and back. Scheme textarea labels now bind to stable input
 IDs for keyboard/screen-reader access. Six final backend placement tests pass.
-
 
 ## Linked lesson navigation and observation disclosure
 
@@ -471,3 +462,33 @@ No connected browser/document session was available. The mockup attachment was n
 present in the task context; the written hierarchy governed implementation. Actual
 1366x768 and narrow viewport fit, focus interaction and authenticated rendered
 journeys remain unverified. Mounted component tests do not establish visual parity.
+
+## Scheme detail mockup presentation (2026-12-12)
+
+The downloaded desktop/mobile reference governs only scheme detail content. The
+saved title, compact actions, bordered week toolbar and numbered lesson rows reuse
+existing projections and navigation. Mobile rows stack context above status/action.
+Scheme metadata remains a compact disclosure; revision/history stay under More.
+Lesson disclosures start closed, including recovered dirty drafts. Entry deep links
+open read-only information; a separate explicit edit action reveals draft fields.
+Existing storage, unsaved warnings, save handlers and canonical preparation links
+remain in place. Editor state is partitioned by workspace/actor/scheme context.
+
+This corrects the combined disclosure/editor state without adding requests, caches,
+contracts or dependencies. Total remote work is unchanged; collapsed lessons avoid
+mounting their detail/editor surfaces. Rollback is a frontend commit revert, retaining
+device drafts. The application shell and other pages are unchanged.
+
+Validation: 69 tests across 17 focused scheme/API suites pass, including collapsed
+entry, deep-link viewing before editing, retained drafts, application and week URL
+context, history and historical protections. Scoped ESLint and diff checks pass.
+Full lint reports an existing react-hooks/globals error in
+useAcademic.operationalScope.test.tsx. TypeScript reports the three documented
+generated route params/Promise errors and the existing CbcReferencePagesEditor
+test context cast. Webpack compiles successfully, then fails at the same CBC
+route params type check. Architecture passes boundaries, thin pages and loading,
+then stops at the existing expired error-copy baseline. No check was bypassed.
+The reference image was opened and inspected. Local Edge route screenshots were
+attempted at 1366x768, 390x844 and 360x844; the unauthenticated browser remains
+at session restoration. Actual lesson layout, overflow and rendered interactions
+could not be visually verified; visual equivalence is not claimed.
