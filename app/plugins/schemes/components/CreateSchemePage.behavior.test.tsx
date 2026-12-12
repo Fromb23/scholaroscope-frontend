@@ -1,0 +1,462 @@
+import { createElement } from 'react';
+import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import { beforeEach, afterEach, expect, it, vi } from 'vitest';
+import { CreateSchemePage } from './CreateSchemePage';
+import {
+  classroomDraftKey,
+  createMemoryClassroomDraftStorage,
+  setClassroomDraftStorageForTests,
+  resetClassroomDraftStorageForTests,
+} from '@/app/core/drafts/classroomDraft';
+const state = vi.hoisted(() => ({
+  actor: 1,
+  org: 2,
+  generation: 1,
+  query: new URLSearchParams('cohort_subject=10&term=20'),
+  push: vi.fn(),
+  generate: vi.fn(),
+  plan: vi.fn(),
+  job: vi.fn(),
+  term: {
+    id: 20,
+    name: 'Term 1',
+    academic_year_name: '2026',
+    start_date: '2026-01-05',
+    end_date: '2026-02-01',
+    week_count: 4,
+    configuration_state: 'SETUP_LOCKED',
+  },
+  curricula: [{ id: 3, name: 'CBC', is_active: true }],
+  subjects: [{ id: 4, name: 'Science', curriculum: 3 }],
+  assignments: [
+    {
+      cohort_subject_id: 10,
+      cohort_name: 'Class A',
+      subject_id: 4,
+      subject_name: 'Science',
+      curriculum_id: 3,
+      curriculum_type: 'CBC',
+      level: 'Grade 7',
+      academic_year_id: 5,
+      academic_year_name: '2026',
+    },
+  ],
+  strands: [
+    {
+      id: 30,
+      name: 'Strand',
+      is_operational_source: true,
+      sub_strands: [
+        { id: 31, name: 'Topic A', sequence: 1 },
+        { id: 32, name: 'Topic B', sequence: 2 },
+      ],
+    },
+  ],
+  classes: [{ id: 10, eligible: true, cohort_name: 'Class A' }],
+  events: [] as object[],
+}));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: state.push }),
+  usePathname: () => '/schemes/new',
+  useSearchParams: () => state.query,
+}));
+vi.mock('next/link', () => ({ default: (props: object) => createElement('a', props) }));
+vi.mock('@/app/context/AuthContext', () => ({
+  useAuth: () => ({
+    user: { id: state.actor },
+    activeOrg: { id: state.org },
+    workspaceGeneration: state.generation,
+    capabilities: { can_teach: true },
+    activeOperatingContext: 'MY_TEACHING',
+  }),
+}));
+vi.mock('@/app/core/hooks/useAcademic', () => ({
+  useCurricula: () => ({ curricula: state.curricula }),
+  useSubjects: () => ({ subjects: state.subjects }),
+  useTermCalendarEvents: () => ({ events: state.events }),
+  useAcademicLifecycleContext: () => ({ data: { mode: 'ACTIVE_TERM', term: state.term } }),
+}));
+vi.mock('@/app/core/hooks/useInstructorCohortAccess', () => ({
+  useInstructorCohortAccess: () => ({ assignments: state.assignments }),
+}));
+vi.mock('@/app/core/hooks/useSchemes', () => ({
+  useGenerateScheme: () => ({
+    generateScheme: state.generate,
+    clearError: () => {},
+    hasPendingOperation: false,
+  }),
+  useSchemeSubjectStrands: () => ({ strands: state.strands }),
+  useSchemePlanningTerms: () => ({ data: [state.term] }),
+}));
+vi.mock('@/app/core/api/schemes', () => ({
+  schemesAPI: {
+    getGenerationCompatibleCohortSubjects: async () => state.classes,
+    planScheme: (...args: unknown[]) => state.plan(...args),
+    getGenerationJob: (...args: unknown[]) => state.job(...args),
+  },
+}));
+vi.mock('@/app/core/components/assistant/useAssistantPageContext', () => ({
+  useAssistantPageContext: () => {},
+}));
+vi.mock('./CarryForwardSuggestions', () => ({ CarryForwardSuggestions: () => null }));
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+let storage: ReturnType<typeof createMemoryClassroomDraftStorage>;
+beforeEach(() => {
+  state.actor = 1;
+  state.org = 2;
+  state.generation = 1;
+  state.generate.mockReset();
+  state.push.mockReset();
+  state.plan.mockReset();
+  state.job.mockReset();
+  storage = createMemoryClassroomDraftStorage();
+  setClassroomDraftStorageForTests(storage);
+  vi.stubGlobal('document', {
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    documentElement: { style: { setProperty: vi.fn(), removeProperty: vi.fn() } },
+    getElementById: () => null,
+  });
+  vi.stubGlobal('window', {
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    requestAnimationFrame: (fn: () => void) => fn(),
+    confirm: vi.fn(() => true),
+  });
+});
+afterEach(() => {
+  resetClassroomDraftStorageForTests();
+  vi.unstubAllGlobals();
+});
+async function seed(step: number, extra = {}) {
+  const scope = {
+    userId: 1,
+    organizationId: 2,
+    domain: 'scheme-creation' as const,
+    recordId: 'create:default:10:20',
+  };
+  await storage.save(
+    {
+      schemaVersion: 1,
+      key: classroomDraftKey(scope),
+      scope,
+      storageRevision: 0,
+      localRevision: 1,
+      updatedAt: new Date().toISOString(),
+      payload: {
+        rows: {
+          wizard: {
+            state: {
+              base: null,
+              local: {
+                currentStep: step,
+                selectedCurriculumId: '3',
+                selectedAcademicYearId: '5',
+                selectedSubjectId: '4',
+                selectedLevelLabel: 'Grade 7',
+                selectedCohortSubjectId: '10',
+                selectedApplicationIds: [10],
+                selectedTeacherId: '1',
+                title: 'My recovered title',
+                titleTouched: true,
+                lessonsPerWeek: '5',
+                lessonDurationMinutes: '45',
+                weeklyTeachingLoadConfirmed: true,
+                startStrandId: '30',
+                startSubStrandId: '31',
+                endStrandId: '30',
+                endSubStrandId: '32',
+                contentSequence: [
+                  {
+                    entry_id: 'range-31',
+                    origin: 'RANGE',
+                    sub_strand_id: 31,
+                    estimated_lessons: 2,
+                    deferred: false,
+                    coverage_state: 'COVERAGE_UNKNOWN',
+                  },
+                ],
+                ...extra,
+              },
+            },
+          },
+        },
+      },
+    },
+    0,
+    0,
+  );
+}
+async function mount() {
+  let view!: ReactTestRenderer;
+  await act(async () => {
+    view = create(createElement(CreateSchemePage));
+  });
+  return view;
+}
+it.each([2, 3, 4])(
+  'restores step %s before defaults can overwrite recovered inputs',
+  async (step) => {
+    await seed(step);
+    const view = await mount();
+    expect(JSON.stringify(view.toJSON())).toContain('My recovered title');
+    expect(JSON.stringify(view.toJSON())).toContain(`Step ${step}:`);
+    expect(state.generate).not.toHaveBeenCalled();
+    if (step === 3) expect(JSON.stringify(view.toJSON())).toContain('Topic A');
+    await act(async () => view.unmount());
+  },
+);
+it('isolates restored input by actor and workspace', async () => {
+  await seed(3);
+  state.actor = 9;
+  state.org = 12;
+  state.generation++;
+  const view = await mount();
+  expect(JSON.stringify(view.toJSON())).not.toContain('My recovered title');
+  expect(JSON.stringify(view.toJSON())).toContain('Step 1:');
+  await act(async () => view.unmount());
+});
+it('recovers an accepted job without submitting generation again', async () => {
+  await seed(4, { acceptedJobId: 'accepted-job' });
+  state.job.mockResolvedValue({
+    job_id: 'accepted-job',
+    status: 'COMPLETED',
+    result_payload: { scheme: { id: 88 } },
+    error_payload: {},
+  });
+  const view = await mount();
+  const recover = view.root
+    .findAllByType('button')
+    .find((button) => button.children.join('') === 'Recover accepted generation')!;
+  await act(async () => recover.props.onClick());
+  expect(state.job).toHaveBeenCalledWith('accepted-job', expect.any(AbortSignal));
+  expect(state.generate).not.toHaveBeenCalled();
+  expect(state.push).toHaveBeenCalledWith('/schemes/88');
+  await act(async () => view.unmount());
+});
+it('retains range topics when adding compatible content', async () => {
+  await seed(3);
+  const view = await mount();
+  const add = view.root
+    .findAllByType('select')
+    .find(
+      (select) =>
+        select.props.value === '' &&
+        select
+          .findAllByType('option')
+          .some((option) => option.children.join('') === 'Choose a topic to append'),
+    )!;
+  await act(async () => add.props.onChange({ target: { value: '32' } }));
+  expect(JSON.stringify(view.toJSON())).toContain('Topic A');
+  expect(JSON.stringify(view.toJSON())).toContain('Topic B');
+  await act(async () => view.unmount());
+});
+it('reviews the server sequence and submits exactly that accepted plan', async () => {
+  await seed(3);
+  const sequence = [31, 32].map((id) => ({
+    entry_id: `range-${id}`,
+    origin: 'RANGE',
+    sub_strand_id: id,
+    estimated_lessons: 2,
+    deferred: id === 32,
+    coverage_state: 'COVERAGE_UNKNOWN',
+  }));
+  const plan = {
+    identity: 'reviewed',
+    acceptance: 'signed-plan',
+    sequence,
+    capacity: 20,
+    planned_use: 2,
+    flexible_slots: Array.from({ length: 18 }, (_, index) => ({
+      week_number: 1,
+      lesson: index + 3,
+    })),
+    carry_forward: [{ entry_id: 'range-32', topic: 'Topic B', lessons: 2 }],
+    progression: [
+      { entry_id: 'range-31', week_number: 1, lesson: 1, topic: 'Topic A', focus: 'Explore' },
+    ],
+    assumptions: ['Suggested pacing'],
+  };
+  state.plan.mockResolvedValue(plan);
+  state.generate.mockResolvedValue({
+    job_id: 'new-job',
+    status: 'COMPLETED',
+    result_payload: { scheme: { id: 90 } },
+    error_payload: {},
+  });
+  let view = await mount();
+  const button = (label: string) =>
+    view.root.findAllByType('button').find((row) => row.children.join('') === label)!;
+  await act(async () => button('Draft pacing').props.onClick());
+  expect(JSON.stringify(view.toJSON())).toContain('Carry forward');
+  const acceptance = view.root
+    .findAllByType('input')
+    .find(
+      (row) =>
+        row.props.type === 'checkbox' &&
+        row.parent?.children.some(
+          (child) => typeof child === 'string' && child.includes('Accept this pacing'),
+        ),
+    )!;
+  await act(async () => acceptance.props.onChange({ target: { checked: true } }));
+  const next = view.root
+    .findAllByType('button')
+    .find((row) => row.children.some((child) => child === 'Next'))!;
+  await act(async () => next.props.onClick());
+  expect(JSON.stringify(view.toJSON())).toContain('Step 4:');
+  expect(JSON.stringify(view.toJSON())).toContain('Carry forward');
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  });
+  await act(async () => view.unmount());
+  view = await mount();
+  expect(JSON.stringify(view.toJSON())).toContain('Step 4:');
+  expect(JSON.stringify(view.toJSON())).toContain('Carry forward');
+  expect(state.plan).toHaveBeenCalledTimes(2);
+  const generate = view.root
+    .findAllByType('button')
+    .find((row) =>
+      row.children.some((child) => typeof child === 'string' && child.includes('Generate')),
+    )!;
+  await act(async () => generate.props.onClick());
+  expect(state.generate).toHaveBeenCalledWith(
+    expect.objectContaining({
+      curriculum_range: expect.objectContaining({
+        sequence,
+        accepted_plan: 'signed-plan',
+        start_substrand_id: 31,
+        end_substrand_id: 32,
+      }),
+    }),
+  );
+  await act(async () => view.unmount());
+});
+it('preserves sequence on planning failure and allows deliberate retry', async () => {
+  await seed(3);
+  state.plan.mockRejectedValueOnce(new Error('offline'));
+  const view = await mount();
+  const draft = () =>
+    view.root.findAllByType('button').find((row) => row.children.join('') === 'Draft pacing')!;
+  await act(async () => draft().props.onClick());
+  expect(JSON.stringify(view.toJSON())).toContain('Topic A');
+  expect(view.root.findAllByProps({ role: 'alert' }).length).toBeGreaterThan(0);
+  expect(draft().props.disabled).toBe(false);
+  await act(async () => view.unmount());
+});
+it('persists edited wizard inputs and step through remount and browser return', async () => {
+  await seed(2);
+  let view = await mount();
+  const next = view.root
+    .findAllByType('button')
+    .find((row) => row.children.some((child) => child === 'Next'))!;
+  await act(async () => next.props.onClick());
+  expect(JSON.stringify(view.toJSON())).toContain('Step 3:');
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 260));
+  });
+  await act(async () => view.unmount());
+  view = await mount();
+  expect(JSON.stringify(view.toJSON())).toContain('Step 3:');
+  expect(JSON.stringify(view.toJSON())).toContain('My recovered title');
+  state.query = new URLSearchParams('cohort_subject=99&term=20');
+  await act(async () => view.update(createElement(CreateSchemePage)));
+  expect(JSON.stringify(view.toJSON())).not.toContain('My recovered title');
+  state.query = new URLSearchParams('cohort_subject=10&term=20');
+  await act(async () => view.update(createElement(CreateSchemePage)));
+  expect(JSON.stringify(view.toJSON())).toContain('My recovered title');
+  expect(JSON.stringify(view.toJSON())).toContain('Step 3:');
+  await act(async () => view.unmount());
+});
+it('range reconciliation preserves additions and retained pacing; cancelled changes retain the draft', async () => {
+  await seed(3, {
+    contentSequence: [
+      {
+        entry_id: 'range-31',
+        origin: 'RANGE',
+        sub_strand_id: 31,
+        estimated_lessons: 7,
+        deferred: false,
+        coverage_state: 'COVERAGE_UNKNOWN',
+      },
+      {
+        entry_id: 'practice',
+        origin: 'ADDITION',
+        sub_strand_id: 31,
+        estimated_lessons: 2,
+        deferred: false,
+        coverage_state: 'COVERAGE_UNKNOWN',
+      },
+    ],
+  });
+  state.plan.mockResolvedValue({
+    sequence: [31, 32].map((id) => ({
+      entry_id: `range-${id}`,
+      origin: 'RANGE',
+      sub_strand_id: id,
+      estimated_lessons: 2,
+      deferred: false,
+      coverage_state: 'COVERAGE_UNKNOWN',
+    })),
+  });
+  const view = await mount();
+  const reconcile = () =>
+    view.root
+      .findAllByType('button')
+      .find((row) => row.children.join('') === 'Reconcile changed range')!;
+  vi.mocked(window.confirm).mockReturnValueOnce(false);
+  await act(async () => reconcile().props.onClick());
+  expect(view.root.findByType('ol').findAllByType('li')).toHaveLength(2);
+  await act(async () => reconcile().props.onClick());
+  expect(view.root.findByType('ol').findAllByType('li')).toHaveLength(3);
+  expect(view.root.findAllByType('input').some((row) => row.props.value === 7)).toBe(true);
+  await act(async () => view.unmount());
+});
+it('invalidates acceptance after a pacing edit and keeps the wizard on content planning', async () => {
+  await seed(3);
+  state.plan.mockResolvedValue({
+    identity: 'plan',
+    acceptance: 'signed',
+    sequence: [{ entry_id: 'range-31', sub_strand_id: 31, estimated_lessons: 2, deferred: false }],
+    capacity: 20,
+    planned_use: 2,
+    progression: [
+      { entry_id: 'range-31', topic: 'Topic A', week_number: 1, lesson: 1, focus: 'Explore' },
+    ],
+    carry_forward: [],
+    flexible_slots: [],
+    assumptions: [],
+  });
+  const view = await mount();
+  await act(async () =>
+    view.root
+      .findAllByType('button')
+      .find((row) => row.children.join('') === 'Draft pacing')!
+      .props.onClick(),
+  );
+  const acceptance = view.root
+    .findAllByType('input')
+    .find(
+      (row) =>
+        row.props.type === 'checkbox' &&
+        row.parent?.children.some(
+          (child) => typeof child === 'string' && child.includes('Accept this pacing'),
+        ),
+    )!;
+  await act(async () => acceptance.props.onChange({ target: { checked: true } }));
+  await act(async () =>
+    view.root
+      .findAllByType('input')
+      .find((row) => row.props.type === 'number' && row.props.value === 2)!
+      .props.onChange({ target: { value: '3' } }),
+  );
+  expect(view.root.findAllByProps({ 'aria-label': 'Reviewed pacing plan' })).toHaveLength(0);
+  await act(async () =>
+    view.root
+      .findAllByType('button')
+      .find((row) => row.children.some((child) => child === 'Next'))!
+      .props.onClick(),
+  );
+  expect(JSON.stringify(view.toJSON())).toContain('Draft and accept pacing before continuing.');
+  expect(state.generate).not.toHaveBeenCalled();
+  await act(async () => view.unmount());
+});

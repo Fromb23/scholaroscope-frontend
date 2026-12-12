@@ -521,3 +521,38 @@ it.each(['', 'Teacher reflection'])(
     await act(async () => view.unmount());
   },
 );
+it('keeps the bottom save action pending and preserves the draft after a rejected save', async () => {
+  state.query.set('entry', '12');
+  let reject!: (error: Error) => void;
+  state.updateEntry.mockReturnValue(
+    new Promise((_, fail) => {
+      reject = fail;
+    }),
+  );
+  let view!: ReactTestRenderer;
+  await act(async () => {
+    view = create(createElement(SchemeDetailPage));
+  });
+  const button = (label: string) =>
+    view.root.findAllByType('button').find((row) => row.children.join('') === label)!;
+  await act(async () => button('Edit lesson fields').props.onClick());
+  await act(async () =>
+    view.root
+      .findAllByType('textarea')[0]
+      .props.onChange({ target: { value: 'Keep after conflict' } }),
+  );
+  let saving!: Promise<void>;
+  await act(async () => {
+    saving = button('Save changes').props.onClick();
+  });
+  const footer = view.root.findByProps({ 'aria-label': 'Lesson editor actions' });
+  expect(footer.findAllByType('button')[0].children).toEqual(['Saving...']);
+  expect(footer.findAllByType('button')[0].props.disabled).toBe(true);
+  await act(async () => {
+    reject(new Error('Revision changed'));
+    await saving;
+  });
+  expect(view.root.findAllByType('textarea')[0].props.value).toBe('Keep after conflict');
+  expect(button('Save changes').props.disabled).toBe(false);
+  await act(async () => view.unmount());
+});
