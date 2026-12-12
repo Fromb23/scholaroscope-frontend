@@ -49,6 +49,13 @@ async function downloadSchemeFile(
 }
 
 export const schemesAPI = {
+  lifecycle: async (id: number, payload: import('@/app/core/types/schemes').SchemeCommand & {
+    action: 'remove_application' | 'delete' | 'archive'; application?: number;
+  }): Promise<{ id: number; revision: number; action: string }> => {
+    if (payload.action === 'archive') return (await apiClient.post(`${SCHEMES_BASE_PATH}/${id}/archive/`, payload)).data;
+    const path = payload.action === 'delete' ? `${SCHEMES_BASE_PATH}/${id}/` : `${SCHEMES_BASE_PATH}/${id}/applications/${payload.application}/`;
+    return (await apiClient.delete(path, { data: payload })).data;
+  },
   planScheme: async (payload: GenerateSchemePayload): Promise<import('@/app/core/types/schemes').SchemePacingPlan> =>
     (await apiClient.post<import('@/app/core/types/schemes').SchemePacingPlan>(`${SCHEMES_BASE_PATH}/plan/`, payload)).data,
   recoverTeachingDetailsJob: async (id: number): Promise<SchemeGenerationJob> =>

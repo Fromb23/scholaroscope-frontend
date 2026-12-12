@@ -169,7 +169,8 @@ export function GenerateLessonPlanPage() {
         entryId ? `${entryId}:${applicationId}` : '');
     const [scopeNotice, setScopeNotice] = useState(false);
     const entryOutcomes = entryContext.data?.planned_outcomes;
-    const scopeValid = !entryId || entrySelectionIsValid(plannedOutcomes, entryOutcomes ?? []);
+    const flexibleEntry = Boolean(entryContext.data?.curriculum_metadata?.flexible);
+    const scopeValid = !entryId || (flexibleEntry ? plannedOutcomes.length > 0 : entrySelectionIsValid(plannedOutcomes, entryOutcomes ?? []));
     const incompatibleReferences = Boolean(entryId && referencePages.some((ref) => (ref.outcome_id && !plannedOutcomes.some((item) => item.outcome_id === ref.outcome_id)) || (ref.strand_id && ref.strand_id !== plannedOutcomes[0]?.strand_id) || (ref.sub_strand_id && ref.sub_strand_id !== plannedOutcomes[0]?.sub_strand_id)));
     const savePreparationDraft = useRef(preparationDraft.save);
     savePreparationDraft.current = preparationDraft.save;
@@ -1004,7 +1005,7 @@ export function GenerateLessonPlanPage() {
                         {incompatibleReferences ? <p role="alert">Review references linked to a different topic. Their original alignment has been preserved.</p> : null}
                         {fieldErrors.curriculum_scope ? <p role="alert">{getFormFieldErrorMessage(fieldErrors.curriculum_scope)}</p> : null}
                         <LessonPlanOutcomeProviderSlot
-                            entryConstraint={entryId ? { outcomes: entryOutcomes ?? [] } : undefined}
+                            entryConstraint={entryId && !flexibleEntry ? { outcomes: entryOutcomes ?? [] } : undefined}
                             cohortSubjectId={selectedCohortSubjectId}
                             context={curriculumContext}
                             plannedOutcomes={plannedOutcomes}

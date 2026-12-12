@@ -480,3 +480,11 @@ export function useSchemeTeachingDetails(schemeId: number | null, enabled: boole
     },
   };
 }
+
+
+export function useSchemeLifecycle(id: number | null) {
+  return useProtectedCommand<import('@/app/core/types/schemes').SchemeCommand & {
+    action: 'remove_application' | 'delete' | 'archive'; application?: number;
+  }, { id: number; revision: number; action: string }>({ domain: 'scheme-lifecycle', recordId: id,
+    execute: (payload) => schemesAPI.lifecycle(id!, payload) });
+}

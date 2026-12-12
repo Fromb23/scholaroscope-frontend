@@ -686,3 +686,42 @@ and complete workflow verification remain unperformed.
 
 The production build completed successfully (Turbopack). The separately run
 TypeScript check above still failed; no type-check baseline was weakened.
+
+
+## Flexible time and lifecycle actions (2026-12-12)
+
+This supersedes the export-only checkpoint. Unfilled positions say Unallocated
+teaching time with Assign content, link to canonical preparation with stable
+application/entry/week context, and allow the provider's compatible content
+choices. They do not display empty prepared-lesson fields. Filled positions show
+the actual content/preparation and count as allocated planned capacity; extra
+lessons remain separately labelled. Spare positions may remain unallocated.
+
+More exposes Remove from this class, Delete scheme and Archive scheme using
+server-owned capabilities and blocked reasons. Scope confirmations explain
+retained records and shared/archive scope. The existing protected command store
+retains operation/revision and exact application identity, fences workspace
+changes, and offers explicit recovery for ambiguous outcomes, including when
+a soft-deleted detail read returns not-found. No action automatically cancels
+teaching, clears evidence or recreates an origin application. Server rejection
+preserves local context and uses the existing page error surface.
+
+Deploy backend migration schemes.0011 and its API first, then this client.
+No new client reporting/state engine or redesign is introduced. Authenticated
+rendered desktop/mobile action discovery remains unverified without a connected
+browser; mounted tests do not establish visual or production verification.
+
+
+Final client validation: 49 tests across six focused suites pass, including
+flexible assignment navigation, selected downloads, durable lifecycle operation
+remount/replay and workspace fences. Scoped ESLint and production build pass.
+The separate TypeScript check reports the pre-existing CBC reference-editor test
+context cast; full ESLint fails on the unchanged useAcademic.operationalScope
+render-time assignment. Architecture passes boundary/pages/loading and then fails
+existing error-copy violations and expired baselines. No baseline was weakened.
+The backend owning document records fixture journey coverage and the unavailable
+MySQL/browser verification. There was no merge, deployment or production repair.
+
+The additional 17 canonical preparation component checks passed (66 focused
+client tests across seven suites in total). Final workspace fencing includes
+lifecycle completion navigation and page errors.

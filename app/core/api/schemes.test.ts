@@ -71,3 +71,12 @@ describe('scheme application API', () => {
     expect(deleteRequest).toHaveBeenCalledWith('/schemes/4/applications/9/');
   });
 });
+
+it('sends revision and operation identity with explicit lifecycle scope', async () => {
+  deleteRequest.mockResolvedValue({ data: { id: 4, revision: 3 } });
+  await schemesAPI.lifecycle(4, { action: 'remove_application', application: 9,
+    operation_id: 'remove-class', expected_revision: 2 });
+  expect(deleteRequest).toHaveBeenCalledWith('/schemes/4/applications/9/', { data: {
+    action: 'remove_application', application: 9, operation_id: 'remove-class', expected_revision: 2,
+  } });
+});

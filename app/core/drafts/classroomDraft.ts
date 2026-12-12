@@ -10,6 +10,7 @@ export type ClassroomDraftDomain =
   | 'lesson-deletion'
   | 'lesson-preparation'
   | 'scheme-review'
+  | 'scheme-lifecycle'
   | 'scheme-edit'
   | 'scheme-lesson'
   | 'attendance'
@@ -141,7 +142,8 @@ function isClassroomDraftScope(value: unknown): value is ClassroomDraftScope {
       || (typeof scope.recordId === 'string' && scope.recordId.length > 0 && scope.recordId.length <= 160)
     )
     && (
-      scope.domain === 'scheme-creation'
+      scope.domain === 'scheme-lifecycle'
+      || scope.domain === 'scheme-creation'
       || scope.domain === 'scheme-generation'
       || scope.domain === 'lesson-deletion'
       || scope.domain === 'attendance'

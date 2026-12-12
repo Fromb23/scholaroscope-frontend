@@ -60,7 +60,7 @@ export function PrepareEntryLesson({
             : plan.status === 'DRAFT'
               ? 'Continue preparation'
               : 'View lesson'
-          : 'Prepare lesson'}
+          : entry.curriculum_metadata?.flexible ? 'Assign content' : 'Prepare lesson'}
       </Link>
     </div>
   );
