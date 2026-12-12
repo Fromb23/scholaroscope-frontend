@@ -28,11 +28,12 @@ describe('teacher edits an adaptive content sequence', () => {
   it('allows manual earlier content with no historical progress and preserves unknown coverage', async () => {
     const changed = vi.fn<(value: SchemeContentSequenceEntry[]) => void>();
     let view!: ReactTestRenderer;
-    await act(async () => { view = create(createElement(ContentSequenceEditor, { strands, value: [], capacity: null, onChange: changed })); });
+    await act(async () => { view = create(createElement(ContentSequenceEditor, { strands, value: [], capacity: null, assistedPacing: true, onChange: changed })); });
     expect(JSON.stringify(view.toJSON())).toContain('grade10');
     expect(JSON.stringify(view.toJSON())).toContain('Capacity unknown');
     await act(async () => { view.root.findByType('select').props.onChange({ target: { value: '10' } }); });
-    expect(changed.mock.lastCall![0][0]).toMatchObject({ sub_strand_id: 10, coverage_state: 'COVERAGE_UNKNOWN', estimated_lessons: 1 });
+    expect(changed.mock.lastCall![0][0]).toMatchObject({ sub_strand_id: 10, coverage_state: 'COVERAGE_UNKNOWN', origin: 'ADDITION' });
+    expect(changed.mock.lastCall![0][0]).not.toHaveProperty('estimated_lessons');
     expect(changed.mock.lastCall![0][0].entry_id).toBeTruthy();
     await act(async () => view.unmount());
   });

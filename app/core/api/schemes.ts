@@ -47,6 +47,8 @@ async function downloadSchemeFile(
 }
 
 export const schemesAPI = {
+  planScheme: async (payload: GenerateSchemePayload): Promise<import('@/app/core/types/schemes').SchemePacingPlan> =>
+    (await apiClient.post<import('@/app/core/types/schemes').SchemePacingPlan>(`${SCHEMES_BASE_PATH}/plan/`, payload)).data,
   recoverTeachingDetailsJob: async (id: number): Promise<SchemeGenerationJob> =>
     (await apiClient.post<SchemeGenerationJob>(`${SCHEMES_BASE_PATH}/${id}/recover-teaching-details/`)).data,
   generateTeachingDetails: async (

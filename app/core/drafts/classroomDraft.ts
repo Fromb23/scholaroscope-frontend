@@ -5,6 +5,8 @@ export const CLASSROOM_DRAFT_LIMIT_PER_USER = 50;
 const CLASSROOM_DRAFT_WRITE_DELAY_MS = 200;
 
 export type ClassroomDraftDomain =
+  | 'scheme-creation'
+  | 'scheme-generation'
   | 'lesson-deletion'
   | 'lesson-preparation'
   | 'scheme-review'
@@ -139,7 +141,9 @@ function isClassroomDraftScope(value: unknown): value is ClassroomDraftScope {
       || (typeof scope.recordId === 'string' && scope.recordId.length > 0 && scope.recordId.length <= 160)
     )
     && (
-      scope.domain === 'lesson-deletion'
+      scope.domain === 'scheme-creation'
+      || scope.domain === 'scheme-generation'
+      || scope.domain === 'lesson-deletion'
       || scope.domain === 'attendance'
       || scope.domain === 'assessment-scores'
       || scope.domain === 'assignment-marking'

@@ -138,7 +138,15 @@ export function useSchemeCompliance(params: SchemeComplianceQueryParams | null) 
   };
 }
 
-export function useGenerateScheme() {
+export function useGenerateScheme(draftIdentity = 'default') {
+  const command = useProtectedCommand<
+    GenerateSchemePayload & { operation_id: string; expected_revision: number },
+    SchemeGenerationJob
+  >({
+    domain: 'scheme-generation',
+    recordId: draftIdentity,
+    execute: (content) => schemesAPI.generateScheme(content),
+  });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -150,7 +158,11 @@ export function useGenerateScheme() {
     try {
       setSubmitting(true);
       setError(null);
-      return await schemesAPI.generateScheme(payload);
+      return await command.submit((operation_id) => ({
+        ...payload,
+        operation_id,
+        expected_revision: 0,
+      }));
     } catch (err) {
       const message = resolveErrorMessage(
         err as ApiError,
@@ -165,6 +177,9 @@ export function useGenerateScheme() {
 
   return {
     generateScheme,
+    recoverPending: command.resolvePendingOperation,
+    hasPendingOperation: command.hasPendingOperation,
+    pendingReady: command.storageState !== 'loading',
     submitting,
     error,
     clearError,

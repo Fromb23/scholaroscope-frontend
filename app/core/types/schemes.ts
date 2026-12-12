@@ -39,6 +39,7 @@ export interface SchemeNonBlockingExamNotes {
 }
 
 export interface CurriculumRangeInput {
+    accepted_plan?: string;
     start_strand_id?: number;
     start_substrand_id?: number;
     end_strand_id?: number;
@@ -47,6 +48,7 @@ export interface CurriculumRangeInput {
 }
 
 export interface SchemeContentSequenceEntry {
+    origin?: "RANGE" | "ADDITION" | "CARRY_FORWARD";
     source_scheme_id?: number;
     source_revision?: number;
     source_entry_id?: number;
@@ -400,3 +402,21 @@ export type TeachingDetailsCommand = SchemeCommand & {
     entry_id?: number;
     application_id?: number;
 };
+
+export interface SchemePacingPlan {
+  identity: string;
+  acceptance: string;
+  sequence: SchemeContentSequenceEntry[];
+  capacity: number;
+  planned_use: number;
+  progression: Array<{
+    week_number: number;
+    lesson: number;
+    entry_id: string;
+    topic: string;
+    focus: string;
+  }>;
+  carry_forward: Array<{ entry_id: string; topic: string; lessons: number }>;
+  flexible_slots: Array<{ week_number: number; lesson: number }>;
+  assumptions: string[];
+}

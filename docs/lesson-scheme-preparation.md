@@ -599,5 +599,70 @@ and retention after collapse. Scoped ESLint, boundary, thin-page, loading-copy a
 diff checks pass. Typecheck fails at the three documented generated route params
 errors and an unrelated CbcReferencePagesEditor test context cast. Error-copy
 checks fail on existing violations and expired baselines. Rendered browser testing
-was not performed. No contract or migration changes. Content planning and wizard
-restoration requirements remain outstanding; this change does not close them.
+was not performed. No contract or migration changes. That footer-only checkpoint changed no creation contracts. The creation planning
+and restoration implementation is described below.
+
+## Reviewed content planning and durable creation (2026-12-12)
+
+The existing four steps remain: teaching context, calendar/load, content planning,
+and review/generation. Step 3 starts with an inclusive server-resolved curriculum
+range. Only after building that sequence does the adjustment editor appear.
+Additions append rather than replace the range. Reordering, deliberate repeats,
+compatible earlier-grade content and historical carry-forward remain available.
+Changing a range proposes named removals and appended topics; intentional additions
+and surviving pacing/order remain, with confirmation for meaningful changes.
+Pacing/coverage/participation fields use progressive disclosure. Ordinary teachers
+can accept suggested pacing without balancing dozens of fields or filling spare time.
+
+One server contract supplies topic/week and lesson focus, available/planned time,
+proposed carry-forward, flexible slots, assumptions and acceptance identity. Estimates
+are explicitly suggestions because the catalogue has no structured official time
+allocation field. Teacher estimates can span weeks. Over-capacity blocks need
+explicit acceptance of suggested carry-forward; under-capacity plans leave visible
+flexible time. Step 4 shows the original range and the exact ordered, adjusted plan
+submitted, not an unconditional range masquerading as the submitted sequence.
+Generation uses the accepted canonical sequence. Dependency changes invalidate
+approval; fresh backend revalidation also fences changes after queue acceptance.
+
+Creation uses the existing classroom draft store, keyed by actor, organization,
+draft identity and route teaching context. Hydration completes before mounting form
+initializers. The current step, context/classes/term/teacher, title, confirmed load,
+duration, range, stable sequence edits, pacing result/approval and accepted job ID
+survive refresh and return navigation. Recovered pacing is revalidated server-side
+before retaining approval. Invalid dependencies preserve inputs and require correction.
+Unavailable class selections remain visible as a correction rather than being
+silently deleted. Workspace generation remounts the scoped workflow and fences late
+responses. No credentials or learner data are stored.
+
+Generation submission uses the existing protected-command adapter with a separate
+scoped pending operation. An uncertain request is explicitly resolved with its exact
+operation/payload; it is never automatically submitted again on mount. Accepted jobs
+are recovered by ID and polled, with context fields locked while a command/job is
+pending. Failed jobs can return to the preserved draft for deliberate review/retry.
+Start over uses confirmation, and the form is cleared only after success or explicit
+discard. Existing draft navigation/refresh protection applies. No system-wide draft
+refactor or database migration is introduced. Existing reviewed revisions, applications,
+lessons, reflections and evidence flows retain their owning services.
+
+Validation: 111 focused tests across 21 scheme, typed adapter, protected-command and
+draft suites passed, including mounted exact review/submission, Step 2/3/4 restoration,
+Step 4 revalidation, refresh/return navigation, actor/workspace isolation, range
+reconciliation, additions, planning failure/retry, approval invalidation, pending
+operation remount recovery, accepted-job recovery, footer ordering/cancel/pending-save
+failure and dirty collapse retention. Scoped ESLint passes. Full ESLint stops at an
+unchanged useAcademic.operationalScope test render assignment. TypeScript reports
+only the three generated route params errors and the unchanged CBC reference-editor
+test context cast. Webpack production code compiled; the build then stopped at the
+existing CBC outcomes/add route params type. Full architecture passes boundaries,
+thin pages and loading checks before the existing error-copy/expired-baseline failure.
+No baseline was weakened. No Codex browser/document session is connected, so actual
+rendered narrow-layout, authenticated browser refresh and return navigation remain
+unverified; mounted document-order tests do not claim browser visual verification.
+
+Planning adds two deliberate HTTP reads in the ordinary flow: range expansion and
+pacing. Restored reviewed pacing adds one fresh validation read; accepted-job recovery
+uses existing job reads. Edits/device persistence add no HTTP requests and planning
+makes no provider calls. Backend fixture SQL/payload/equivalence measurements are in
+the owning backend document; no latency or production-capacity claim is made.
+Deploy backend first. Rollback is a paired code revert retaining receipts, jobs and
+academic history. No merge, deployment or production-data mutation was performed.
