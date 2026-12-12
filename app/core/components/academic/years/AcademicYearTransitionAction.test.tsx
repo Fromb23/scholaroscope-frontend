@@ -30,6 +30,17 @@ const baseYear = {
 } satisfies AcademicYear;
 
 describe('AcademicYearTransitionAction', () => {
+  it('omits starting without a source while keeping an accessible explanation', async () => {
+    let renderer!: ReactTestRenderer;
+    await act(async () => {
+      renderer = create(createElement(AcademicYearTransitionAction, {
+        year: { ...baseYear, transition_eligibility: { ...baseYear.transition_eligibility, can_execute: false, reason: 'No eligible earlier academic year is available to transition from.' } },
+        canManage: true, onOpen: vi.fn(),
+      }));
+    });
+    expect(renderer.root.findAllByType('button')).toHaveLength(0);
+    expect(JSON.stringify(renderer.toJSON())).toContain('No eligible earlier academic year');
+  });
   it('renders and opens for an eligible current destination year', async () => {
     const onOpen = vi.fn();
     let renderer!: ReactTestRenderer;
@@ -41,7 +52,7 @@ describe('AcademicYearTransitionAction', () => {
       }));
     });
     const button = renderer.root.findByType('button');
-    expect(button.children.flat(Infinity).join('')).toContain('Year transition');
+    expect(button.children.flat(Infinity).join('')).toContain('Transition learners into this year');
     await act(async () => button.props.onClick());
     expect(onOpen).toHaveBeenCalledOnce();
   });

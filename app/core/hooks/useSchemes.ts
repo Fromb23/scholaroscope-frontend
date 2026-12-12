@@ -374,6 +374,7 @@ export function useSchemeVersions(schemeId: number, revision: number) {
 export function useSchemePlanningTerms(cohortSubjectId: number | null) {
   const { activeOrg, user, workspaceGeneration } = useAuth();
   return useQuery({ queryKey: ['scheme-planning-terms', activeOrg?.id, user?.id, workspaceGeneration, cohortSubjectId],
+    refetchOnMount: 'always',
     queryFn: () => schemesAPI.getPlanningTerms(cohortSubjectId!), enabled: Boolean(activeOrg && user && cohortSubjectId) });
 }
 

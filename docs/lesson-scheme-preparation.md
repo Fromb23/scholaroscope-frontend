@@ -1,5 +1,26 @@
 # Mandatory scheme application for new preparation
 
+Calendar recovery in the scheme wizard uses the selected term and existing
+term-management route with a validated internal return destination. Only the
+projected academic-setup capability exposes management navigation. Incomplete
+setup is announced and focused at its actionable Step 2 notice, without a second
+copy in the validation banner. Other failures retain their own presentation.
+The link awaits durable wizard persistence before navigation; failure leaves the
+teacher on the wizard. Return restores Step 2 and existing title, context, load,
+sequence and choices. Lifecycle and planning-term queries refetch on mount;
+calendar completion never submits generation. Workspace authority is checked
+again after the save before navigation.
+
+Validation includes mounted save/navigation/remount recovery, instructor link
+restriction, destination transition actions and freelance subject copy. Production
+build and scoped ESLint pass. Full typecheck retains the existing
+CbcReferencePagesEditor test-fixture error; full lint retains the existing
+useAcademic.operationalScope react-hooks/globals finding. Architecture stops at
+existing error-copy violations and expired baselines; no baseline was changed.
+There is no browser automation tool in this session, so authenticated real-route
+and responsive browser verification remain unperformed. No production records
+were modified. No migration is required; deploy the paired backend first.
+
 The backend owns this rule. CBC and generic scheme-supported teaching require an
 active application for the current organization, responsible teacher, operational
 class subject and term, with a generated scheme. The old organization and

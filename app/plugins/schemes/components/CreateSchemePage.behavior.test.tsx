@@ -54,6 +54,8 @@ const state = vi.hoisted(() => ({
   ],
   classes: [{ id: 10, eligible: true, cohort_name: 'Class A' }],
   events: [] as object[],
+  canManageCalendar: false,
+  selfManaged: false,
 }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: state.push }),
@@ -66,7 +68,7 @@ vi.mock('@/app/context/AuthContext', () => ({
     user: { id: state.actor },
     activeOrg: { id: state.org },
     workspaceGeneration: state.generation,
-    capabilities: { can_teach: true },
+    capabilities: { can_teach: true, can_manage_academic_setup: state.canManageCalendar, is_workspace_owner: state.selfManaged, workspace_behavior: state.selfManaged ? 'SELF_MANAGED' : 'INSTITUTION' },
     activeOperatingContext: 'MY_TEACHING',
   }),
 }));
@@ -103,6 +105,9 @@ vi.mock('./CarryForwardSuggestions', () => ({ CarryForwardSuggestions: () => nul
 let storage: ReturnType<typeof createMemoryClassroomDraftStorage>;
 beforeEach(() => {
   state.actor = 1;
+  state.canManageCalendar = false;
+  state.selfManaged = false;
+  state.term.configuration_state = 'SETUP_LOCKED';
   state.org = 2;
   state.generation = 1;
   state.generate.mockReset();
@@ -127,6 +132,31 @@ beforeEach(() => {
 afterEach(() => {
   resetClassroomDraftStorageForTests();
   vi.unstubAllGlobals();
+});
+it('saves the calendar recovery draft and restores Step 2 after setup', async () => {
+  state.canManageCalendar = true;
+  state.selfManaged = true;
+  state.term.configuration_state = 'SETUP_OPEN';
+  await seed(2);
+  let view = await mount();
+  const link = view.root.findAllByType('a').find(row => String(row.props.href).startsWith('/academic/terms?'))!;
+  expect(link.props.href).toContain('term=20');
+  await act(async () => link.props.onClick({ preventDefault: vi.fn() }));
+  expect(state.push).toHaveBeenCalledWith(link.props.href);
+  await act(async () => view.unmount());
+  state.term.configuration_state = 'SETUP_LOCKED';
+  view = await mount();
+  expect(JSON.stringify(view.toJSON())).toContain('Step 2:');
+  expect(JSON.stringify(view.toJSON())).toContain('My recovered title');
+  expect(state.generate).not.toHaveBeenCalled();
+  await act(async () => view.unmount());
+});
+it('does not offer institutional instructors a calendar management link', async () => {
+  state.term.configuration_state = 'SETUP_OPEN';
+  await seed(2);
+  const view = await mount();
+  expect(view.root.findAllByType('a').filter(row => String(row.props.href).startsWith('/academic/terms?'))).toHaveLength(0);
+  await act(async () => view.unmount());
 });
 async function seed(step: number, extra = {}) {
   const scope = {

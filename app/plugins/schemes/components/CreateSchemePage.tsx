@@ -937,10 +937,10 @@ function CreateSchemeWorkflow({
     return getSchemeTermCalendarSetupMessage({
       selectedTerm,
       selfManagedTeachingAdmin,
-      isTeachingActor,
+      isTeachingActor: isTeachingActor && !capabilities.can_manage_academic_setup,
     });
-  }, [isTeachingActor, selectedTerm, selfManagedTeachingAdmin]);
-  const canManageCalendar = selfManagedTeachingAdmin || !isTeachingActor;
+  }, [capabilities.can_manage_academic_setup, isTeachingActor, selectedTerm, selfManagedTeachingAdmin]);
+  const canManageCalendar = Boolean(capabilities.can_manage_academic_setup);
   const termCalendarState = useMemo(
     () =>
       selectedTerm
@@ -1760,7 +1760,7 @@ function CreateSchemeWorkflow({
     );
   }
 
-  const visibleError = generationFailure ? null : stepError?.message || generateError || null;
+  const visibleError = generationFailure ? null : (stepError?.target === 'term-calendar' ? null : stepError?.message) || generateError || null;
 
   return (
     <div className="space-y-6 pb-24 lg:pb-12">
@@ -2322,9 +2322,8 @@ function CreateSchemeWorkflow({
                   <div
                     id={CREATE_SCHEME_TARGET_ELEMENT_IDS['term-calendar']}
                     tabIndex={-1}
-                    aria-describedby={
-                      stepError?.target === 'term-calendar' ? STEP_ERROR_ID : undefined
-                    }
+                    role={stepError?.target === 'term-calendar' ? 'alert' : 'status'}
+                    aria-label={termCalendarState.title}
                     className={`rounded-xl border px-4 py-4 text-sm outline-none ${
                       termCalendarState.state === 'READY'
                         ? 'border-green-200 bg-green-50 text-green-900'
@@ -2354,10 +2353,19 @@ function CreateSchemeWorkflow({
                           <p className="mt-1">{termCalendarState.message}</p>
                         </div>
                       </div>
-                      {termCalendarState.showConfigurationAction ? (
-                        <Link href={termCalendarSetupHref}>
+                      {termCalendarState.showConfigurationAction && selectedTerm ? (
+                        <Link href={termCalendarSetupHref} onClick={async (event) => {
+                          event.preventDefault();
+                          const authority = captureWorkspaceAuthority(activeOrg?.id);
+                          try {
+                            await saveWizardNow();
+                            if (isWorkspaceAuthorityCurrent(authority)) router.push(termCalendarSetupHref);
+                          } catch {
+                            setGenerationFailure('The draft could not be saved. Retry before opening term setup.');
+                          }
+                        }}>
                           <Button type="button" variant="secondary" size="sm">
-                            {termCalendarState.actionLabel}
+                            {termCalendarState.state === 'READY' ? termCalendarState.actionLabel : 'Complete term calendar'}
                           </Button>
                         </Link>
                       ) : null}

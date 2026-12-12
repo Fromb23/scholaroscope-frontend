@@ -1,5 +1,15 @@
 # Academic-year transition client contract
 
+Academic setup actions consume backend transition eligibility, including absence
+of an eligible earlier source. Start copy identifies the destination: “Transition
+learners into this year”. Saved progress/results remain accessible independently
+of start eligibility. Protected deletion copy remains separate.
+
+CBC subject management uses canonical self-managed workspace semantics for “Your
+teaching subjects” copy. The backend summary owns readiness; compulsory offering
+completeness remains institutional policy. The panel remounts on organization,
+actor, generation or cohort changes to prevent manual state crossing contexts.
+
 ## Operational-context integration matrix
 
 `academicOptionScope` is the shared navigation contract; year-backed backend

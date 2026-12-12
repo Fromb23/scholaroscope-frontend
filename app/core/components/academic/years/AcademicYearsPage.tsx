@@ -50,7 +50,7 @@ export function AcademicYearTransitionAction({
             {canOpen ? (
                 <Button variant="secondary" size="sm" onClick={onOpen}>
                     <ArrowRightLeft className="mr-1 h-4 w-4" />
-                    Year transition
+                    {year.transition_eligibility.can_execute ? 'Transition learners into this year' : 'View transition progress and results'}
                 </Button>
             ) : null}
             {!year.transition_eligibility.can_execute && year.transition_eligibility.reason ? (
