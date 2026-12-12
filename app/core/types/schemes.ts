@@ -121,12 +121,20 @@ export interface SchemeGenerationJob {
     request_payload: Record<string, unknown>;
     result_payload: {
         scheme?: SchemeOfWork;
+        teaching_detail_status?: 'complete' | 'partial' | 'failed' | 'not_requested';
+        changed_entry_ids?: number[];
+        skipped?: Array<{ entry_id: number; reason: string }>;
+        detail?: string;
     };
     error_payload: Record<string, unknown>;
     duplicate?: boolean;
 }
 
 export interface SchemeEntry {
+    missing_teaching_fields?: string[];
+    can_enrich_teaching_details?: boolean;
+    teaching_details_blocked_reason?: string | null;
+    teaching_fields_blocked_reason?: string | null;
     applicable_for_preparation?: boolean;
     preparation?: { state: 'available' | 'existing' | 'ambiguous'; lesson_plan: { id: number; title: string; status: string } | null };
     stream_coverage?: Array<{ cohort_subject_id: number; TAUGHT: number; PARTIALLY_TAUGHT: number; NOT_TAUGHT: number; NOT_CONFIRMED: number }>;
@@ -386,3 +394,9 @@ export interface SchemeSuggestion {
     explanation: string;
 }
 export interface SchemeCommand { operation_id: string; expected_revision: number; }
+
+export type TeachingDetailsCommand = SchemeCommand & {
+    week_id?: number;
+    entry_id?: number;
+    application_id?: number;
+};

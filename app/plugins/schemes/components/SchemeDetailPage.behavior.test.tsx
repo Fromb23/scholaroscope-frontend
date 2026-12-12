@@ -2,9 +2,21 @@
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { SchemeDetailPage } from './SchemeDetailPage';
+import type { SchemeGenerationJob } from '@/app/core/types/schemes';
 const state = vi.hoisted(() => ({
   query: new URLSearchParams('application=22&week=7'),
   push: vi.fn(),
+  updateEntry: vi.fn(),
+  updateWeek: vi.fn(),
+  refetch: vi.fn(),
+  teaching: {
+    job: null as SchemeGenerationJob | null,
+    error: null as string | null,
+    generate: vi.fn(),
+    submitting: false,
+    hasPendingOperation: false,
+    recover: vi.fn(),
+  },
   scheme: {} as Record<string, unknown>,
   weeks: [
     { id: 7, week_number: 1, week_type: 'TEACHING', label: '', notes: '', affects_learning: true },
@@ -33,8 +45,15 @@ vi.mock('@/app/core/drafts/classroomDraft', () => ({
   }),
 }));
 vi.mock('@/app/core/hooks/useSchemes', () => ({
-  useSchemeDetail: () => ({ scheme: state.scheme, weeks: state.weeks, refetch: vi.fn() }),
+  useSchemeDetail: () => ({
+    scheme: state.scheme,
+    weeks: state.weeks,
+    refetch: state.refetch,
+    updateEntry: state.updateEntry,
+    updateWeek: state.updateWeek,
+  }),
   useSchemeSharing: () => ({ targets: {} }),
+  useSchemeTeachingDetails: () => state.teaching,
 }));
 vi.mock('@/app/components/ui/Modal', () => ({ default: () => null }));
 vi.mock('@/app/components/ui/ActionMenu', () => ({
@@ -57,6 +76,15 @@ beforeEach(() => {
   });
   state.query = new URLSearchParams('application=22&week=7');
   state.push.mockClear();
+  state.refetch.mockClear();
+  state.updateEntry.mockReset();
+  state.updateWeek.mockReset();
+  state.teaching.job = null;
+  state.teaching.error = null;
+  state.teaching.hasPendingOperation = false;
+  state.teaching.recover.mockClear();
+  state.teaching.generate.mockClear();
+  vi.stubGlobal('window', { confirm: vi.fn(() => true) });
   state.scheme = {
     id: 3,
     title: 'Full saved scheme title for a very long curriculum topic',
@@ -188,5 +216,159 @@ it('keeps historical content read only and excludes inapplicable additional entr
       .findAllByType('button')
       .some((row) => row.children.join('').includes('Revise content')),
   ).toBe(false);
+  await act(async () => view.unmount());
+});
+
+it('submits selected-week and entry enrichment with explicit application and shows progress', async () => {
+  state.scheme.revision = 4;
+  (state.scheme.entries as Array<Record<string, unknown>>)[0].can_enrich_teaching_details = true;
+  state.query.set('entry', '12');
+  let view!: ReactTestRenderer;
+  await act(async () => {
+    view = create(createElement(SchemeDetailPage));
+  });
+  const button = (text: string) =>
+    view.root.findAllByType('button').find((row) => row.children.join('') === text)!;
+  await act(async () => button('Generate missing teaching details').props.onClick());
+  expect(state.teaching.generate).toHaveBeenCalledWith({ week_id: 7, application_id: 22 }, 4);
+  await act(async () => button('Generate missing details').props.onClick());
+  expect(state.teaching.generate).toHaveBeenCalledWith({ entry_id: 12, application_id: 22 }, 4);
+  expect(window.confirm).toHaveBeenCalledTimes(1);
+  state.teaching.job = {
+    job_id: 'job',
+    status: 'PROCESSING',
+    label: 'Generating teaching details',
+    progress_percent: 45,
+    result_payload: {},
+    error_payload: {},
+  } as SchemeGenerationJob;
+  await act(async () => view.update(createElement(SchemeDetailPage)));
+  expect(JSON.stringify(view.toJSON())).toContain('45%');
+  expect(button('Generate missing teaching details').props.disabled).toBe(true);
+  state.teaching.job = {
+    ...state.teaching.job,
+    status: 'COMPLETED',
+    stage: 'partial',
+    label: 'Teaching details partial',
+    result_payload: { teaching_detail_status: 'partial', detail: 'Retry missing details.' },
+  };
+  await act(async () => view.update(createElement(SchemeDetailPage)));
+  expect(state.refetch).toHaveBeenCalledTimes(1);
+  expect(JSON.stringify(view.toJSON())).toContain('Retry missing details.');
+  expect(button('Retry missing teaching details').props.disabled).toBe(false);
+  await act(async () => view.unmount());
+});
+
+it('saves four editable teaching fields and cancels a later draft without changing reflection', async () => {
+  state.query.set('entry', '12');
+  let view!: ReactTestRenderer;
+  await act(async () => {
+    view = create(createElement(SchemeDetailPage));
+  });
+  const button = (text: string) =>
+    view.root.findAllByType('button').find((row) => row.children.join('') === text)!;
+  await act(async () => button('Edit lesson fields').props.onClick());
+  expect(view.root.findAllByType('textarea')).toHaveLength(4);
+  await act(async () =>
+    view.root
+      .findAllByType('textarea')[0]
+      .props.onChange({ target: { value: 'Teacher activity' } }),
+  );
+  await act(async () => button('Save').props.onClick());
+  expect(state.updateEntry).toHaveBeenCalledWith(
+    12,
+    expect.objectContaining({ learning_experiences: 'Teacher activity' }),
+  );
+  expect(state.updateEntry.mock.calls[0][1]).not.toHaveProperty('reflection');
+  await act(async () => button('Cancel').props.onClick());
+  expect(view.root.findAllByType('textarea')).toHaveLength(0);
+  expect(JSON.stringify(view.toJSON())).not.toContain('Scheme details');
+  await act(async () => view.unmount());
+});
+
+it('edits week notes without sending lesson teaching fields or calendar metadata', async () => {
+  let view!: ReactTestRenderer;
+  await act(async () => {
+    view = create(createElement(SchemeDetailPage));
+  });
+  await act(async () =>
+    view.root
+      .findAllByType('button')
+      .find((row) => row.children.some((text) => text === 'Edit week notes'))!
+      .props.onClick(),
+  );
+  const textarea = view.root.findAllByType('textarea')[0];
+  await act(async () => textarea.props.onChange({ target: { value: 'School event notes' } }));
+  await act(async () =>
+    view.root
+      .findAllByType('button')
+      .find((row) => row.children.some((text) => text === 'Save week'))!
+      .props.onClick(),
+  );
+  expect(state.updateWeek).toHaveBeenCalledWith(7, { notes: 'School event notes' });
+  expect(state.updateEntry).not.toHaveBeenCalled();
+  await act(async () => view.unmount());
+});
+
+it('preserves dirty local fields while accepting generated values for untouched fields', async () => {
+  state.query.set('entry', '12');
+  let view!: ReactTestRenderer;
+  await act(async () => {
+    view = create(createElement(SchemeDetailPage));
+  });
+  const button = (text: string) =>
+    view.root.findAllByType('button').find((row) => row.children.join('') === text)!;
+  await act(async () => button('Edit lesson fields').props.onClick());
+  await act(async () =>
+    view.root
+      .findAllByType('textarea')[0]
+      .props.onChange({ target: { value: 'Unsaved teacher activity' } }),
+  );
+  const entry = (state.scheme.entries as Array<Record<string, unknown>>)[0];
+  entry.learning_experiences = 'Generated activity';
+  entry.key_inquiry_questions = 'Generated inquiry';
+  entry.learning_resources = 'Generated resources';
+  entry.assessment_methods = 'Generated assessment';
+  await act(async () => view.update(createElement(SchemeDetailPage)));
+  expect(view.root.findAllByType('textarea').map((field) => field.props.value)).toEqual([
+    'Unsaved teacher activity',
+    'Generated inquiry',
+    'Generated resources',
+    'Generated assessment',
+  ]);
+  await act(async () => button('Save').props.onClick());
+  expect(state.updateEntry).toHaveBeenCalledWith(12, {
+    learning_experiences: 'Unsaved teacher activity',
+  });
+  await act(async () => view.unmount());
+});
+
+it('shows safe failure and uncertain-command recovery before allowing a new retry', async () => {
+  state.teaching.error = 'The request could not be confirmed. Recover it before starting another.';
+  state.teaching.hasPendingOperation = true;
+  state.teaching.job = {
+    job_id: 'failed-job',
+    status: 'FAILED',
+    stage: 'failed',
+    label: 'Teaching details failed',
+    result_payload: {},
+    error_payload: { detail: 'The scheme changed. Refresh and retry missing details.' },
+  } as SchemeGenerationJob;
+  (state.scheme.entries as Array<Record<string, unknown>>)[0].can_enrich_teaching_details = true;
+  let view!: ReactTestRenderer;
+  await act(async () => {
+    view = create(createElement(SchemeDetailPage));
+  });
+  const button = (text: string) =>
+    view.root.findAllByType('button').find((row) => row.children.join('') === text)!;
+  expect(JSON.stringify(view.toJSON())).toContain(
+    'The scheme changed. Refresh and retry missing details.',
+  );
+  expect(button('Retry missing teaching details').props.disabled).toBe(true);
+  await act(async () => button('Recover teaching detail request').props.onClick());
+  expect(state.teaching.recover).toHaveBeenCalledTimes(1);
+  state.teaching.hasPendingOperation = false;
+  await act(async () => view.update(createElement(SchemeDetailPage)));
+  expect(button('Retry missing teaching details').props.disabled).toBe(false);
   await act(async () => view.unmount());
 });

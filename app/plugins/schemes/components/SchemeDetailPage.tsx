@@ -20,7 +20,11 @@ import { LoadingSpinner } from '@/app/components/ui/LoadingSpinner';
 import { Select } from '@/app/components/ui/Select';
 import { useAssistantPageContext } from '@/app/core/components/assistant/useAssistantPageContext';
 import { isSafeNextPath, parseAppDestination } from '@/app/core/auth/navigation';
-import { useSchemeDetail, useSchemeSharing } from '@/app/core/hooks/useSchemes';
+import {
+  useSchemeDetail,
+  useSchemeSharing,
+  useSchemeTeachingDetails,
+} from '@/app/core/hooks/useSchemes';
 import {
   captureWorkspaceAuthority,
   isWorkspaceAuthorityCurrent,
@@ -41,7 +45,15 @@ import { TextAreaField } from '@/app/plugins/schemes/components/TextAreaField';
 const REFLECTION_NOTICE =
   'Reflections are auto-filled from lesson reflections recorded after taught outcomes or learner performance evidence. You can review them here.';
 
+const TEACHING_FIELDS = [
+  'learning_experiences',
+  'key_inquiry_questions',
+  'learning_resources',
+  'assessment_methods',
+] as const;
+type TeachingField = (typeof TEACHING_FIELDS)[number];
 interface EntryDraftState {
+  _base?: Record<TeachingField, string>;
   learning_experiences: string;
   key_inquiry_questions: string;
   learning_resources: string;
@@ -64,13 +76,27 @@ function getSchemeId(rawId: string | string[] | undefined): number | null {
 }
 
 function buildEntryDraft(entry: SchemeEntry): EntryDraftState {
-  return {
+  const values = {
     learning_experiences: entry.learning_experiences,
     key_inquiry_questions: entry.key_inquiry_questions,
     learning_resources: entry.learning_resources,
     assessment_methods: entry.assessment_methods,
-    reflection: entry.reflection,
   };
+  return { ...values, _base: values, reflection: entry.reflection };
+}
+
+function mergeEntryDraft(entry: SchemeEntry, draft?: EntryDraftState): EntryDraftState {
+  if (!draft) return buildEntryDraft(entry);
+  // Older recovered drafts have no base: retain their complete local values.
+  if (!draft._base) return draft;
+  const merged = buildEntryDraft(entry);
+  for (const field of TEACHING_FIELDS) {
+    if (draft[field] !== draft._base[field]) {
+      merged[field] = draft[field];
+      merged._base![field] = draft._base[field];
+    }
+  }
+  return merged;
 }
 
 function buildWeekDraft(week: SchemeWeek): WeekDraftState {
@@ -197,6 +223,50 @@ export function SchemeDetailPage() {
     updateEntry,
     downloadSchemeDocx,
   } = useSchemeDetail(schemeId, searchParams.get('application'));
+
+  const teaching = useSchemeTeachingDetails(
+    schemeId,
+    Boolean(scheme?.can_edit && !scheme?.is_historical && !scheme?.approved_revision),
+  );
+  const refreshedTeachingJob = useRef('');
+  const explainedSharedSuggestions = useRef(false);
+  const teachingBusy =
+    teaching.submitting || ['QUEUED', 'PROCESSING'].includes(teaching.job?.status ?? '');
+  useEffect(() => {
+    const job = teaching.job;
+    if (
+      job &&
+      ['COMPLETED', 'FAILED'].includes(job.status) &&
+      refreshedTeachingJob.current !== job.job_id
+    ) {
+      refreshedTeachingJob.current = job.job_id;
+      void refetch();
+    }
+  }, [teaching.job, refetch]);
+  useEffect(() => {
+    explainedSharedSuggestions.current = false;
+    refreshedTeachingJob.current = '';
+  }, [schemeId, workspaceGeneration]);
+  const generateMissing = (scope: { week_id?: number; entry_id?: number }) => {
+    if (!scheme || teachingBusy) return;
+    if (!explainedSharedSuggestions.current) {
+      if (
+        !window.confirm(
+          'Template teaching suggestions are shared with other classes using this scheme. Supplementary lessons affect only the selected class. Existing teaching details are preserved. Continue?',
+        )
+      )
+        return;
+      explainedSharedSuggestions.current = true;
+    }
+    const applications = (scheme.applications ?? []).filter((row) => row.status === 'ACTIVE');
+    const application =
+      applications.find((row) => String(row.id) === searchParams.get('application'))?.id ??
+      (applications.length === 1 ? applications[0].id : undefined);
+    void teaching.generate(
+      { ...scope, ...(application ? { application_id: application } : {}) },
+      scheme.revision,
+    );
+  };
 
   const reviewSurface = useRef<HTMLElement>(null);
   const lessonSurface = useRef<HTMLElement>(null);
@@ -406,7 +476,7 @@ export function SchemeDetailPage() {
   };
 
   const handleSaveEntry = async (entry: SchemeEntry) => {
-    const draft = entryDrafts[entry.id] ?? buildEntryDraft(entry);
+    const draft = mergeEntryDraft(entry, entryDrafts[entry.id]);
     const payload = getEntryPatch(entry, draft);
 
     if (Object.keys(payload).length === 0) {
@@ -553,6 +623,53 @@ export function SchemeDetailPage() {
         </Link>
       </div>
 
+      {teaching.error ? (
+        <p role="alert" className="text-sm">
+          {teaching.error}{' '}
+          <Button size="sm" variant="secondary" onClick={() => void teaching.reload()}>
+            Reload progress
+          </Button>
+        </p>
+      ) : null}
+      {teaching.hasPendingOperation ? (
+        <Button size="sm" disabled={teaching.submitting} onClick={() => void teaching.recover()}>
+          Recover teaching detail request
+        </Button>
+      ) : null}
+      {teaching.job ? (
+        <div role="status" className="text-sm theme-subtle">
+          {teaching.job.label} {teachingBusy ? `${teaching.job.progress_percent}%` : ''}
+          {['QUEUED', 'PROCESSING'].includes(teaching.job.status) ? (
+            <Button size="sm" variant="secondary" onClick={() => void teaching.recoverJob()}>
+              Recover generation
+            </Button>
+          ) : null}
+          {teaching.job.status === 'FAILED' ? (
+            <p>
+              {String(
+                teaching.job.error_payload.detail ?? 'Refresh and retry missing teaching details.',
+              )}
+            </p>
+          ) : null}
+          {teaching.job.result_payload.detail ? <p>{teaching.job.result_payload.detail}</p> : null}
+          {teaching.job.result_payload.skipped?.length ? (
+            <details className="text-xs">
+              <summary className="cursor-pointer">
+                Skipped lessons ({teaching.job.result_payload.skipped.length})
+              </summary>
+              {teaching.job.result_payload.skipped.map((row) => {
+                const entry = scheme.entries?.find((entry) => entry.id === row.entry_id);
+                return (
+                  <p key={row.entry_id}>
+                    {entry ? `Week ${entry.week_number}, lesson ${entry.lesson}` : 'Lesson skipped'}
+                    : {row.reason}
+                  </p>
+                );
+              })}
+            </details>
+          ) : null}
+        </div>
+      ) : null}
       {actionError ? (
         <ErrorBanner
           title="Scheme update"
@@ -925,6 +1042,19 @@ export function SchemeDetailPage() {
                       </div>
 
                       <div className="flex flex-wrap gap-2">
+                        {!readOnly &&
+                        weekEntries.some((entry) => entry.can_enrich_teaching_details) ? (
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            disabled={teachingBusy || teaching.hasPendingOperation}
+                            onClick={() => generateMissing({ week_id: week.id })}
+                          >
+                            {teaching.job?.status === 'FAILED' || teaching.job?.stage === 'partial'
+                              ? 'Retry missing teaching details'
+                              : 'Generate missing teaching details'}
+                          </Button>
+                        ) : null}
                         <Button
                           type="button"
                           variant="ghost"
@@ -996,12 +1126,14 @@ export function SchemeDetailPage() {
                         ) : (
                           <div className="space-y-2">
                             {weekEntries.map((entry) => {
-                              const draftEntry = entryDrafts[entry.id] ?? buildEntryDraft(entry);
+                              const draftEntry = mergeEntryDraft(entry, entryDrafts[entry.id]);
                               const isDirty =
                                 Object.keys(getEntryPatch(entry, draftEntry)).length > 0;
                               const showTeacherFields = expandedTeacherFields[entry.id] ?? false;
+                              const entryReadOnly =
+                                readOnly || Boolean(entry.teaching_fields_blocked_reason);
                               const editingEntry =
-                                editingEntries[`${draftContext}:${entry.id}`] && !readOnly;
+                                editingEntries[`${draftContext}:${entry.id}`] && !entryReadOnly;
 
                               return (
                                 <div
@@ -1089,7 +1221,23 @@ export function SchemeDetailPage() {
                                       id={`entry-${entry.id}`}
                                       className="mt-3 border-t theme-border pt-3"
                                     >
-                                      {!readOnly ? (
+                                      {!readOnly && entry.can_enrich_teaching_details ? (
+                                        <Button
+                                          size="sm"
+                                          variant="secondary"
+                                          disabled={teachingBusy || teaching.hasPendingOperation}
+                                          onClick={() => generateMissing({ entry_id: entry.id })}
+                                        >
+                                          Generate missing details
+                                        </Button>
+                                      ) : null}
+                                      {entry.teaching_details_blocked_reason &&
+                                      entry.missing_teaching_fields?.length ? (
+                                        <p className="text-sm theme-subtle">
+                                          {entry.teaching_details_blocked_reason}
+                                        </p>
+                                      ) : null}
+                                      {!entryReadOnly ? (
                                         <Button
                                           size="sm"
                                           variant="secondary"
@@ -1101,10 +1249,13 @@ export function SchemeDetailPage() {
                                             }))
                                           }
                                         >
-                                          {editingEntry
-                                            ? 'Close editor'
-                                            : 'Edit lesson fields'}
+                                          {editingEntry ? 'Close editor' : 'Edit lesson fields'}
                                         </Button>
+                                      ) : null}
+                                      {entry.teaching_fields_blocked_reason ? (
+                                        <p className="text-sm theme-subtle">
+                                          {entry.teaching_fields_blocked_reason}
+                                        </p>
                                       ) : null}
                                       {editingEntry ? (
                                         <Button
@@ -1112,20 +1263,27 @@ export function SchemeDetailPage() {
                                           onClick={() => void handleSaveEntry(entry)}
                                           disabled={!isDirty || savingEntryId === entry.id}
                                         >
-                                          {savingEntryId === entry.id
-                                            ? 'Saving...'
-                                            : 'Save'}
+                                          {savingEntryId === entry.id ? 'Saving...' : 'Save'}
                                         </Button>
                                       ) : null}
                                       {editingEntry ? (
-                                        <Button size="sm" variant="secondary" onClick={() => {
-                                          setEntryDrafts((current) => {
-                                            const next = { ...current };
-                                            delete next[entry.id];
-                                            return next;
-                                          });
-                                          setEditingEntries((current) => ({ ...current, [`${draftContext}:${entry.id}`]: false }));
-                                        }}>Cancel</Button>
+                                        <Button
+                                          size="sm"
+                                          variant="secondary"
+                                          onClick={() => {
+                                            setEntryDrafts((current) => {
+                                              const next = { ...current };
+                                              delete next[entry.id];
+                                              return next;
+                                            });
+                                            setEditingEntries((current) => ({
+                                              ...current,
+                                              [`${draftContext}:${entry.id}`]: false,
+                                            }));
+                                          }}
+                                        >
+                                          Cancel
+                                        </Button>
                                       ) : null}
                                       <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
                                         <div className="space-y-3">
@@ -1191,7 +1349,7 @@ export function SchemeDetailPage() {
                                                       },
                                                     }))
                                                   }
-                                                  disabled={readOnly}
+                                                  disabled={entryReadOnly}
                                                 />
                                                 <TextAreaField
                                                   label="Key Inquiry Question(s)"
@@ -1205,7 +1363,7 @@ export function SchemeDetailPage() {
                                                       },
                                                     }))
                                                   }
-                                                  disabled={readOnly}
+                                                  disabled={entryReadOnly}
                                                 />
                                                 <TextAreaField
                                                   label="Learning Resources"
@@ -1219,7 +1377,7 @@ export function SchemeDetailPage() {
                                                       },
                                                     }))
                                                   }
-                                                  disabled={readOnly}
+                                                  disabled={entryReadOnly}
                                                 />
                                                 <TextAreaField
                                                   label="Assessment Methods"
@@ -1233,7 +1391,7 @@ export function SchemeDetailPage() {
                                                       },
                                                     }))
                                                   }
-                                                  disabled={readOnly}
+                                                  disabled={entryReadOnly}
                                                 />
                                               </div>
                                             </div>
@@ -1290,7 +1448,6 @@ export function SchemeDetailPage() {
             })}
         </div>
       </section>
-
     </div>
   );
 }

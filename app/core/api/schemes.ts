@@ -47,6 +47,14 @@ async function downloadSchemeFile(
 }
 
 export const schemesAPI = {
+  recoverTeachingDetailsJob: async (id: number): Promise<SchemeGenerationJob> =>
+    (await apiClient.post<SchemeGenerationJob>(`${SCHEMES_BASE_PATH}/${id}/recover-teaching-details/`)).data,
+  generateTeachingDetails: async (
+    id: number, payload: import('@/app/core/types/schemes').TeachingDetailsCommand,
+  ): Promise<SchemeGenerationJob> =>
+    (await apiClient.post<SchemeGenerationJob>(`${SCHEMES_BASE_PATH}/${id}/teaching-details/`, payload)).data,
+  getTeachingDetailsJob: async (id: number, signal?: AbortSignal): Promise<SchemeGenerationJob | null> =>
+    (await apiClient.get<SchemeGenerationJob | null>(`${SCHEMES_BASE_PATH}/${id}/teaching-details/`, { signal })).data,
   getPreparationContext: async (entry: number, application: number): Promise<import('@/app/core/types/schemes').SchemePreparationContext> =>
     (await apiClient.get<import('@/app/core/types/schemes').SchemePreparationContext>(`${SCHEMES_BASE_PATH}/entries/${entry}/preparation-context/`, { params: { application } })).data,
   listSchemes: async (params?: SchemeListQueryParams): Promise<SchemeListResponse> => {
