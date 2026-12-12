@@ -6,7 +6,16 @@ import { resolveErrorMessage } from '@/app/core/errors';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams, usePathname, useSearchParams, useRouter } from 'next/navigation';
-import { ArrowLeft, ChevronDown, Link2, Save, NotebookPen } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  CalendarDays,
+  Info,
+  ChevronDown,
+  Link2,
+  Save,
+  NotebookPen,
+} from 'lucide-react';
 import { ActionMenu } from '@/app/components/ui/ActionMenu';
 import { useSemanticPageTitle } from '@/app/core/pageIdentity/PageTitleProvider';
 import Modal from '@/app/components/ui/Modal';
@@ -43,7 +52,7 @@ import { getSchemeWeekTypeLabel } from '@/app/plugins/schemes/lib/workflow';
 import { TextAreaField } from '@/app/plugins/schemes/components/TextAreaField';
 
 const REFLECTION_NOTICE =
-  'Reflections are auto-filled from lesson reflections recorded after taught outcomes or learner performance evidence. You can review them here.';
+  'Lesson reflections appear here after they are recorded in the corresponding lesson.';
 
 const TEACHING_FIELDS = [
   'learning_experiences',
@@ -150,13 +159,15 @@ function ExpandableTextBlock({
         <div className="flex items-start justify-between gap-3">
           <p className="text-xs font-medium uppercase tracking-wide text-gray-500">{label}</p>
           {requiresModal ? (
-            <button
+            <Button
               type="button"
+              variant="secondary"
+              size="sm"
               onClick={() => setOpen(true)}
-              className="text-xs font-medium text-[color:var(--color-primary)]"
+              className="min-h-11 w-fit"
             >
               View more
-            </button>
+            </Button>
           ) : null}
         </div>
         <div className="mt-2">
@@ -194,6 +205,65 @@ function EmptyLessonState({ week }: { week: SchemeWeek }) {
         <p className="mt-3 whitespace-pre-wrap text-sm theme-text">{week.notes}</p>
       ) : null}
     </div>
+  );
+}
+
+function SkippedTeachingNotice({
+  rows,
+  entries,
+  weeks,
+  detail,
+}: {
+  rows: Array<{ entry_id: number; reason: string }>;
+  entries: SchemeEntry[];
+  weeks: SchemeWeek[];
+  detail?: string;
+}) {
+  const groups = new Map<string, Set<number>>();
+  for (const row of rows) {
+    const reason = row.reason.trim();
+    if (!groups.has(reason)) groups.set(reason, new Set());
+    groups.get(reason)!.add(row.entry_id);
+  }
+  if (!groups.size) return detail ? <p>{detail}</p> : null;
+  const remainingDetail = detail
+    ?.split(/(?<=\.)\s+/)
+    .filter((sentence) => !groups.has(sentence.trim()))
+    .join(' ');
+  return (
+    <>
+      <p>{remainingDetail}</p>
+      <div
+        role="status"
+        aria-label="Unchanged lessons"
+        className="mt-2 flex items-start gap-2 rounded-lg border border-slate-300 bg-slate-50 p-3 text-sm text-slate-800"
+      >
+        <Info aria-hidden="true" className="h-4 w-4 shrink-0" />
+        <div className="space-y-2">
+          {Array.from(groups, ([reason, ids]) => (
+            <div key={reason}>
+              <p>
+                {reason === 'Entries with delivery records remain unchanged.'
+                  ? 'Some lessons were left unchanged because they already have linked lesson records.'
+                  : reason}
+              </p>
+              <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+                {Array.from(ids, (id) => {
+                  const entry = entries.find((entry) => entry.id === id);
+                  return (
+                    <li key={id}>
+                      {entry
+                        ? `Week ${weeks.find((week) => week.id === entry.week)?.week_number ?? entry.week_number} \u00b7 Lesson ${entry.lesson}`
+                        : 'Lesson position unavailable'}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
+        </div>
+      </div>
+    </>
   );
 }
 
@@ -352,7 +422,21 @@ export function SchemeDetailPage() {
 
   const router = useRouter();
   const serverTitle = scheme?.title;
-  useSemanticPageTitle(serverTitle || 'Scheme of Work');
+  const titleScope = JSON.stringify([schemeId, activeOrg?.id, user?.id, workspaceGeneration]);
+  const [establishedTitle, setEstablishedTitle] = useState({
+    scope: titleScope,
+    title: serverTitle,
+  });
+  if (
+    establishedTitle.scope !== titleScope ||
+    (serverTitle && serverTitle !== establishedTitle.title)
+  ) {
+    setEstablishedTitle({ scope: titleScope, title: serverTitle });
+  }
+  useSemanticPageTitle(
+    (establishedTitle.scope === titleScope ? serverTitle || establishedTitle.title : serverTitle) ||
+      'Scheme of Work',
+  );
   useEffect(() => {
     if (serverTitle !== undefined) setTitleDraft(serverTitle);
   }, [schemeId, serverTitle]);
@@ -616,7 +700,7 @@ export function SchemeDetailPage() {
     <div className="min-w-0 space-y-4 pb-24 lg:pb-12">
       <div className="flex flex-wrap items-center gap-3">
         <Link href={safeReturnTo ?? '/schemes'}>
-          <Button type="button" variant="ghost" size="sm">
+          <Button type="button" variant="secondary" size="sm">
             <ArrowLeft className="h-4 w-4" />
             {backLabel}
           </Button>
@@ -626,13 +710,24 @@ export function SchemeDetailPage() {
       {teaching.error ? (
         <p role="alert" className="text-sm">
           {teaching.error}{' '}
-          <Button size="sm" variant="secondary" onClick={() => void teaching.reload()}>
+          <Button
+            className="min-h-11 w-fit"
+            size="sm"
+            variant="secondary"
+            onClick={() => void teaching.reload()}
+          >
             Reload progress
           </Button>
         </p>
       ) : null}
       {teaching.hasPendingOperation ? (
-        <Button size="sm" disabled={teaching.submitting} onClick={() => void teaching.recover()}>
+        <Button
+          className="min-h-11 w-fit"
+          size="sm"
+          variant="secondary"
+          disabled={teaching.submitting}
+          onClick={() => void teaching.recover()}
+        >
           Recover teaching detail request
         </Button>
       ) : null}
@@ -640,7 +735,12 @@ export function SchemeDetailPage() {
         <div role="status" className="text-sm theme-subtle">
           {teaching.job.label} {teachingBusy ? `${teaching.job.progress_percent}%` : ''}
           {['QUEUED', 'PROCESSING'].includes(teaching.job.status) ? (
-            <Button size="sm" variant="secondary" onClick={() => void teaching.recoverJob()}>
+            <Button
+              className="min-h-11 w-fit"
+              size="sm"
+              variant="secondary"
+              onClick={() => void teaching.recoverJob()}
+            >
               Recover generation
             </Button>
           ) : null}
@@ -651,23 +751,12 @@ export function SchemeDetailPage() {
               )}
             </p>
           ) : null}
-          {teaching.job.result_payload.detail ? <p>{teaching.job.result_payload.detail}</p> : null}
-          {teaching.job.result_payload.skipped?.length ? (
-            <details className="text-xs">
-              <summary className="cursor-pointer">
-                Skipped lessons ({teaching.job.result_payload.skipped.length})
-              </summary>
-              {teaching.job.result_payload.skipped.map((row) => {
-                const entry = scheme.entries?.find((entry) => entry.id === row.entry_id);
-                return (
-                  <p key={row.entry_id}>
-                    {entry ? `Week ${entry.week_number}, lesson ${entry.lesson}` : 'Lesson skipped'}
-                    : {row.reason}
-                  </p>
-                );
-              })}
-            </details>
-          ) : null}
+          <SkippedTeachingNotice
+            rows={teaching.job.result_payload.skipped ?? []}
+            entries={scheme.entries ?? []}
+            weeks={weeks}
+            detail={teaching.job.result_payload.detail}
+          />
         </div>
       ) : null}
       {actionError ? (
@@ -844,7 +933,7 @@ export function SchemeDetailPage() {
                   <Button
                     type="button"
                     size="sm"
-                    variant="ghost"
+                    variant="secondary"
                     onClick={() => setApplicationPickerOpen(false)}
                   >
                     Cancel
@@ -862,7 +951,7 @@ export function SchemeDetailPage() {
           tabIndex={-1}
         >
           <Button
-            variant="ghost"
+            variant="secondary"
             size="sm"
             onClick={() => {
               setReviewMode(null);
@@ -926,11 +1015,14 @@ export function SchemeDetailPage() {
           className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-xl border theme-border bg-white p-3 sm:gap-x-6 sm:px-5"
         >
           <Button
+            className="min-h-11 w-fit"
             size="sm"
-            variant="ghost"
+            variant="secondary"
+            aria-label="Previous"
             disabled={weeks.findIndex((w) => w.id === expandedWeekId) <= 0}
             onClick={() => openWeek(weeks[weeks.findIndex((w) => w.id === expandedWeekId) - 1].id)}
           >
+            <ArrowLeft aria-hidden="true" className="h-4 w-4" />
             Previous
           </Button>
           <label className="min-w-0 text-center text-sm">
@@ -951,8 +1043,10 @@ export function SchemeDetailPage() {
             </select>
           </label>
           <Button
+            className="min-h-11 w-fit"
             size="sm"
-            variant="ghost"
+            variant="secondary"
+            aria-label="Next"
             disabled={
               expandedWeekId === null ||
               weeks.findIndex((w) => w.id === expandedWeekId) >= weeks.length - 1
@@ -960,6 +1054,7 @@ export function SchemeDetailPage() {
             onClick={() => openWeek(weeks[weeks.findIndex((w) => w.id === expandedWeekId) + 1].id)}
           >
             Next
+            <ArrowRight aria-hidden="true" className="h-4 w-4" />
           </Button>
           <div className="col-span-3 flex flex-wrap items-center justify-center gap-2 text-sm font-medium theme-text">
             {[
@@ -981,10 +1076,12 @@ export function SchemeDetailPage() {
           </div>
           {scheme.calendar_weeks?.some((w) => w.is_current && w.id !== expandedWeekId) ? (
             <Button
+              className="min-h-11 w-fit"
               size="sm"
-              variant="ghost"
+              variant="secondary"
               onClick={() => openWeek(scheme.calendar_weeks!.find((w) => w.is_current)!.id)}
             >
+              <CalendarDays aria-hidden="true" className="h-4 w-4" />
               Go to current week
             </Button>
           ) : null}
@@ -994,6 +1091,13 @@ export function SchemeDetailPage() {
             Select a week. A valid current calendar week is not available for this view.
           </p>
         ) : null}
+        <p
+          role="status"
+          className="flex items-start gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700"
+        >
+          <Info aria-hidden="true" className="h-4 w-4 shrink-0" />
+          {REFLECTION_NOTICE}
+        </p>
         <div className="space-y-4">
           {weeks
             .filter((week) => week.id === expandedWeekId)
@@ -1045,6 +1149,7 @@ export function SchemeDetailPage() {
                         {!readOnly &&
                         weekEntries.some((entry) => entry.can_enrich_teaching_details) ? (
                           <Button
+                            className="min-h-11 w-fit"
                             size="sm"
                             variant="secondary"
                             disabled={teachingBusy || teaching.hasPendingOperation}
@@ -1057,7 +1162,7 @@ export function SchemeDetailPage() {
                         ) : null}
                         <Button
                           type="button"
-                          variant="ghost"
+                          variant="secondary"
                           size="sm"
                           onClick={() => {
                             openWeek(week.id);
@@ -1102,7 +1207,7 @@ export function SchemeDetailPage() {
                             <div className="mt-4 flex flex-wrap justify-end gap-2">
                               <Button
                                 type="button"
-                                variant="ghost"
+                                variant="secondary"
                                 size="sm"
                                 onClick={() => setEditingWeekId(null)}
                               >
@@ -1223,6 +1328,7 @@ export function SchemeDetailPage() {
                                     >
                                       {!readOnly && entry.can_enrich_teaching_details ? (
                                         <Button
+                                          className="min-h-11 w-fit"
                                           size="sm"
                                           variant="secondary"
                                           disabled={teachingBusy || teaching.hasPendingOperation}
@@ -1239,6 +1345,7 @@ export function SchemeDetailPage() {
                                       ) : null}
                                       {!entryReadOnly ? (
                                         <Button
+                                          className="min-h-11 w-fit"
                                           size="sm"
                                           variant="secondary"
                                           onClick={() =>
@@ -1259,6 +1366,7 @@ export function SchemeDetailPage() {
                                       ) : null}
                                       {editingEntry ? (
                                         <Button
+                                          className="min-h-11 w-fit"
                                           size="sm"
                                           onClick={() => void handleSaveEntry(entry)}
                                           disabled={!isDirty || savingEntryId === entry.id}
@@ -1268,6 +1376,7 @@ export function SchemeDetailPage() {
                                       ) : null}
                                       {editingEntry ? (
                                         <Button
+                                          className="min-h-11 w-fit"
                                           size="sm"
                                           variant="secondary"
                                           onClick={() => {
@@ -1416,21 +1525,19 @@ export function SchemeDetailPage() {
                                             </div>
                                           )}
 
-                                          <section
-                                            aria-label="Lesson reflection"
-                                            className="space-y-2 border-t theme-border pt-4"
-                                          >
-                                            <h4 className="text-sm font-semibold theme-text">
-                                              Lesson reflection
-                                            </h4>
-                                            <p className="text-xs theme-subtle">
-                                              {REFLECTION_NOTICE}
-                                            </p>
-                                            <p className="whitespace-pre-wrap break-words text-sm theme-subtle">
-                                              {entry.reflection?.trim() ||
-                                                'No lesson reflection recorded yet.'}
-                                            </p>
-                                          </section>
+                                          {entry.reflection?.trim() ? (
+                                            <section
+                                              aria-label="Lesson reflection"
+                                              className="space-y-2 border-t theme-border pt-4"
+                                            >
+                                              <h4 className="text-sm font-semibold theme-text">
+                                                Lesson reflection
+                                              </h4>
+                                              <p className="whitespace-pre-wrap break-words text-sm theme-subtle">
+                                                {entry.reflection.trim()}
+                                              </p>
+                                            </section>
+                                          ) : null}
                                         </div>
                                       </div>
                                     </div>

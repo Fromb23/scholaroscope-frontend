@@ -544,3 +544,44 @@ Full lint reports the existing useAcademic.operationalScope.test.tsx render-side
 assignment error only. Plugin boundaries pass. Workspace checks report existing
 expired baselines and the existing admin/instructors finding; no exemptions were
 added. Skipped job reasons use a collapsed disclosure with human lesson positions.
+
+## Scheme detail usability correction (2026-12-12)
+
+Week navigation and page-local secondary actions use existing bordered buttons,
+with directional/current-week icons and mobile touch targets. Navigation, draft
+protection and backend permissions remain authoritative. Skip results have one
+informational owner: reasons group stable entry IDs into sets and repeated reason
+sentences are removed from the general result detail. Distinct result/retry/failure
+copy remains. Linked records do not imply completed delivery.
+
+Blank projected reflections mount no lesson reflection section. One weekly notice
+explains the canonical recording workflow. The selected-application projection
+remains the only reflection source; schemes do not edit reflections.
+
+Title failure had two paths: detail errors clear the fetched scheme, and Next
+metadata can replace the DOM title while the provider's unchanged title dependency
+prevents another write. Detail retains only the established title within the same
+scheme/actor/organization/workspace generation. The existing title provider restores
+its active title after head mutations and disconnects on cleanup. The detail hook
+also rejects another scheme ID's stale data before its reset effect. No competing
+title writer, request, cache, dependency or backend rule was introduced. Remote work
+is unchanged; empty reflection DOM and duplicate notices are removed. Rollback is a
+frontend revert preserving drafts, jobs, receipts and academic history.
+
+Validation: 103 tests across 20 focused suites pass, including actual mounted
+scheme/provider lifecycle and unaffected dashboard/project titles. Scoped ESLint
+and diff checks pass. Full lint retains useAcademic.operationalScope.test.tsx's
+existing render assignment error. Typecheck retains three generated route params
+errors and the CBC reference-editor fixture cast. Architecture passes boundaries,
+thin pages and loading then stops at expired error-copy baselines. Webpack compiles
+successfully in 50 seconds then stops at the existing CBC outcomes/add params type.
+No baseline or check was bypassed.
+
+Local headless Edge with mocked API transport exercised generation, duplicate
+results, interrupted submission/exact-command recovery, draft preservation, teacher
+save and read-only reflection at 1366x768 and 390x844. Screenshots were inspected;
+no page errors or horizontal overflow occurred. Browser title assertions passed
+before/after generation, interrupted submission and recovery. Mounted tests cover
+query/workspace/scheme transitions and route departure. Browser fixtures do not
+establish live-provider or production end-to-end behavior. No production writes,
+Phase 3 operations, merge or deployment were performed.

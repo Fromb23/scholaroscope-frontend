@@ -322,7 +322,7 @@ export function useSchemeDetail(schemeId: number | null, application?: string | 
   };
 
   return {
-    scheme: loadedGeneration === workspaceGeneration && loadedApplication === application ? scheme : null,
+    scheme: loadedGeneration === workspaceGeneration && loadedApplication === application && scheme?.id === schemeId ? scheme : null,
     weeks: loadedGeneration === workspaceGeneration ? weeks : [],
     loading: loadedGeneration !== workspaceGeneration || loadedApplication !== application || loading,
     error,
