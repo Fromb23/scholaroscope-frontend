@@ -1,10 +1,14 @@
 'use client';
 
-import { createContext } from 'react';
+import { createContext, useContext } from 'react';
 
 type SlotMap = Record<string, React.ReactNode>;
 
 const SlotContext = createContext<SlotMap>({});
+
+export function RegistrySlot({ name }: { name: string }) {
+    return useContext(SlotContext)[name] ?? null;
+}
 
 // Imperative registry — plugins call registerSlotContent() as a side effect.
 // Core never imports plugins; plugins import core to register themselves.

@@ -13,6 +13,13 @@ vi.mock('@/app/core/api/client', () => ({
 }));
 
 describe('scheme application API', () => {
+  it('reads the same server review projection with exact application and historical scope', async () => {
+    get.mockResolvedValue({data: {metrics: {planned: 4}}});
+    await schemesAPI.getTermReview(4, 9, 'partial', 2);
+    expect(get).toHaveBeenCalledWith('/schemes/4/term-review/', {params: {application: 9, state: 'partial', page: 2, scope: 'all'}, signal: undefined});
+    await schemesAPI.getTeacherSummary(20);
+    expect(get).toHaveBeenCalledWith('/schemes/teacher-summary/', {params: {term: 20}, signal: undefined});
+  });
   beforeEach(() => {
     get.mockReset();
     post.mockReset();
@@ -22,7 +29,7 @@ describe('scheme application API', () => {
   it('preserves stable application identity on detail reads', async () => {
     get.mockResolvedValue({ data: { id: 4 } });
     await schemesAPI.getScheme(4, '9');
-    expect(get).toHaveBeenCalledWith('/schemes/4/', { params: { application: '9' } });
+    expect(get).toHaveBeenCalledWith('/schemes/4/', { params: { application: '9', scope: 'all' } });
   });
 
   it('uses the server-authorized compatibility and atomic application endpoints', async () => {

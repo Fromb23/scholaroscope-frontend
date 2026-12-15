@@ -1,5 +1,53 @@
 # Mandatory scheme application for new preparation
 
+## Teacher scheme summary, term review and creation actions
+
+The schemes plugin registers a compact Teaching Today section through the shared
+slot registry. It uses the server's current academic contexts and bounded,
+attention-prioritized class-application summaries. Empty, historical-only,
+loading and failed reads are distinct; failures never render zero delivery.
+Weekly plan remains available beside Term review. Review filters and 20-record
+pages retain application, return navigation and URL state. Preparation and
+session/reflection/evidence navigation retain the selected review context.
+Historical and archived ID reads request all lifecycle states under existing
+server authority. The class selector includes retained historical applications.
+Next-term creation uses server-projected eligibility and normal creation, with
+a link back to the previous-term review and existing opt-in previous-work reuse.
+
+Metric definitions belong to backend `server/docs/lesson-scheme-preparation.md`
+and `apps/schemes/services/term_review.py`; this client does not calculate totals.
+Shared rows and allocated flexible slots use the existing backend projection.
+The typed adapter and query hook scope cache keys by organization, actor,
+workspace generation, operating context, application, filter and page. Existing
+successful lesson/session change events refresh mounted reviews; remounts always
+refetch, including after scheme editing/creation. Abort signals and separate
+scope keys prevent late former-workspace responses from replacing current data.
+
+Step 3 uses one primary footer action: build the selected range, draft pacing,
+then explicitly accept the current preview before continuing. Range reconciliation
+is secondary and preserves the existing manual-edit confirmation. A saved range
+fingerprint requires rebuilding after range changes. Preview dependency changes
+clear acceptance; restored acceptance requires successful server preview identity
+revalidation. Signed acceptance and generation receipts remain authoritative.
+Requests are fenced against duplicate clicks, and failures retain inputs with
+an inline alert that receives focus. The canonical pacing advisory and checkbox
+helper are visible. The footer stays visible above mobile navigation.
+
+Verification: 123 focused frontend tests pass across 18 suites, including wizard,
+review, adapter, navigation, actor/workspace response fencing and dashboard
+composition. Scoped ESLint and diff checks pass. Typecheck reports the existing
+CBC reference-editor fixture's incomplete curriculum context. Architecture checks
+pass boundaries, thin pages and loading, then fail on expired error-copy baselines. Webpack compiled successfully in 52s,
+then stopped at the existing CBC outcomes/add route params/Promise type error;
+no typecheck or architectural gate was disabled.
+Actual components with workspace CSS were browser-tested with mocked data and
+navigation at 1440px and 390px: both views render without horizontal overflow or
+browser errors and filtering updates its selected state. This is component
+fixture verification, not an authenticated production-data end-to-end run.
+
+Deploy backend before frontend; no migration is required. No Phase 3
+infrastructure, HOD/Principal interfaces, rollover or automatic transfer changed.
+
 Calendar recovery in the scheme wizard uses the selected term and existing
 term-management route with a validated internal return destination. Only the
 projected academic-setup capability exposes management navigation. Incomplete

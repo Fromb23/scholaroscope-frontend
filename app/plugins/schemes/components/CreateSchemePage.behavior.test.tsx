@@ -68,7 +68,12 @@ vi.mock('@/app/context/AuthContext', () => ({
     user: { id: state.actor },
     activeOrg: { id: state.org },
     workspaceGeneration: state.generation,
-    capabilities: { can_teach: true, can_manage_academic_setup: state.canManageCalendar, is_workspace_owner: state.selfManaged, workspace_behavior: state.selfManaged ? 'SELF_MANAGED' : 'INSTITUTION' },
+    capabilities: {
+      can_teach: true,
+      can_manage_academic_setup: state.canManageCalendar,
+      is_workspace_owner: state.selfManaged,
+      workspace_behavior: state.selfManaged ? 'SELF_MANAGED' : 'INSTITUTION',
+    },
     activeOperatingContext: 'MY_TEACHING',
   }),
 }));
@@ -88,7 +93,23 @@ vi.mock('@/app/core/hooks/useSchemes', () => ({
     hasPendingOperation: false,
   }),
   useSchemeSubjectStrands: () => ({ strands: state.strands }),
-  useSchemeCapacity: () => ({ data: { capacity: 20, policy: {}, weeks: [{ week_number: 1, baseline: 20, available: 20, lost: 0, method: 'ESTIMATED', events: [], ambiguities: [] }] } }),
+  useSchemeCapacity: () => ({
+    data: {
+      capacity: 20,
+      policy: {},
+      weeks: [
+        {
+          week_number: 1,
+          baseline: 20,
+          available: 20,
+          lost: 0,
+          method: 'ESTIMATED',
+          events: [],
+          ambiguities: [],
+        },
+      ],
+    },
+  }),
   useSchemePlanningTerms: () => ({ data: [state.term] }),
 }));
 vi.mock('@/app/core/api/schemes', () => ({
@@ -140,7 +161,9 @@ it('saves the calendar recovery draft and restores Step 2 after setup', async ()
   state.term.configuration_state = 'SETUP_OPEN';
   await seed(2);
   let view = await mount();
-  const link = view.root.findAllByType('a').find(row => String(row.props.href).startsWith('/academic/terms?'))!;
+  const link = view.root
+    .findAllByType('a')
+    .find((row) => String(row.props.href).startsWith('/academic/terms?'))!;
   expect(link.props.href).toContain('term=20');
   await act(async () => link.props.onClick({ preventDefault: vi.fn() }));
   expect(state.push).toHaveBeenCalledWith(link.props.href);
@@ -156,7 +179,11 @@ it('does not offer institutional instructors a calendar management link', async 
   state.term.configuration_state = 'SETUP_OPEN';
   await seed(2);
   const view = await mount();
-  expect(view.root.findAllByType('a').filter(row => String(row.props.href).startsWith('/academic/terms?'))).toHaveLength(0);
+  expect(
+    view.root
+      .findAllByType('a')
+      .filter((row) => String(row.props.href).startsWith('/academic/terms?')),
+  ).toHaveLength(0);
   await act(async () => view.unmount());
 });
 async function seed(step: number, extra = {}) {
@@ -317,7 +344,7 @@ it('reviews the server sequence and submits exactly that accepted plan', async (
   });
   let view = await mount();
   const button = (label: string) =>
-    view.root.findAllByType('button').find((row) => row.children.join('') === label)!;
+    view.root.findAllByType('button').find((row) => row.children.some((child) => child === label))!;
   await act(async () => button('Draft pacing').props.onClick());
   expect(JSON.stringify(view.toJSON())).toContain('Carry forward');
   const acceptance = view.root
@@ -329,7 +356,13 @@ it('reviews the server sequence and submits exactly that accepted plan', async (
           (child) => typeof child === 'string' && child.includes('Accept this pacing'),
         ),
     )!;
+  expect(acceptance.props.checked).toBe(false);
+  expect(button('Next').props.disabled).toBe(true);
+  await act(async () => button('Next').props.onClick());
+  expect(JSON.stringify(view.toJSON())).toContain('Step 3:');
+  expect(state.generate).not.toHaveBeenCalled();
   await act(async () => acceptance.props.onChange({ target: { checked: true } }));
+  expect(button('Next').props.disabled).toBe(false);
   const next = view.root
     .findAllByType('button')
     .find((row) => row.children.some((child) => child === 'Next'))!;
@@ -367,11 +400,89 @@ it('preserves sequence on planning failure and allows deliberate retry', async (
   state.plan.mockRejectedValueOnce(new Error('offline'));
   const view = await mount();
   const draft = () =>
-    view.root.findAllByType('button').find((row) => row.children.join('') === 'Draft pacing')!;
+    view.root
+      .findAllByType('button')
+      .find((row) => row.children.some((child) => child === 'Draft pacing'))!;
   await act(async () => draft().props.onClick());
   expect(JSON.stringify(view.toJSON())).toContain('Topic A');
   expect(view.root.findAllByProps({ role: 'alert' }).length).toBeGreaterThan(0);
   expect(draft().props.disabled).toBe(false);
+  await act(async () => view.unmount());
+});
+it('requires building an empty sequence and fences repeated build submissions', async () => {
+  await seed(3, { contentSequence: [] });
+  let reject!: (reason: Error) => void;
+  state.plan.mockImplementation(
+    () =>
+      new Promise((_resolve, fail) => {
+        reject = fail;
+      }),
+  );
+  const view = await mount();
+  const build = () =>
+    view.root
+      .findAllByType('button')
+      .find((row) => row.children.includes('Build sequence from range'))!;
+  expect(build().props.disabled).toBe(false);
+  expect(view.root.findAllByType('button').some((row) => row.children.includes('Next'))).toBe(
+    false,
+  );
+  const action = build().props.onClick;
+  await act(async () => {
+    action();
+    action();
+  });
+  expect(state.plan).toHaveBeenCalledTimes(1);
+  expect(
+    view.root.findAllByType('button').find((row) => row.children.includes('Building sequence…'))!
+      .props.disabled,
+  ).toBe(true);
+  await act(async () => reject(new Error('offline')));
+  expect(build().props.disabled).toBe(false);
+  expect(view.root.findAllByProps({ role: 'alert' }).length).toBeGreaterThan(0);
+  await act(async () => view.unmount());
+});
+it('disables building for an invalid range', async () => {
+  const previousStrands = state.strands;
+  state.strands = [];
+  await seed(3, { contentSequence: [], startSubStrandId: '', endSubStrandId: '' });
+  const view = await mount();
+  const build = view.root
+    .findAllByType('button')
+    .find((row) => row.children.includes('Build sequence from range'))!;
+  expect(build.props.disabled).toBe(true);
+  expect(state.plan).not.toHaveBeenCalled();
+  await act(async () => view.unmount());
+  state.strands = previousStrands;
+});
+it('a restored Step 4 and saved checkbox cannot bypass a missing preview', async () => {
+  await seed(4, {planAccepted: true, pacingPlan: null});
+  const view = await mount();
+  await act(async () => view.root.findAllByType('button').find(row => row.children.includes('Generate Draft Scheme'))!.props.onClick());
+  expect(state.generate).not.toHaveBeenCalled();
+  expect(JSON.stringify(view.toJSON())).toContain('Step 3:');
+  await act(async () => view.unmount());
+});
+it('revalidates a saved preview and rejects its stale acceptance identity', async () => {
+  const saved = {identity: 'old-preview', acceptance: 'old-signature', sequence: [], capacity: 20, planned_use: 0, flexible_slots: [], carry_forward: [], progression: [], assumptions: []};
+  await seed(4, {planAccepted: true, pacingPlan: saved, planFingerprint: 'old-dependencies'});
+  state.plan.mockResolvedValue({...saved, identity: 'new-preview', acceptance: 'new-signature'});
+  const view = await mount();
+  expect(state.plan).toHaveBeenCalled();
+  expect(JSON.stringify(view.toJSON())).toContain('Step 3:');
+  const acceptance = view.root.findAllByType('input').find(row => row.props.type === 'checkbox' && row.props['aria-describedby']?.includes('scheme-pacing-guidance'))!;
+  expect(acceptance.props.checked).toBe(false);
+  expect(state.generate).not.toHaveBeenCalled();
+  await act(async () => view.unmount());
+});
+it('a changed range requires rebuilding while preserving manual sequence edits', async () => {
+  await seed(3);
+  const view = await mount();
+  const end = view.root.findAllByType('select').filter(row => row.props.value === '32').at(-1)!;
+  await act(async () => end.props.onChange({target: {value: '31'}}));
+  expect(view.root.findAllByType('button').some(row => row.children.includes('Build sequence from range'))).toBe(true);
+  expect(JSON.stringify(view.toJSON())).toContain('Topic A');
+  expect(state.plan).not.toHaveBeenCalled();
   await act(async () => view.unmount());
 });
 it('persists edited wizard inputs and step through remount and browser return', async () => {
@@ -461,7 +572,7 @@ it('invalidates acceptance after a pacing edit and keeps the wizard on content p
   await act(async () =>
     view.root
       .findAllByType('button')
-      .find((row) => row.children.join('') === 'Draft pacing')!
+      .find((row) => row.children.some((child) => child === 'Draft pacing'))!
       .props.onClick(),
   );
   const acceptance = view.root
@@ -481,13 +592,12 @@ it('invalidates acceptance after a pacing edit and keeps the wizard on content p
       .props.onChange({ target: { value: '3' } }),
   );
   expect(view.root.findAllByProps({ 'aria-label': 'Reviewed pacing plan' })).toHaveLength(0);
-  await act(async () =>
-    view.root
-      .findAllByType('button')
-      .find((row) => row.children.some((child) => child === 'Next'))!
-      .props.onClick(),
+  expect(view.root.findAllByType('button').some((row) => row.children.includes('Next'))).toBe(
+    false,
   );
-  expect(JSON.stringify(view.toJSON())).toContain('Draft and accept pacing before continuing.');
+  expect(
+    view.root.findAllByType('button').some((row) => row.children.includes('Draft pacing')),
+  ).toBe(true);
   expect(state.generate).not.toHaveBeenCalled();
   await act(async () => view.unmount());
 });

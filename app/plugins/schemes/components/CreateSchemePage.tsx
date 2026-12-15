@@ -227,6 +227,7 @@ interface SchemeWizardDraft {
   capacityPolicy?: import('@/app/core/types/schemes').SchemeCapacityPolicy;
   pacingPlan: SchemePacingPlan | null;
   planFingerprint: string;
+  sequenceRangeFingerprint?: string;
   planAccepted: boolean;
   acceptedJobId: string;
 }
@@ -934,14 +935,18 @@ function CreateSchemeWorkflow({
     [derivedWeeks],
   );
 
-
   const termCalendarSetupMessage = useMemo(() => {
     return getSchemeTermCalendarSetupMessage({
       selectedTerm,
       selfManagedTeachingAdmin,
       isTeachingActor: isTeachingActor && !capabilities.can_manage_academic_setup,
     });
-  }, [capabilities.can_manage_academic_setup, isTeachingActor, selectedTerm, selfManagedTeachingAdmin]);
+  }, [
+    capabilities.can_manage_academic_setup,
+    isTeachingActor,
+    selectedTerm,
+    selfManagedTeachingAdmin,
+  ]);
   const canManageCalendar = Boolean(capabilities.can_manage_academic_setup);
   const termCalendarState = useMemo(
     () =>
@@ -975,12 +980,22 @@ function CreateSchemeWorkflow({
     [lessonDurationMinutes],
   );
 
-  const capacityQuery = useSchemeCapacity(selectedTerm && selectedOriginCohortSubjectId && lessonsPerWeekValue && lessonDurationMinutesValue ? {
-    term: selectedTerm.id, cohort_subject: selectedOriginCohortSubjectId,
-    lessons_per_week: lessonsPerWeekValue, lesson_duration_minutes: lessonDurationMinutesValue,
-    curriculum_range: { capacity_policy: capacityPolicy },
-  } : null);
-  const availableWeekCount = capacityQuery.data?.weeks.filter(week => week.available > 0).length ?? 0;
+  const capacityQuery = useSchemeCapacity(
+    selectedTerm &&
+      selectedOriginCohortSubjectId &&
+      lessonsPerWeekValue &&
+      lessonDurationMinutesValue
+      ? {
+          term: selectedTerm.id,
+          cohort_subject: selectedOriginCohortSubjectId,
+          lessons_per_week: lessonsPerWeekValue,
+          lesson_duration_minutes: lessonDurationMinutesValue,
+          curriculum_range: { capacity_policy: capacityPolicy },
+        }
+      : null,
+  );
+  const availableWeekCount =
+    capacityQuery.data?.weeks.filter((week) => week.available > 0).length ?? 0;
   const totalPlannedLessons = capacityQuery.data?.capacity ?? 'Review capacity';
 
   const rangeValidation = useMemo(() => {
@@ -1247,7 +1262,21 @@ function CreateSchemeWorkflow({
   );
   const [planFingerprint, setPlanFingerprint] = useState(initial?.planFingerprint ?? '');
   const [planAccepted, setPlanAccepted] = useState(initial?.planAccepted ?? false);
+  const rangeFingerprint = JSON.stringify([
+    selectedOriginCohortSubjectId,
+    selectedTerm?.id,
+    startStrandId,
+    startSubStrandId,
+    endStrandId,
+    endSubStrandId,
+  ]);
+  const [sequenceRangeFingerprint, setSequenceRangeFingerprint] = useState(
+    initial?.sequenceRangeFingerprint ?? (initial?.contentSequence?.length ? rangeFingerprint : ''),
+  );
+  const sequenceCurrent =
+    contentSequence.length > 0 && sequenceRangeFingerprint === rangeFingerprint;
   const [planning, setPlanning] = useState(false);
+  const planningInFlight = useRef(false);
   const [planningError, setPlanningError] = useState<string | null>(null);
   const planningFingerprint = JSON.stringify([
     generationSetupFingerprint,
@@ -1260,11 +1289,32 @@ function CreateSchemeWorkflow({
   ]);
   const [restoredPlanChecked, setRestoredPlanChecked] = useState(!initial?.pacingPlan);
   const currentPlan =
-    restoredPlanChecked && planFingerprint === planningFingerprint ? pacingPlan : null;
+    sequenceCurrent && restoredPlanChecked && planFingerprint === planningFingerprint ? pacingPlan : null;
+  const previousPlanningFingerprint = useRef(planningFingerprint);
+  useEffect(() => {
+    if (previousPlanningFingerprint.current !== planningFingerprint) {
+      setPlanAccepted(false);
+      setPlanningError(null);
+      previousPlanningFingerprint.current = planningFingerprint;
+    }
+  }, [planningFingerprint]);
+  useEffect(() => {
+    if (!planningError) return;
+    const target = document.getElementById('scheme-pacing-error');
+    target?.focus();
+    target?.scrollIntoView?.({ block: 'nearest' });
+  }, [planningError]);
   const latestPlanningFingerprint = useRef(planningFingerprint);
   latestPlanningFingerprint.current = planningFingerprint;
   const draftPacing = async (expandRange = false) => {
-    if (!selectedTerm || !selectedOriginCohortSubjectId || !rangeValidation.curriculumRange) return;
+    if (
+      planningInFlight.current ||
+      !selectedTerm ||
+      !selectedOriginCohortSubjectId ||
+      !rangeValidation.curriculumRange
+    )
+      return;
+    planningInFlight.current = true;
     const authority = captureWorkspaceAuthority(activeOrg?.id);
     setPlanning(true);
     setPlanningError(null);
@@ -1318,7 +1368,7 @@ function CreateSchemeWorkflow({
           )
         )
           return;
-        if (JSON.stringify(next) === JSON.stringify(contentSequence)) return;
+        setSequenceRangeFingerprint(rangeFingerprint);
         setPlanAccepted(false);
         setContentSequence(next);
         setPacingPlan(null);
@@ -1337,10 +1387,11 @@ function CreateSchemeWorkflow({
         setPlanningError(
           resolveErrorMessage(
             error,
-            'Pacing could not be drafted. Your inputs are preserved. Retry planning.',
+            expandRange ? 'Sequence could not be built. Your selections are preserved. Retry building.' : 'Pacing could not be drafted. Your inputs are preserved. Retry drafting.',
           ),
         );
     } finally {
+      planningInFlight.current = false;
       if (isWorkspaceAuthorityCurrent(authority)) setPlanning(false);
     }
   };
@@ -1384,6 +1435,7 @@ function CreateSchemeWorkflow({
         setPacingPlan(fresh);
         setPlanFingerprint(planningFingerprint);
         setRestoredPlanChecked(true);
+        setPlanAccepted(Boolean(unchanged && initial.planAccepted && sequenceCurrent));
         if (!unchanged) {
           setPlanAccepted(false);
           setCurrentStep(3);
@@ -1409,6 +1461,7 @@ function CreateSchemeWorkflow({
     };
   }, [
     restoredPlanChecked,
+    sequenceCurrent,
     initial,
     selectedTerm,
     selectedOriginCohortSubjectId,
@@ -1447,6 +1500,7 @@ function CreateSchemeWorkflow({
     termChoice,
     capacityPolicy,
     pacingPlan,
+    sequenceRangeFingerprint,
     planFingerprint,
     planAccepted,
     acceptedJobId,
@@ -1502,7 +1556,7 @@ function CreateSchemeWorkflow({
   };
   const handleNext = () => {
     if (existingApplication) return;
-    if (currentStep === 3 && (!currentPlan || !planAccepted)) {
+    if (currentStep === 3 && (!sequenceCurrent || !currentPlan || !planAccepted)) {
       setPlanningError('Draft and accept pacing before continuing.');
       return;
     }
@@ -1539,7 +1593,7 @@ function CreateSchemeWorkflow({
       void recoverJob();
       return;
     }
-    if (!currentPlan || !planAccepted) {
+    if (!sequenceCurrent || !currentPlan || !planAccepted) {
       setCurrentStep(3);
       setPlanningError('Review and accept pacing before generating.');
       return;
@@ -2300,7 +2354,8 @@ function CreateSchemeWorkflow({
                       Active learning weeks
                     </p>
                     <p className="mt-1 text-base font-semibold theme-text">
-                      {capacityQuery.data?.weeks.filter(week => week.available > 0).length ?? 'Review capacity'}
+                      {capacityQuery.data?.weeks.filter((week) => week.available > 0).length ??
+                        'Review capacity'}
                     </p>
                   </div>
                   <div className="rounded-lg bg-gray-50 px-4 py-3">
@@ -2327,25 +2382,72 @@ function CreateSchemeWorkflow({
                   </div>
                 </div>
 
-                {capacityQuery.data ? <>
-                  <SchemeCapacitySummary capacity={capacityQuery.data} />
-                  <details><summary>Adjust estimated capacity</summary>
-                    <p className="text-sm theme-subtle">Teaching weekdays assumption (Monday is 0, Sunday is 6)</p>
-                    <div className="flex flex-wrap gap-3">{['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day, index) => <label key={day}>
-                      <input type="checkbox" checked={(capacityPolicy.teaching_weekdays ?? [0, 1, 2, 3, 4]).includes(index)} onChange={event => {
-                        const previous = capacityPolicy.teaching_weekdays ?? [0, 1, 2, 3, 4];
-                        const next = event.target.checked ? [...previous, index] : previous.filter(value => value !== index);
-                        if (next.length) setCapacityPolicy({ teaching_weekdays: next });
-                      }} /> {day}
-                    </label>)}</div>
-                    {capacityQuery.data.weeks.filter(week => week.method === 'ESTIMATED').map(week => <label key={week.week_number} className="block">
-                      Week {week.week_number} available lessons
-                      <input type="number" min={0} max={week.baseline} value={capacityPolicy.weekly_overrides?.[String(week.week_number)] ?? week.available}
-                        onChange={event => { const value = Number(event.target.value); if (Number.isInteger(value) && value >= 0 && value <= week.baseline)
-                          setCapacityPolicy(previous => ({ ...previous, weekly_overrides: { ...previous.weekly_overrides, [String(week.week_number)]: value } })); }} />
-                    </label>)}
-                  </details>
-                </> : <p role="status">{capacityQuery.isError ? 'Capacity could not be loaded. Retry before reviewing pacing.' : 'Loading teaching capacity?'}</p>}
+                {capacityQuery.data ? (
+                  <>
+                    <SchemeCapacitySummary capacity={capacityQuery.data} />
+                    <details>
+                      <summary>Adjust estimated capacity</summary>
+                      <p className="text-sm theme-subtle">
+                        Teaching weekdays assumption (Monday is 0, Sunday is 6)
+                      </p>
+                      <div className="flex flex-wrap gap-3">
+                        {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day, index) => (
+                          <label key={day}>
+                            <input
+                              type="checkbox"
+                              checked={(
+                                capacityPolicy.teaching_weekdays ?? [0, 1, 2, 3, 4]
+                              ).includes(index)}
+                              onChange={(event) => {
+                                const previous = capacityPolicy.teaching_weekdays ?? [
+                                  0, 1, 2, 3, 4,
+                                ];
+                                const next = event.target.checked
+                                  ? [...previous, index]
+                                  : previous.filter((value) => value !== index);
+                                if (next.length) setCapacityPolicy({ teaching_weekdays: next });
+                              }}
+                            />{' '}
+                            {day}
+                          </label>
+                        ))}
+                      </div>
+                      {capacityQuery.data.weeks
+                        .filter((week) => week.method === 'ESTIMATED')
+                        .map((week) => (
+                          <label key={week.week_number} className="block">
+                            Week {week.week_number} available lessons
+                            <input
+                              type="number"
+                              min={0}
+                              max={week.baseline}
+                              value={
+                                capacityPolicy.weekly_overrides?.[String(week.week_number)] ??
+                                week.available
+                              }
+                              onChange={(event) => {
+                                const value = Number(event.target.value);
+                                if (Number.isInteger(value) && value >= 0 && value <= week.baseline)
+                                  setCapacityPolicy((previous) => ({
+                                    ...previous,
+                                    weekly_overrides: {
+                                      ...previous.weekly_overrides,
+                                      [String(week.week_number)]: value,
+                                    },
+                                  }));
+                              }}
+                            />
+                          </label>
+                        ))}
+                    </details>
+                  </>
+                ) : (
+                  <p role="status">
+                    {capacityQuery.isError
+                      ? 'Capacity could not be loaded. Retry before reviewing pacing.'
+                      : 'Loading teaching capacity?'}
+                  </p>
+                )}
 
                 {termCalendarState ? (
                   <div
@@ -2383,16 +2485,22 @@ function CreateSchemeWorkflow({
                         </div>
                       </div>
                       {termCalendarState.showConfigurationAction && selectedTerm ? (
-                        <Link href={termCalendarSetupHref} onClick={async (event) => {
-                          event.preventDefault();
-                          const authority = captureWorkspaceAuthority(activeOrg?.id);
-                          try {
-                            await saveWizardNow();
-                            if (isWorkspaceAuthorityCurrent(authority)) router.push(termCalendarSetupHref);
-                          } catch {
-                            setGenerationFailure('The draft could not be saved. Retry before opening term setup.');
-                          }
-                        }}>
+                        <Link
+                          href={termCalendarSetupHref}
+                          onClick={async (event) => {
+                            event.preventDefault();
+                            const authority = captureWorkspaceAuthority(activeOrg?.id);
+                            try {
+                              await saveWizardNow();
+                              if (isWorkspaceAuthorityCurrent(authority))
+                                router.push(termCalendarSetupHref);
+                            } catch {
+                              setGenerationFailure(
+                                'The draft could not be saved. Retry before opening term setup.',
+                              );
+                            }
+                          }}
+                        >
                           <Button type="button" variant="secondary" size="sm">
                             {termCalendarState.state === 'READY' ? termCalendarState.actionLabel : 'Complete term calendar'}
                           </Button>
@@ -2649,9 +2757,16 @@ function CreateSchemeWorkflow({
               </div>
             )}
             <div className="space-y-4">
-              <Button type="button" disabled={planning} onClick={() => void draftPacing(true)}>
-                {contentSequence.length ? 'Reconcile changed range' : 'Build sequence from range'}
-              </Button>
+              {contentSequence.length ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={planning || !rangeValidation.curriculumRange}
+                  onClick={() => void draftPacing(true)}
+                >
+                  Reconcile changed range
+                </Button>
+              ) : null}
               {contentSequence.length ? (
                 <>
                   <CarryForwardSuggestions
@@ -2679,30 +2794,47 @@ function CreateSchemeWorkflow({
                       .map((option) => ({ id: option.id, label: option.cohort_name }))}
                     capacity={
                       selectedTerm?.configuration_state === 'SETUP_LOCKED' && lessonsPerWeekValue
-                        ? capacityQuery.data?.capacity ?? null
+                        ? (capacityQuery.data?.capacity ?? null)
                         : null
                     }
                     onChange={setContentSequence}
                   />
-                  <p>
-                    We have drafted pacing for your available teaching time. Review any suggested
-                    carry-forward or adjustments before generating.
-                  </p>
-                  <Button type="button" disabled={planning} onClick={() => void draftPacing()}>
-                    Draft pacing
-                  </Button>
                 </>
               ) : null}
-              {planning ? <p role="status">Drafting pacing...</p> : null}
-              {planningError ? <p role="alert">{planningError}</p> : null}
+              {planningError ? (
+                <div
+                  id="scheme-pacing-error"
+                  tabIndex={-1}
+                  role="alert"
+                  className="flex gap-2 rounded border theme-border p-4 theme-text"
+                >
+                  <Info aria-hidden="true" className="h-5 w-5 shrink-0" />
+                  <p>{planningError}</p>
+                </div>
+              ) : null}
               {currentPlan ? (
                 <>
                   <SchemePacingReview plan={currentPlan} />
+                  <div
+                    role="note"
+                    className="flex gap-2 rounded border theme-border p-4 theme-text"
+                  >
+                    <Info aria-hidden="true" className="h-5 w-5 shrink-0" />
+                    <p>
+                      Pacing is a suggestion based on canonical outcomes, not an official curriculum
+                      time requirement. Review practical work and local teaching needs.
+                    </p>
+                  </div>
                   <label>
                     <input
                       type="checkbox"
                       checked={planAccepted}
-                      onChange={(event) => setPlanAccepted(event.target.checked)}
+                      aria-describedby={planningError ? 'scheme-pacing-guidance scheme-pacing-error' : 'scheme-pacing-guidance'}
+                      aria-invalid={planningError ? true : undefined}
+                      onChange={(event) => {
+                        setPlanAccepted(event.target.checked);
+                        setPlanningError(null);
+                      }}
                     />{' '}
                     Accept this pacing, suggested carry-forward and assumptions
                   </label>
@@ -2818,7 +2950,8 @@ function CreateSchemeWorkflow({
                   Active weeks
                 </dt>
                 <dd className="mt-1 text-sm theme-text">
-                  {capacityQuery.data?.weeks.filter(week => week.available > 0).length ?? 'Review capacity'}
+                  {capacityQuery.data?.weeks.filter((week) => week.available > 0).length ??
+                    'Review capacity'}
                 </dd>
               </div>
               <div className="rounded-lg bg-gray-50 px-3 py-2">
@@ -2903,7 +3036,7 @@ function CreateSchemeWorkflow({
           </Card>
         ) : null}
       </fieldset>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="sticky bottom-20 z-20 flex flex-col gap-3 rounded-lg border theme-border theme-card p-3 sm:bottom-4 sm:flex-row sm:items-center sm:justify-between">
         <Button
           type="button"
           variant="ghost"
@@ -2915,16 +3048,54 @@ function CreateSchemeWorkflow({
         </Button>
 
         <div className="flex flex-col gap-3 sm:flex-row">
+          {currentStep === 3 ? (
+            <p id="scheme-pacing-guidance" role="status" className="text-sm theme-text">
+              {!rangeValidation.curriculumRange
+                ? 'Select a valid first and last topic.'
+                : !sequenceCurrent
+                  ? 'Build a sequence before drafting pacing.'
+                  : !currentPlan
+                    ? 'Draft pacing for the current sequence.'
+                    : !planAccepted
+                      ? 'Review pacing and check the acceptance box to continue.'
+                      : 'Pacing accepted.'}
+            </p>
+          ) : null}
           {generationFailure ? null : currentStep < 4 ? (
             <Button
               type="button"
-              onClick={handleNext}
+              onClick={() => {
+                if (currentStep === 3 && !sequenceCurrent) {
+                  void draftPacing(true);
+                  return;
+                }
+                if (currentStep === 3 && !currentPlan) {
+                  void draftPacing();
+                  return;
+                }
+                handleNext();
+              }}
               disabled={
-                Boolean(existingApplication) || (currentStep === 1 && compatibleApplicationsLoading)
+                Boolean(existingApplication) ||
+                (currentStep === 1 && compatibleApplicationsLoading) ||
+                (currentStep === 3 &&
+                  (planning ||
+                    !rangeValidation.curriculumRange ||
+                    (sequenceCurrent && Boolean(currentPlan) && !planAccepted)))
               }
             >
-              Next
-              <ChevronRight className="h-4 w-4" />
+              {currentStep !== 3
+                ? 'Next'
+                : !sequenceCurrent
+                  ? planning
+                    ? 'Building sequence…'
+                    : 'Build sequence from range'
+                  : !currentPlan
+                    ? planning
+                      ? 'Drafting pacing…'
+                      : 'Draft pacing'
+                    : 'Next'}
+              {currentStep !== 3 || currentPlan ? <ChevronRight className="h-4 w-4" /> : null}
             </Button>
           ) : (
             <Button

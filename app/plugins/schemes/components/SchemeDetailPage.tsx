@@ -1,6 +1,7 @@
 'use client';
 
 import { selectedSchemeWeek } from '@/app/plugins/schemes/lib/weekNavigation';
+import { SchemeTermReview } from './SchemeTermReview';
 import { resolveErrorMessage } from '@/app/core/errors';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -678,7 +679,7 @@ export function SchemeDetailPage() {
   const activeApplications = (scheme.applications ?? []).filter((item) => item.status === 'ACTIVE');
   const selectedApplication =
     scheme.applications.find((item) => String(item.id) === searchParams.get('application')) ??
-    (activeApplications.length === 1 ? activeApplications[0] : undefined);
+    (scheme.applications.length === 1 ? scheme.applications[0] : undefined);
   const selectedClass = selectedApplication?.cohort_subject ?? scheme.cohort_subject;
   const visibleApplications = selectedApplication ? [selectedApplication] : [];
   const openApplicationPicker = () => {
@@ -899,15 +900,15 @@ export function SchemeDetailPage() {
           </div>
         </div>
 
-        {activeApplications.length > 1 || applicationPickerOpen ? (
+        {scheme.applications.length > 1 || applicationPickerOpen ? (
           <div className="min-w-0 space-y-2 sm:max-w-lg">
-            {activeApplications.length > 1 ? (
+            {scheme.applications.length > 1 ? (
               <Select
                 label="Class"
                 value={String(selectedApplication?.id ?? '')}
                 options={[
                   { value: '', label: 'Choose a class' },
-                  ...activeApplications.map((item) => ({
+                    ...scheme.applications.map((item) => ({
                     value: String(item.id),
                     label: item.cohort_name,
                   })),
@@ -1052,8 +1053,15 @@ export function SchemeDetailPage() {
         ) : null}
       </header>
 
+      <nav aria-label="Scheme views" className="flex gap-2 border-b theme-border pb-3">
+        {['weekly-plan', 'term-review'].map(view => <Button key={view} variant={(searchParams.get('view') ?? 'weekly-plan') === view ? 'primary' : 'secondary'} aria-pressed={(searchParams.get('view') ?? 'weekly-plan') === view} onClick={() => {
+          const query = new URLSearchParams(searchParams.toString()); query.set('view', view); setReviewMode(null); router.push(`${pathname}?${query}`);
+        }}>{view === 'weekly-plan' ? 'Weekly plan' : 'Term review'}</Button>)}
+      </nav>
+      {searchParams.get('view') === 'term-review' ? selectedApplication ? <SchemeTermReview key={selectedApplication.id} scheme={scheme.id} application={selectedApplication.id}/> : <p>Select a class to open its term review.</p> : null}
+
       <section
-        hidden={reviewMode !== null}
+        hidden={reviewMode !== null || searchParams.get('view') === 'term-review'}
         aria-label="Selected week lessons"
         ref={lessonSurface}
         tabIndex={-1}

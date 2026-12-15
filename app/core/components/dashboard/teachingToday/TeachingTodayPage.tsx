@@ -22,6 +22,7 @@ import { TeachingTodaySections } from '../TeachingTodaySections';
 import { projectTeachingTodaySections } from '@/app/core/lib/teachingTodaySections';
 import { useSemanticPageTitle } from '@/app/core/pageIdentity/PageTitleProvider';
 import { TeachingTodaySetupBlockedState } from './TeachingTodaySetupBlockedState';
+import { RegistrySlot } from '@/app/core/registry/slots';
 
 export function TeachingTodayPage() {
   const router = useRouter();
@@ -136,13 +137,16 @@ export function TeachingTodayPage() {
 
   if (academicBreakVariant) {
     return (
-      <AcademicBreakDashboard
-        context={context}
-        lastRefresh={lastRefresh}
-        onRefresh={() => void handleRefresh()}
-        refreshing={refreshing}
-        variant={academicBreakVariant}
-      />
+      <>
+        <AcademicBreakDashboard
+          context={context}
+          lastRefresh={lastRefresh}
+          onRefresh={() => void handleRefresh()}
+          refreshing={refreshing}
+          variant={academicBreakVariant}
+        />
+        <RegistrySlot name="instructor.dashboard.schemes" />
+      </>
     );
   }
 
@@ -218,6 +222,7 @@ export function TeachingTodayPage() {
           />
         </>
       )}
+      <RegistrySlot name="instructor.dashboard.schemes" />
     </div>
   );
 }
