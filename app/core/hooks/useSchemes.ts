@@ -361,7 +361,7 @@ export function useSchemeSuggestions(cohortSubjectIds: number[]) {
 
 export function useSchemeReview(scheme: SchemeOfWork) {
   return useProtectedCommand<import('@/app/core/types/schemes').SchemeCommand & {
-    action: 'approve' | 'reopen' | 'adapt'; entry_ids?: number[]; curriculum_range?: import('@/app/core/types/schemes').CurriculumRangeInput;
+    capacity_identity?: string; action: 'approve' | 'reopen' | 'adapt' | 'review_capacity'; entry_ids?: number[]; curriculum_range?: import('@/app/core/types/schemes').CurriculumRangeInput;
   }, SchemeOfWork>({ domain: 'scheme-review', recordId: scheme.id,
     execute: (content) => schemesAPI.reviewScheme(scheme.id, content) });
 }
@@ -376,6 +376,13 @@ export function useSchemePlanningTerms(cohortSubjectId: number | null) {
   return useQuery({ queryKey: ['scheme-planning-terms', activeOrg?.id, user?.id, workspaceGeneration, cohortSubjectId],
     refetchOnMount: 'always',
     queryFn: () => schemesAPI.getPlanningTerms(cohortSubjectId!), enabled: Boolean(activeOrg && user && cohortSubjectId) });
+}
+
+export function useSchemeCapacity(payload: Parameters<typeof schemesAPI.getCapacity>[0] | null) {
+  const { activeOrg, user, workspaceGeneration } = useAuth();
+  return useQuery({ queryKey: ['scheme-capacity', activeOrg?.id, user?.id, workspaceGeneration, payload],
+    refetchOnMount: 'always', queryFn: () => schemesAPI.getCapacity(payload!),
+    enabled: Boolean(payload && activeOrg && user) });
 }
 
 export function useSchemeSharing(schemeId: number | null, enabled: boolean) {
@@ -488,4 +495,10 @@ export function useSchemeLifecycle(id: number | null) {
     action: 'remove_application' | 'delete' | 'archive'; application?: number;
   }, { id: number; revision: number; action: string }>({ domain: 'scheme-lifecycle', recordId: id,
     execute: (payload) => schemesAPI.lifecycle(id!, payload) });
+}
+
+export function useSchemeCapacityReview(schemeId: number) {
+  const { activeOrg, user, workspaceGeneration } = useAuth();
+  return useQuery({ queryKey: ['scheme-current-capacity', activeOrg?.id, user?.id, workspaceGeneration, schemeId],
+    queryFn: () => schemesAPI.getCurrentCapacity(schemeId), enabled: false });
 }

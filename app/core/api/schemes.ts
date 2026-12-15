@@ -58,6 +58,10 @@ export const schemesAPI = {
   },
   planScheme: async (payload: GenerateSchemePayload): Promise<import('@/app/core/types/schemes').SchemePacingPlan> =>
     (await apiClient.post<import('@/app/core/types/schemes').SchemePacingPlan>(`${SCHEMES_BASE_PATH}/plan/`, payload)).data,
+  getCurrentCapacity: async (id: number): Promise<import('@/app/core/types/schemes').SchemeCapacity> =>
+    (await apiClient.get<import('@/app/core/types/schemes').SchemeCapacity>(`${SCHEMES_BASE_PATH}/${id}/current-capacity/`)).data,
+  getCapacity: async (payload: Pick<GenerateSchemePayload, 'term' | 'cohort_subject' | 'lessons_per_week' | 'lesson_duration_minutes'> & { curriculum_range?: import('@/app/core/types/schemes').CurriculumRangeInput }): Promise<import('@/app/core/types/schemes').SchemeCapacity> =>
+    (await apiClient.post<import('@/app/core/types/schemes').SchemeCapacity>(`${SCHEMES_BASE_PATH}/capacity/`, payload)).data,
   recoverTeachingDetailsJob: async (id: number): Promise<SchemeGenerationJob> =>
     (await apiClient.post<SchemeGenerationJob>(`${SCHEMES_BASE_PATH}/${id}/recover-teaching-details/`)).data,
   generateTeachingDetails: async (
@@ -117,7 +121,7 @@ export const schemesAPI = {
   getContentSuggestions: async (cohortSubjectId: number): Promise<SchemeSuggestion[]> => {
     return (await apiClient.get<SchemeSuggestion[]>(`${SCHEMES_BASE_PATH}/content-suggestions/`, { params: { cohort_subject_id: cohortSubjectId } })).data;
   },
-  reviewScheme: async (id: number, command: SchemeCommand & { action: 'approve' | 'reopen' | 'adapt'; entry_ids?: number[]; curriculum_range?: CurriculumRangeInput }): Promise<SchemeOfWork> => {
+  reviewScheme: async (id: number, command: SchemeCommand & { capacity_identity?: string; action: 'approve' | 'reopen' | 'adapt' | 'review_capacity'; entry_ids?: number[]; curriculum_range?: CurriculumRangeInput }): Promise<SchemeOfWork> => {
     return (await apiClient.post<SchemeOfWork>(`${SCHEMES_BASE_PATH}/${id}/review/`, command)).data;
   },
   getVersions: async (id: number): Promise<Array<{ revision: number; snapshot: SchemeOfWork }>> => {

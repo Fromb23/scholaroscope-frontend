@@ -1,8 +1,10 @@
 'use client';
 import { useState } from 'react';
+import { SchemeCapacitySummary } from './SchemeCapacitySummary';
 import { Button } from '@/app/components/ui/Button';
 import {
   useSchemeReview,
+  useSchemeCapacityReview,
   useSchemeVersions,
   useSchemeSubjectStrands,
 } from '@/app/core/hooks/useSchemes';
@@ -19,6 +21,8 @@ export function SchemeReviewPanel({
   mode?: 'revision' | 'history';
   onChanged: () => Promise<void>;
 }) {
+  const [capacityPreview, setCapacityPreview] = useState<import('@/app/core/types/schemes').SchemeCapacity | null>(null);
+  const capacityReview = useSchemeCapacityReview(scheme.id);
   const command = useSchemeReview(scheme);
   const versions = useSchemeVersions(scheme.id, scheme.revision);
   const { strands } = useSchemeSubjectStrands(scheme.cohort_subject);
@@ -30,7 +34,7 @@ export function SchemeReviewPanel({
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  async function save(action: 'approve' | 'reopen' | 'adapt') {
+  async function save(action: 'approve' | 'reopen' | 'adapt' | 'review_capacity') {
     setBusy(true);
     setError(null);
     try {
@@ -38,6 +42,7 @@ export function SchemeReviewPanel({
         operation_id,
         expected_revision: scheme.revision ?? 0,
         action,
+        ...(action === 'review_capacity' ? { capacity_identity: capacityPreview?.identity } : {}),
         ...(action === 'adapt' ? { curriculum_range: { sequence }, entry_ids: selected } : {}),
       }));
       setEditing(false);
@@ -53,6 +58,7 @@ export function SchemeReviewPanel({
   return (
     <section className="space-y-3 rounded border theme-border p-4">
       <h2 className="font-semibold">Revision tools and version history</h2>
+      {capacityPreview ? <SchemeCapacitySummary capacity={capacityPreview} /> : null}
       <div hidden={mode === 'history'}>
         <p>
           {scheme.approved_revision != null
@@ -91,6 +97,13 @@ export function SchemeReviewPanel({
                 Review content sequence
               </Button>
             ) : null}
+            {scheme.approved_revision == null && scheme.can_edit === true ? <Button type="button" disabled={busy} onClick={async () => {
+                if (capacityPreview) { await save('review_capacity'); setCapacityPreview(null); return; }
+                setBusy(true);
+                try { const result = await capacityReview.refetch(); if (result.data) setCapacityPreview(result.data); }
+                catch { setError('Capacity could not be loaded. Retry this review.'); }
+                finally { setBusy(false); }
+              }}>{capacityPreview ? 'Apply reviewed capacity' : 'Review calendar capacity'}</Button> : null}
             {command.hasPendingOperation ? (
               <Button
                 type="button"

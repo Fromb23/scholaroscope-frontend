@@ -746,3 +746,26 @@ MySQL/browser verification. There was no merge, deployment or production repair.
 The additional 17 canonical preparation component checks passed (66 focused
 client tests across seven suites in total). Final workspace fencing includes
 lifecycle completion navigation and page errors.
+
+
+## Date-precise teaching capacity
+
+Step 2 consumes the scoped backend capacity endpoint through the typed adapter
+and query hook. Weekly explanations distinguish timetable capacity from
+Estimated capacity. Optional weekday assumptions and estimated weekly corrections
+are stored in the existing wizard draft and invalidate accepted pacing. Steps 3
+and 4 display the same backend weekly explanation; generation revalidates the
+signed plan. Calendar labels do not determine teaching availability.
+
+Existing schemes offer Review calendar capacity followed by Apply reviewed
+capacity. Preview identity, revision and operation ID fence changed inputs and
+uncertain retries through the existing protected command. Entries and delivery
+links remain intact; recovered capacity becomes flexible time. Backend must
+precede frontend. No migration, deployment or Phase 3 infrastructure change is
+part of this client update.
+
+
+Capacity validation: 35 focused mounted/summary/review/detail tests and scoped
+ESLint pass. Boundary, thin-page and loading checks pass. Full architecture
+stops at the existing error-copy/expired-baseline violations. Separate TypeScript
+reports the existing CBC reference-editor test context cast. Production build completed successfully after the review-preview refinement. No authenticated browser/mobile visual verification is claimed.

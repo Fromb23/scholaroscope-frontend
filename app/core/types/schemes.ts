@@ -39,6 +39,7 @@ export interface SchemeNonBlockingExamNotes {
 }
 
 export interface CurriculumRangeInput {
+    capacity_policy?: SchemeCapacityPolicy;
     accepted_plan?: string;
     start_strand_id?: number;
     start_substrand_id?: number;
@@ -408,6 +409,7 @@ export type TeachingDetailsCommand = SchemeCommand & {
 };
 
 export interface SchemePacingPlan {
+  weekly_capacity?: SchemeCapacity;
   identity: string;
   acceptance: string;
   sequence: SchemeContentSequenceEntry[];
@@ -423,4 +425,17 @@ export interface SchemePacingPlan {
   carry_forward: Array<{ entry_id: string; topic: string; lessons: number }>;
   flexible_slots: Array<{ week_number: number; lesson: number }>;
   assumptions: string[];
+}
+
+export interface SchemeCapacityPolicy {
+  teaching_weekdays?: number[];
+  weekly_overrides?: Record<string, number>;
+}
+export interface SchemeCapacity {
+  identity?: string;
+  capacity: number;
+  policy: SchemeCapacityPolicy;
+  weeks: Array<{ week_number: number; baseline: number; available: number; lost: number;
+    method: 'TIMETABLE' | 'ESTIMATED'; ambiguities: string[]; teacher_corrected?: boolean;
+    events: Array<{ id: number; title: string; affects_learning: boolean }> }>;
 }
