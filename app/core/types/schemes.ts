@@ -439,3 +439,16 @@ export interface SchemeCapacity {
     method: 'TIMETABLE' | 'ESTIMATED'; ambiguities: string[]; teacher_corrected?: boolean;
     events: Array<{ id: number; title: string; affects_learning: boolean }> }>;
 }
+export type SchemeDeliveryState = 'delivered' | 'partial' | 'no_record' | 'upcoming' | 'uncertain';
+export interface SchemeReviewSummary {
+  scheme: number; application: number; subject: string; class_name: string; level: string;
+  term: number; term_name: string; review_ready: boolean;
+  metrics: Record<SchemeDeliveryState | 'planned' | 'additional' | 'flexible', number>;
+}
+export interface SchemeTermReview extends SchemeReviewSummary {
+  count: number; page: number;
+  next_term: { id: number; name: string; cohort_subject: number } | null;
+  records: { id: number; focus: string; week: number; week_id: number; state: SchemeDeliveryState; additional: boolean;
+    reflection: string; preparation: { state: string; lesson_plan: { id: number; title: string; status: string } } | null;
+    sessions: { id: number; title: string; date: string; lesson_plan: number | null }[] }[];
+}

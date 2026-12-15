@@ -49,6 +49,10 @@ async function downloadSchemeFile(
 }
 
 export const schemesAPI = {
+  getTeacherSummary: async (term?: number, signal?: AbortSignal): Promise<{results: import('@/app/core/types/schemes').SchemeReviewSummary[]; count: number; historical_only: boolean}> =>
+    (await apiClient.get(`${SCHEMES_BASE_PATH}/teacher-summary/`, { params: withOperationalScope(term ? {term} : {}), signal })).data,
+  getTermReview: async (id: number, application: number, state: string, page: number, signal?: AbortSignal): Promise<import('@/app/core/types/schemes').SchemeTermReview> =>
+    (await apiClient.get(`${SCHEMES_BASE_PATH}/${id}/term-review/`, {params: {application, state, page, scope: 'all'}, signal})).data,
   lifecycle: async (id: number, payload: import('@/app/core/types/schemes').SchemeCommand & {
     action: 'remove_application' | 'delete' | 'archive'; application?: number;
   }): Promise<{ id: number; revision: number; action: string }> => {
@@ -128,12 +132,12 @@ export const schemesAPI = {
     return (await apiClient.get<Array<{ revision: number; snapshot: SchemeOfWork }>>(`${SCHEMES_BASE_PATH}/${id}/versions/`)).data;
   },
   getScheme: async (id: number, application?: string | null): Promise<SchemeOfWork> => {
-    const response = await apiClient.get<SchemeOfWork>(`${SCHEMES_BASE_PATH}/${id}/`, { params: application ? { application } : undefined });
+    const response = await apiClient.get<SchemeOfWork>(`${SCHEMES_BASE_PATH}/${id}/`, { params: { scope: 'all', ...(application ? { application } : {}) } });
     return response.data;
   },
 
   getSchemeWeeks: async (id: number): Promise<SchemeWeek[]> => {
-    const response = await apiClient.get<SchemeWeek[]>(`${SCHEMES_BASE_PATH}/${id}/weeks/`);
+    const response = await apiClient.get<SchemeWeek[]>(`${SCHEMES_BASE_PATH}/${id}/weeks/`, { params: { scope: 'all' } });
     return response.data;
   },
 
