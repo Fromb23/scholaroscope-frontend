@@ -35,6 +35,7 @@ import {
   useGenerateScheme,
   useSchemeSubjectStrands,
   useSchemePlanningTerms,
+  useSchemeCapacity,
 } from '@/app/core/hooks/useSchemes';
 import { useInstructorCohortAccess } from '@/app/core/hooks/useInstructorCohortAccess';
 import { isSelfManagedTeachingAdmin } from '@/app/core/lib/workspaces';
@@ -56,7 +57,6 @@ import {
   formatDateRange,
   getSchemeWeekTypeLabel,
   resolveSchemeTermCalendarState,
-  summarizeSchemeWeeks,
   validateCreateSchemeStep,
   type CreateSchemeStep,
   type CreateSchemeValidationFailure,
@@ -68,6 +68,7 @@ import {
   resolveSchemeContext,
   schemeContextLabel,
 } from '@/app/plugins/schemes/lib/adaptive';
+import { SchemeCapacitySummary } from './SchemeCapacitySummary';
 import { SchemePacingReview } from './SchemePacingReview';
 import type { SchemePacingPlan } from '@/app/core/types/schemes';
 import { CarryForwardSuggestions } from './CarryForwardSuggestions';
@@ -223,6 +224,7 @@ interface SchemeWizardDraft {
   rangeTouched: boolean;
   contentSequence: SchemeContentSequenceEntry[];
   termChoice: { context: number | null; value: string } | null;
+  capacityPolicy?: import('@/app/core/types/schemes').SchemeCapacityPolicy;
   pacingPlan: SchemePacingPlan | null;
   planFingerprint: string;
   planAccepted: boolean;
@@ -350,6 +352,7 @@ function CreateSchemeWorkflow({
   const [adminContextError, setAdminContextError] = useState<string | null>(null);
   const [adminTeachers, setAdminTeachers] = useState<Array<{ id: number; label: string }>>([]);
   const [adminTeachersLoading, setAdminTeachersLoading] = useState(false);
+  const [capacityPolicy, setCapacityPolicy] = useState<import('@/app/core/types/schemes').SchemeCapacityPolicy>(initial?.capacityPolicy ?? {});
   const [currentStep, setCurrentStep] = useState<CreateSchemeStep>(initial?.currentStep ?? 1);
   const [stepError, setStepError] = useState<CreateSchemeValidationFailure | null>(null);
   const [validationFocusRequest, setValidationFocusRequest] = useState(0);
@@ -931,7 +934,6 @@ function CreateSchemeWorkflow({
     [derivedWeeks],
   );
 
-  const learningWeekSummary = useMemo(() => summarizeSchemeWeeks(derivedWeeks), [derivedWeeks]);
 
   const termCalendarSetupMessage = useMemo(() => {
     return getSchemeTermCalendarSetupMessage({
@@ -973,10 +975,13 @@ function CreateSchemeWorkflow({
     [lessonDurationMinutes],
   );
 
-  const totalPlannedLessons = useMemo(
-    () => learningWeekSummary.activeLearningWeekCount * (lessonsPerWeekValue ?? 0),
-    [learningWeekSummary.activeLearningWeekCount, lessonsPerWeekValue],
-  );
+  const capacityQuery = useSchemeCapacity(selectedTerm && selectedOriginCohortSubjectId && lessonsPerWeekValue && lessonDurationMinutesValue ? {
+    term: selectedTerm.id, cohort_subject: selectedOriginCohortSubjectId,
+    lessons_per_week: lessonsPerWeekValue, lesson_duration_minutes: lessonDurationMinutesValue,
+    curriculum_range: { capacity_policy: capacityPolicy },
+  } : null);
+  const availableWeekCount = capacityQuery.data?.weeks.filter(week => week.available > 0).length ?? 0;
+  const totalPlannedLessons = capacityQuery.data?.capacity ?? 'Review capacity';
 
   const rangeValidation = useMemo(() => {
     if (!startSubStrandId || !endSubStrandId) {
@@ -1005,6 +1010,7 @@ function CreateSchemeWorkflow({
           ? 'Your selected end topic appears earlier in the curriculum order. This is allowed when your teaching plan needs a custom sequence.'
           : null,
       curriculumRange: {
+        capacity_policy: capacityPolicy,
         start_strand_id: start.strandId,
         start_substrand_id: start.subStrandId,
         end_strand_id: end.strandId,
@@ -1012,7 +1018,7 @@ function CreateSchemeWorkflow({
         ...(contentSequence.length ? { sequence: contentSequence } : {}),
       },
     };
-  }, [contentSequence, endSubStrandId, flattenedSubStrands, startSubStrandId]);
+  }, [capacityPolicy, contentSequence, endSubStrandId, flattenedSubStrands, startSubStrandId]);
 
   const generationSetupFingerprint = useMemo(
     () =>
@@ -1105,7 +1111,7 @@ function CreateSchemeWorkflow({
         noActiveTermMessage: academicContext?.message,
         termCalendarIsComplete: selectedTerm?.configuration_state === 'SETUP_LOCKED',
         termCalendarSetupMessage,
-        activeLearningWeekCount: learningWeekSummary.activeLearningWeekCount,
+        activeLearningWeekCount: availableWeekCount,
         lessonsPerWeekValue,
         weeklyTeachingLoadConfirmed,
         lessonDurationMinutesValue,
@@ -1126,7 +1132,7 @@ function CreateSchemeWorkflow({
       endSubStrandId,
       flattenedSubStrands.length,
       contentSequence.length,
-      learningWeekSummary.activeLearningWeekCount,
+      availableWeekCount,
       lessonDurationMinutesValue,
       lessonsPerWeekValue,
       rangeValidation.curriculumRange,
@@ -1245,6 +1251,8 @@ function CreateSchemeWorkflow({
   const [planningError, setPlanningError] = useState<string | null>(null);
   const planningFingerprint = JSON.stringify([
     generationSetupFingerprint,
+    capacityPolicy,
+    capacityQuery.data,
     selectedTerm,
     termCalendarEvents,
     strands,
@@ -1437,6 +1445,7 @@ function CreateSchemeWorkflow({
     rangeTouched,
     contentSequence,
     termChoice,
+    capacityPolicy,
     pacingPlan,
     planFingerprint,
     planAccepted,
@@ -1697,7 +1706,7 @@ function CreateSchemeWorkflow({
         assistant_desktop_side: 'left',
         current_step: currentStep,
         term_week_count: termWeekCount,
-        active_learning_weeks: learningWeekSummary.activeLearningWeekCount,
+        active_learning_weeks: availableWeekCount,
         lessons_per_week: lessonsPerWeekValue,
         total_planned_lessons: totalPlannedLessons,
         range_touched: rangeTouched,
@@ -1714,7 +1723,7 @@ function CreateSchemeWorkflow({
     [
       currentStep,
       title,
-      learningWeekSummary.activeLearningWeekCount,
+      availableWeekCount,
       lessonsPerWeekValue,
       loading,
       rangeTouched,
@@ -2291,7 +2300,7 @@ function CreateSchemeWorkflow({
                       Active learning weeks
                     </p>
                     <p className="mt-1 text-base font-semibold theme-text">
-                      {learningWeekSummary.activeLearningWeekCount}
+                      {capacityQuery.data?.weeks.filter(week => week.available > 0).length ?? 'Review capacity'}
                     </p>
                   </div>
                   <div className="rounded-lg bg-gray-50 px-4 py-3">
@@ -2317,6 +2326,26 @@ function CreateSchemeWorkflow({
                     </p>
                   </div>
                 </div>
+
+                {capacityQuery.data ? <>
+                  <SchemeCapacitySummary capacity={capacityQuery.data} />
+                  <details><summary>Adjust estimated capacity</summary>
+                    <p className="text-sm theme-subtle">Teaching weekdays assumption (Monday is 0, Sunday is 6)</p>
+                    <div className="flex flex-wrap gap-3">{['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day, index) => <label key={day}>
+                      <input type="checkbox" checked={(capacityPolicy.teaching_weekdays ?? [0, 1, 2, 3, 4]).includes(index)} onChange={event => {
+                        const previous = capacityPolicy.teaching_weekdays ?? [0, 1, 2, 3, 4];
+                        const next = event.target.checked ? [...previous, index] : previous.filter(value => value !== index);
+                        if (next.length) setCapacityPolicy({ teaching_weekdays: next });
+                      }} /> {day}
+                    </label>)}</div>
+                    {capacityQuery.data.weeks.filter(week => week.method === 'ESTIMATED').map(week => <label key={week.week_number} className="block">
+                      Week {week.week_number} available lessons
+                      <input type="number" min={0} max={week.baseline} value={capacityPolicy.weekly_overrides?.[String(week.week_number)] ?? week.available}
+                        onChange={event => { const value = Number(event.target.value); if (Number.isInteger(value) && value >= 0 && value <= week.baseline)
+                          setCapacityPolicy(previous => ({ ...previous, weekly_overrides: { ...previous.weekly_overrides, [String(week.week_number)]: value } })); }} />
+                    </label>)}
+                  </details>
+                </> : <p role="status">{capacityQuery.isError ? 'Capacity could not be loaded. Retry before reviewing pacing.' : 'Loading teaching capacity?'}</p>}
 
                 {termCalendarState ? (
                   <div
@@ -2650,7 +2679,7 @@ function CreateSchemeWorkflow({
                       .map((option) => ({ id: option.id, label: option.cohort_name }))}
                     capacity={
                       selectedTerm?.configuration_state === 'SETUP_LOCKED' && lessonsPerWeekValue
-                        ? learningWeekSummary.activeLearningWeekCount * lessonsPerWeekValue
+                        ? capacityQuery.data?.capacity ?? null
                         : null
                     }
                     onChange={setContentSequence}
@@ -2789,7 +2818,7 @@ function CreateSchemeWorkflow({
                   Active weeks
                 </dt>
                 <dd className="mt-1 text-sm theme-text">
-                  {learningWeekSummary.activeLearningWeekCount}
+                  {capacityQuery.data?.weeks.filter(week => week.available > 0).length ?? 'Review capacity'}
                 </dd>
               </div>
               <div className="rounded-lg bg-gray-50 px-3 py-2">

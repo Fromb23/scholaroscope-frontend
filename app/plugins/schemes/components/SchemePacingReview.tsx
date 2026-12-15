@@ -1,4 +1,5 @@
 import type { SchemePacingPlan } from '@/app/core/types/schemes';
+import { SchemeCapacitySummary } from './SchemeCapacitySummary';
 
 export function SchemePacingReview({ plan }: { plan: SchemePacingPlan }) {
   const flexibleWeeks = plan.flexible_slots.reduce<Record<number, number>>((weeks, slot) => {
@@ -7,6 +8,7 @@ export function SchemePacingReview({ plan }: { plan: SchemePacingPlan }) {
   }, {});
   return (
     <section aria-label="Reviewed pacing plan" className="space-y-3">
+      {plan.weekly_capacity ? <SchemeCapacitySummary capacity={plan.weekly_capacity} /> : null}
       <p>
         {plan.planned_use} planned lessons of {plan.capacity} available;{' '}
         {plan.flexible_slots.length} flexible slots.

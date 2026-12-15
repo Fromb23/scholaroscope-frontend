@@ -88,6 +88,7 @@ vi.mock('@/app/core/hooks/useSchemes', () => ({
     hasPendingOperation: false,
   }),
   useSchemeSubjectStrands: () => ({ strands: state.strands }),
+  useSchemeCapacity: () => ({ data: { capacity: 20, policy: {}, weeks: [{ week_number: 1, baseline: 20, available: 20, lost: 0, method: 'ESTIMATED', events: [], ambiguities: [] }] } }),
   useSchemePlanningTerms: () => ({ data: [state.term] }),
 }));
 vi.mock('@/app/core/api/schemes', () => ({

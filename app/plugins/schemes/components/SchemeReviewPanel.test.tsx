@@ -5,6 +5,7 @@ import type { SchemeOfWork } from '@/app/core/types/schemes';
 import { SchemeReviewPanel } from './SchemeReviewPanel';
 const submit = vi.hoisted(() => vi.fn(async (build: (id: string) => unknown) => build('review-operation')));
 vi.mock('@/app/core/hooks/useSchemes', () => ({
+  useSchemeCapacityReview: () => ({ refetch: async () => ({ data: undefined }) }),
   useSchemeReview: () => ({ submit }), useSchemeVersions: () => ({ data: [] }), useSchemeSubjectStrands: () => ({ strands: [] }),
 }));
 vi.mock('./CarryForwardSuggestions', () => ({ CarryForwardSuggestions: () => null }));
