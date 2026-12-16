@@ -7,6 +7,7 @@ import {
   resetClassroomDraftStorageForTests,
   setClassroomDraftStorageForTests,
   type DraftStorageDriver,
+  type ClassroomDraftDomain,
 } from '@/app/core/drafts/classroomDraft';
 import { useProtectedCommand } from './useProtectedCommand';
 
@@ -30,9 +31,9 @@ type Command = {
 type State = ReturnType<typeof useProtectedCommand<Command, { accepted: boolean }>>;
 let latest: State | null = null;
 
-function Consumer({ execute }: { execute: (content: Command) => Promise<{ accepted: boolean }> }) {
+function Consumer({ execute, domain = 'learner-transition' }: { execute: (content: Command) => Promise<{ accepted: boolean }>; domain?: ClassroomDraftDomain }) {
   const state = useProtectedCommand<Command, { accepted: boolean }>({
-    domain: 'learner-transition',
+    domain,
     recordId: 31,
     execute,
   });
@@ -110,13 +111,13 @@ describe('protected command persistence', () => {
     await act(async () => renderer.unmount());
   });
 
-  it('restores and retries the immutable command after an ambiguous outcome', async () => {
+  it.each(['learner-transition', 'scheme-lifecycle'] as const)('restores and retries the immutable %s command after an ambiguous outcome', async (domain) => {
     const storage = createMemoryClassroomDraftStorage();
     setClassroomDraftStorageForTests(storage);
     const firstExecute = vi.fn().mockRejectedValue(new Error('connection lost'));
     let renderer!: ReactTestRenderer;
     await act(async () => {
-      renderer = create(createElement(Consumer, { execute: firstExecute }));
+      renderer = create(createElement(Consumer, { execute: firstExecute, domain }));
       await Promise.resolve();
     });
     let captured!: Command;
@@ -138,7 +139,7 @@ describe('protected command persistence', () => {
     const retryExecute = vi.fn().mockResolvedValue({ accepted: true });
     latest = null;
     await act(async () => {
-      renderer = create(createElement(Consumer, { execute: retryExecute }));
+      renderer = create(createElement(Consumer, { execute: retryExecute, domain }));
       await Promise.resolve();
       await Promise.resolve();
     });

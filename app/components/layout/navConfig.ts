@@ -5,56 +5,53 @@
 // Nav items, role colors, and role icon lookup.
 // ============================================================================
 
-import type { LucideIcon } from 'lucide-react';
 import {
-  LayoutDashboard,
-  Users,
-  BookOpen,
-  Calendar,
-  ClipboardCheck,
-  Award,
-  FileBarChart,
-  GraduationCap,
-  Building2,
-  Settings,
-  ShieldCheck,
-  Activity,
-  FileText,
-  AlertCircle,
-  UserCog,
-  Database,
-  CalendarDays,
-  CircleDollarSign,
-  FolderKanban,
-  MessageSquareText,
-  School,
+LayoutDashboard,
+Users,
+BookOpen,
+Calendar,
+ClipboardCheck,
+Award,
+FileBarChart,
+GraduationCap,Settings,
+ShieldCheck,
+Activity,
+FileText,
+AlertCircle,
+UserCog,
+Database,
+CalendarDays,
+CircleDollarSign,
+FolderKanban,
+MessageSquareText,
+School
 } from 'lucide-react';
 import type {
-  OperatingContext,
-  OrgType,
-  Role,
-  User,
-  WorkspaceCapabilities,
+OperatingContext,
+OrgType,
+Role,
+User,
+WorkspaceCapabilities,
 } from '@/app/core/types/auth';
 import {
-  getPluginNavigationItems,
-  type NavItem as RegistryNavItem,
-  type PluginNavigationContext,
+getPluginNavigationItems,
+type NavItem as RegistryNavItem,
+type PluginNavigationContext,
 } from '@/app/core/registry/pluginNavigation';
-import type { AcademicSetupStatus, AcademicTodayModeValue } from '@/app/core/types/academic';
+import type { AcademicSetupStatus,AcademicTodayModeValue } from '@/app/core/types/academic';
 import {
-  getAcademicSetupAvailableNavItems,
-  getAcademicSetupCurrentStepDisplayLabel,
+getAcademicSetupAvailableNavItems,
+getAcademicSetupCurrentStepDisplayLabel,
 } from '@/app/core/lib/academicSetup';
 import {
-  getWorkspaceManagementLabel,
-  isLearnerCenteredWorkspace,
-  isPersonalFreelancerWorkspace,
-  isSelfManagedWorkspace,
-  isSelfManagedTeachingWorkspace,
+getWorkspaceManagementLabel,
+isLearnerCenteredWorkspace,
+isPersonalFreelancerWorkspace,
+isSelfManagedWorkspace,
+isSelfManagedTeachingWorkspace,
 } from '@/app/core/lib/workspaces';
 import { getAdminReportNavigationItems } from '../../core/components/reports/reportHierarchy';
-import { supportsCustomRoles, supportsInternalRequests } from '@/app/core/lib/workspaceGovernance';
+import { supportsCustomRoles,supportsInternalRequests } from '@/app/core/lib/workspaceGovernance';
 import { routeAllowedForContext } from '@/app/utils/routeAccess';
 
 export type { NavItem } from '@/app/core/registry/pluginNavigation';
@@ -97,7 +94,7 @@ export interface RoleColorScheme {
 
 // ── Role colors ───────────────────────────────────────────────────────────
 
-export const ROLE_COLORS: Record<Role, RoleColorScheme> = {
+const ROLE_COLORS: Record<Role, RoleColorScheme> = {
   ADMIN: {
     active: 'theme-nav-active',
     hover: 'theme-nav-hover',
@@ -116,7 +113,7 @@ export const ROLE_COLORS: Record<Role, RoleColorScheme> = {
   },
 };
 
-export const FREELANCER_WORKSPACE_COLORS: RoleColorScheme = {
+const FREELANCER_WORKSPACE_COLORS: RoleColorScheme = {
   active: 'theme-nav-active',
   hover: 'theme-nav-hover',
   childActive: 'theme-nav-child-active',
@@ -132,7 +129,7 @@ export function getRoleColorScheme(role: Role, orgType?: OrgType | null): RoleCo
   return ROLE_COLORS[role] ?? ROLE_COLORS.ADMIN;
 }
 
-export function canViewRevenueProgram(
+function canViewRevenueProgram(
   capabilities?: WorkspaceCapabilities | null,
   orgType?: OrgType | null,
 ): boolean {
@@ -152,10 +149,7 @@ export function canViewRevenueProgram(
 
 // ── Role icon lookup ──────────────────────────────────────────────────────
 
-export const ROLE_ICONS: Record<Role, LucideIcon> = {
-  ADMIN: Building2,
-  INSTRUCTOR: GraduationCap,
-};
+
 
 export function isNavHrefActive(pathname: string, href: string): boolean {
   const hrefPath = href.split('?')[0];
@@ -325,7 +319,7 @@ function selfManagedAcademicSetupNav(): RegistryNavItem {
   };
 }
 
-export function getWorkspaceManagementNav(
+function getWorkspaceManagementNav(
   pluginContext: PluginNavigationContext,
   orgType?: OrgType | null,
   academicSetup?:
@@ -654,7 +648,7 @@ export function getInstructorClassesLabel(cohortCount?: number | null): string {
   return cohortCount === 1 ? 'My Class' : 'My Classes';
 }
 
-export function getMyTeachingNav(
+function getMyTeachingNav(
   pluginContext: PluginNavigationContext,
   todayMode?: AcademicTodayModeValue | null,
   assignedCohortCount?: number | null,
@@ -729,7 +723,7 @@ export function getMyTeachingNav(
   };
 }
 
-export function getInstitutionOversightNav(): NavigationConfig {
+function getInstitutionOversightNav(): NavigationConfig {
   return {
     primary: [
       {

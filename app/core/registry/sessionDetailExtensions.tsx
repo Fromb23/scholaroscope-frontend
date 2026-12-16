@@ -5,7 +5,7 @@ import type {
     SessionDetail,
 } from '@/app/core/types/session';
 
-export interface SessionDetailExtensionContext {
+interface SessionDetailExtensionContext {
     session: SessionDetail;
     closureState: SessionClosureState | null;
     isHistorical: boolean;
@@ -13,12 +13,12 @@ export interface SessionDetailExtensionContext {
     isCompleted: boolean;
 }
 
-export interface SessionDetailExtensionComponentProps
+interface SessionDetailExtensionComponentProps
     extends SessionDetailExtensionContext {
     onSessionDataChanged: () => Promise<void> | void;
 }
 
-export interface SessionDetailExtension {
+interface SessionDetailExtension {
     key: string;
     priority?: number;
     supports: (context: SessionDetailExtensionContext) => boolean;

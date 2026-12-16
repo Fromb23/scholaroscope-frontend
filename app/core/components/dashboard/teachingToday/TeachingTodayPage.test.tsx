@@ -5,9 +5,24 @@ import type {
   TeachingAcademicContext,
   TeachingTodayContext,
 } from '@/app/core/hooks/useTeachingToday';
-import { TeachingTodayPage } from './TeachingTodayPage';
+import TeachingTodayPage from '@/app/(dashboard)/dashboard/instructor/page';
+import type { Session } from '@/app/core/types/session';
+import { PageTitleProvider } from '@/app/core/pageIdentity/PageTitleProvider';
+vi.mock('next/link', () => ({ default: 'a' }));
+import { act, create } from 'react-test-renderer';
+Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+vi.mock('@/app/core/hooks/useInstructorAttendanceRisk', () => ({
+  useInstructorAttendanceRisk: () => ({
+    items: [],
+    uniqueLearnerCount: 0,
+    loading: false,
+    error: null,
+    refetch: vi.fn(),
+  }),
+}));
 
 const mocks = vi.hoisted(() => ({
+  generation: 1,
   teachingToday: {
     context: null as TeachingTodayContext | null,
     loading: false,
@@ -27,12 +42,15 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('next/navigation', () => ({
   useRouter: () => mocks.router,
+  usePathname: () => '/dashboard/instructor',
 }));
 
 vi.mock('@/app/context/AuthContext', () => ({
   useAuth: () => ({
     user: { id: 11, first_name: 'Teacher', is_superadmin: false },
     activeRole: 'INSTRUCTOR',
+    activeOrg: { id: 1 },
+    workspaceGeneration: mocks.generation,
     activeOperatingContext: 'MY_TEACHING',
     capabilities: {
       can_teach: true,
@@ -180,7 +198,7 @@ describe('TeachingTodayPage request state rendering', () => {
   it('renders quiet success only for successful empty Teaching Today data', () => {
     const html = renderPage();
 
-    expect(html).toContain('No teaching work needs attention today.');
+    expect(html).toContain('No lessons scheduled today.');
     expect(html).not.toContain('Some Teaching Today information could not be refreshed.');
   });
 
@@ -198,9 +216,11 @@ describe('TeachingTodayPage request state rendering', () => {
       normalTeachingExpected: false,
       actionEligibility: {
         createNewWorkAllowed: false,
-        createNewWorkReason: 'A school term is active, but you have no teaching assignment in that context.',
+        createNewWorkReason:
+          'A school term is active, but you have no teaching assignment in that context.',
         initiatePreparedWorkAllowed: false,
-        initiatePreparedWorkReason: 'A school term is active, but you have no teaching assignment in that context.',
+        initiatePreparedWorkReason:
+          'A school term is active, but you have no teaching assignment in that context.',
         reconcileExistingWorkAllowed: true,
         reconcileExistingWorkReason: null,
         readHistoricalWorkAllowed: true,
@@ -217,7 +237,9 @@ describe('TeachingTodayPage request state rendering', () => {
   it('keeps historical assignments visible without replacing the current year label', () => {
     mocks.teachingToday.context = context({
       academicContextState: 'SINGLE_APPLICABLE_CONTEXT',
-      academicContexts: [academicContext({ teacherAssignmentCount: 1, hasTeacherAssignments: true })],
+      academicContexts: [
+        academicContext({ teacherAssignmentCount: 1, hasTeacherAssignments: true }),
+      ],
       currentTerm: {
         id: 100,
         name: 'Term 3',
@@ -264,4 +286,127 @@ describe('TeachingTodayPage request state rendering', () => {
     expect(html).toContain('More than one teaching context applies today');
     expect(html).not.toContain('No active term');
   });
+});
+
+describe('actual instructor route section integration', () => {
+  it('renders and navigates all four sections with one active panel', async () => {
+    mocks.teachingToday.context = context();
+    mocks.teachingToday.loading = false;
+    mocks.teachingToday.error = null;
+    let renderer!: ReturnType<typeof create>;
+    await act(async () => {
+      renderer = create(<TeachingTodayPage />);
+    });
+    const tabs = renderer.root.findAllByProps({ role: 'tab' });
+    expect(tabs).toHaveLength(4);
+    for (let i = 0; i < tabs.length; i++) {
+      await act(async () => tabs[i].props.onClick());
+      expect(renderer.root.findAllByProps({ role: 'tabpanel' })).toHaveLength(1);
+      expect(
+        renderer.root.findAllByProps({ role: 'tab' }).filter((tab) => tab.props['aria-selected']),
+      ).toHaveLength(1);
+      expect(tabs[i].props['aria-selected']).toBe(true);
+    }
+    await act(async () => renderer.unmount());
+  });
+});
+
+it('actual route keeps recommended session in preview and excludes represented follow-up; sets canonical title', async () => {
+  Object.assign(globalThis, { document: { title: '' } });
+  const sessions = Array.from(
+    { length: 6 },
+    (_, i) =>
+      ({
+        id: i + 1,
+        start_time: '09:0' + i,
+        status: 'SCHEDULED',
+        schedule_state: 'SCHEDULED_OVERDUE',
+        subject_name: 'Science',
+        cohort_name: 'A',
+        title: 'Lesson ' + (i + 1),
+      }) as Session,
+  );
+  const recommended = sessions[5];
+  mocks.teachingToday.context = context({
+    timeline: sessions,
+    nextAction: {
+      key: 'recommended',
+      title: 'Next',
+      description: '',
+      primaryLabel: 'Open lesson',
+      primaryHref: '/sessions/6',
+      tone: 'warning',
+      session: recommended,
+    },
+    incomplete: [
+      {
+        id: 'same',
+        group: 'STILL_OPEN',
+        session: recommended,
+        title: 'Duplicate',
+        detail: '',
+        missing: [],
+        actionLabel: 'Open lesson',
+        actionHref: '/sessions/6',
+        severity: 'warning',
+      },
+    ],
+  });
+  mocks.teachingToday.loading = false;
+  mocks.teachingToday.error = null;
+  let renderer!: ReturnType<typeof create>;
+  await act(async () => {
+    renderer = create(
+      <PageTitleProvider>
+        <TeachingTodayPage />
+      </PageTitleProvider>,
+    );
+  });
+  const links = renderer.root
+    .findAllByType('a')
+    .filter((link) => /^\/sessions\/\d/.test(link.props.href));
+  expect(links).toHaveLength(4);
+  expect(links.filter((link) => link.props.href === '/sessions/6')).toHaveLength(1);
+  expect(renderer.root.findAllByType('details')).toHaveLength(0);
+  expect(JSON.stringify(renderer.toJSON())).toContain('Start time has passed');
+  expect(document.title).toContain('Teaching Today');
+  expect(JSON.stringify(renderer.toJSON())).not.toContain('ready to start');
+  await act(async () => renderer.unmount());
+});
+
+it('resets section on workspace generation change through the route', async () => {
+  mocks.teachingToday.context = context();
+  let renderer!: ReturnType<typeof create>;
+  await act(async () => {
+    renderer = create(<TeachingTodayPage />);
+  });
+  await act(async () => renderer.root.findAllByProps({ role: 'tab' })[2].props.onClick());
+  mocks.generation++;
+  await act(async () => renderer.update(<TeachingTodayPage />));
+  expect(renderer.root.findAllByProps({ role: 'tab' })[0].props['aria-selected']).toBe(true);
+  await act(async () => renderer.unmount());
+});
+it.each(['MIDTERM_BREAK', 'MIDTERM_EXAM'] as const)(
+  'preserves %s title and mode through the route',
+  async (mode) => {
+    mocks.teachingToday.context = context({ todayMode: { ...academicContext().todayMode, mode } });
+    Object.assign(globalThis, { document: { title: '' } });
+    let renderer!: ReturnType<typeof create>;
+    await act(async () => {
+      renderer = create(
+        <PageTitleProvider>
+          <TeachingTodayPage />
+        </PageTitleProvider>,
+      );
+    });
+    expect(document.title).toContain(mode === 'MIDTERM_BREAK' ? 'Midterm Break' : 'Midterm Exams');
+    expect(renderer.root.findAllByProps({ role: 'tab' })).toHaveLength(0);
+    await act(async () => renderer.unmount());
+  },
+);
+it('preserves setup-blocked state through the route', () => {
+  mocks.teachingToday.context = context({ learningDayState: 'SETUP_BLOCKED' });
+  const html = renderPage();
+  expect(html).not.toContain('role="tablist"');
+  expect(html).toContain('Setup');
 });

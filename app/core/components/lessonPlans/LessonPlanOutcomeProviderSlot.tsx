@@ -11,6 +11,7 @@ import type {
 interface LessonPlanOutcomeProviderSlotProps {
     cohortSubjectId: number;
     context: LessonPlanCurriculumContext;
+    entryConstraint?: LessonPlanOutcomeSelectorProps['entryConstraint'];
     plannedOutcomes: LessonPlanOutcomeSelectorProps['value'];
     onPlannedOutcomesChange: LessonPlanOutcomeSelectorProps['onChange'];
     referencePages: LessonPlanReferenceEditorProps['value'];
@@ -19,6 +20,7 @@ interface LessonPlanOutcomeProviderSlotProps {
 
 export function LessonPlanOutcomeProviderSlot({
     cohortSubjectId,
+    entryConstraint,
     context,
     plannedOutcomes,
     onPlannedOutcomesChange,
@@ -45,6 +47,7 @@ export function LessonPlanOutcomeProviderSlot({
             <OutcomeSelector
                 cohortSubjectId={cohortSubjectId}
                 context={context}
+                entryConstraint={entryConstraint}
                 value={plannedOutcomes}
                 onChange={onPlannedOutcomesChange}
             />

@@ -3,34 +3,32 @@
 // Owns all assessment server state and mutations.
 // No API calls outside this file. No any. No business logic in pages.
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState,useEffect,useCallback,useMemo } from 'react';
 import {
-  assessmentAPI,
-  assessmentScoreAPI,
-  rubricScaleAPI,
+assessmentAPI,
+assessmentScoreAPI,
+rubricScaleAPI,
 } from '../api/assessments';
 import { getDefaultAssessmentParticipationMode } from '@/app/core/lib/assessmentParticipation';
 import {
-  Assessment,
-  AssessmentDetailResponse,
-  AssessmentGovernance,
-  AssessmentObjectiveSource,
-  AssessmentParticipationMode,
-  AssessmentScore,
-  AssessmentScoreDraft,
-  AssessmentScoreStatus,
-  AssessmentStatus,
-  RubricScale,
-  RubricScaleDetail,
-  BulkScoreData,
-  BulkScoreResponse,
-  StudentScoresResponse,
-  AssessmentReviewSummary,
+Assessment,
+AssessmentDetailResponse,
+AssessmentGovernance,
+AssessmentObjectiveSource,
+AssessmentParticipationMode,
+AssessmentScore,
+AssessmentScoreDraft,
+AssessmentScoreStatus,
+AssessmentStatus,
+RubricScale,
+RubricScaleDetail,
+BulkScoreData,
+BulkScoreResponse
 } from '../types/assessment';
 import { PaginatedResponse } from '@/app/core/types/api';
-import { ApiError, resolveErrorMessage } from '../types/errors';
+import { ApiError,resolveErrorMessage } from '../types/errors';
 import { resolveAppError } from '@/app/core/errors';
-import { withOperationalScope, type OperationalScope } from '@/app/core/lib/academicScope';
+import { withOperationalScope,type OperationalScope } from '@/app/core/lib/academicScope';
 import { useAuth } from '@/app/context/AuthContext';
 import { useQueryClient } from '@tanstack/react-query';
 import { dashboardKeys } from '@/app/core/lib/queryKeys';
@@ -387,49 +385,7 @@ export const useAssessmentScores = (params?: {
   };
 };
 
-export const useAssessmentReviewSummary = (params?: {
-  term?: number;
-  enabled?: boolean;
-}) => {
-  const [summary, setSummary] = useState<AssessmentReviewSummary | null>(null);
-  const [loading, setLoading] = useState(params?.enabled !== false);
-  const [error, setError] = useState<string | null>(null);
-  const enabled = params?.enabled ?? true;
 
-  const fetchSummary = useCallback(async () => {
-    if (!enabled) {
-      setSummary(null);
-      setError(null);
-      setLoading(false);
-      return null;
-    }
-
-    try {
-      setLoading(true);
-      setError(null);
-      const data = await assessmentAPI.getReviewSummary(params?.term);
-      setSummary(data);
-      return data;
-    } catch (err) {
-      setSummary(null);
-      setError(resolveErrorMessage(err as ApiError, 'Failed to fetch assessment review summary'));
-      return null;
-    } finally {
-      setLoading(false);
-    }
-  }, [enabled, params?.term]);
-
-  useEffect(() => {
-    void fetchSummary();
-  }, [fetchSummary]);
-
-  return {
-    summary,
-    loading,
-    error,
-    refetch: fetchSummary,
-  };
-};
 
 // ── useRubricScales ───────────────────────────────────────────────────────
 
@@ -517,33 +473,7 @@ export const useRubricScaleDetail = (scaleId: number | null) => {
 
 // ── useStudentScores ──────────────────────────────────────────────────────
 
-export const useStudentScores = (
-  studentId: number | null,
-  termId?: number,
-  cohortId?: number,
-) => {
-  const [data, setData] = useState<StudentScoresResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
 
-  const fetchStudentScores = useCallback(async () => {
-    if (!studentId) { setLoading(false); return; }
-    try {
-      setLoading(true);
-      const result = await assessmentScoreAPI.getStudentScores(studentId, termId, cohortId);
-      setData(result);
-      setError(null);
-    } catch (err) {
-      setError(resolveErrorMessage(err as ApiError, 'Failed to fetch student scores'));
-    } finally {
-      setLoading(false);
-    }
-  }, [cohortId, studentId, termId]);
-
-  useEffect(() => { void fetchStudentScores(); }, [fetchStudentScores]);
-
-  return { data, loading, error, refetch: fetchStudentScores };
-};
 
 
 // ── useCreateAssessmentForm ───────────────────────────────────────────────

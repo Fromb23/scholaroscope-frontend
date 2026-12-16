@@ -5,7 +5,7 @@ export interface ProfileExtensionContext {
     profile: ProfileData;
 }
 
-export interface ProfileExtension {
+interface ProfileExtension {
     key: string;
     priority?: number;
     supports: (context: ProfileExtensionContext) => boolean;

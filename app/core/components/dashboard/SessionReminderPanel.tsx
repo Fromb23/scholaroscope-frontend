@@ -2,16 +2,15 @@
 
 import { useMemo } from 'react';
 import { useRouter } from 'next/navigation';
-import { AlertCircle, BookOpen, Calendar, Clock, Loader2 } from 'lucide-react';
-import { ActionMenu, type ActionMenuItem } from '@/app/components/ui/ActionMenu';
+import { AlertCircle,BookOpen,Calendar,Clock,Loader2 } from 'lucide-react';
+import { ActionMenu,type ActionMenuItem } from '@/app/components/ui/ActionMenu';
 import { Badge } from '@/app/components/ui/Badge';
 import { Button } from '@/app/components/ui/Button';
 import { Card } from '@/app/components/ui/Card';
-import { useSessionLifecycleReminders } from '@/app/core/hooks/useSessionLifecycleReminders';
 import {
-    getSessionTeachingObjectKey,
-    type TeachingActionItem,
-    type TeachingActionQueue,
+getSessionTeachingObjectKey,
+type TeachingActionItem,
+type TeachingActionQueue,
 } from '@/app/core/lib/teachingActionQueue';
 import type { SessionLifecycleReminder } from '@/app/core/types/session';
 
@@ -299,21 +298,5 @@ export function SessionReminderPanelContent({
                 </div>
             </Card>
         </>
-    );
-}
-
-export function SessionReminderPanel({ queue }: { queue?: TeachingActionQueue }) {
-    const reminderState = useSessionLifecycleReminders();
-
-    return (
-        <SessionReminderPanelContent
-            reminders={reminderState.reminders}
-            needsClosingCount={reminderState.needsClosingCount}
-            unfinishedCount={reminderState.unfinishedCount}
-            loading={reminderState.loading}
-            error={reminderState.error}
-            refetch={reminderState.refetch}
-            queue={queue}
-        />
     );
 }

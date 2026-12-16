@@ -31,7 +31,7 @@ const STATUS_COLORS: Record<ApprovalRequest['status'], 'warning' | 'info' | 'suc
     CLOSED: 'default',
 };
 
-export function ApprovalRequestStatusBadge({ request }: { request?: ApprovalRequest | null }) {
+function ApprovalRequestStatusBadge({ request }: { request?: ApprovalRequest | null }) {
     if (!request) return null;
 
     return (
@@ -49,7 +49,7 @@ export function ApprovalRequestStatusBadge({ request }: { request?: ApprovalRequ
     );
 }
 
-export function ApprovalRequestFeedbackCard({ request }: { request?: ApprovalRequest | null }) {
+function ApprovalRequestFeedbackCard({ request }: { request?: ApprovalRequest | null }) {
     if (!request) return null;
 
     const isRejected = request.status === 'REJECTED';
@@ -90,7 +90,7 @@ export function ApprovalRequestFeedbackCard({ request }: { request?: ApprovalReq
     );
 }
 
-export function ApprovalIntentModal({
+function ApprovalIntentModal({
     isOpen,
     intent,
     submitting,

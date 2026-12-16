@@ -1,23 +1,29 @@
 'use client';
 
+import { selectedSchemeWeek } from '@/app/plugins/schemes/lib/weekNavigation';
+import { selectSchemeApplication } from '@/app/plugins/schemes/lib/applicationContext';
+import { SchemeTermReview } from './SchemeTermReview';
 import { resolveErrorMessage } from '@/app/core/errors';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams, usePathname, useSearchParams, useRouter } from 'next/navigation';
 import {
   ArrowLeft,
+  ArrowRight,
+  CalendarDays,
+  Info,
   ChevronDown,
-  ChevronUp,
-  Download,
   Link2,
-  NotebookPen,
   Save,
+  NotebookPen,
 } from 'lucide-react';
+import { ActionMenu } from '@/app/components/ui/ActionMenu';
+import { useSemanticPageTitle } from '@/app/core/pageIdentity/PageTitleProvider';
 import Modal from '@/app/components/ui/Modal';
 import { Badge } from '@/app/components/ui/Badge';
 import { Button } from '@/app/components/ui/Button';
-import { Card } from '@/app/components/ui/Card';
+
 import { ErrorBanner } from '@/app/components/ui/ErrorBanner';
 import { ErrorState } from '@/app/components/ui/ErrorState';
 import { Input } from '@/app/components/ui/Input';
@@ -25,35 +31,41 @@ import { LoadingSpinner } from '@/app/components/ui/LoadingSpinner';
 import { Select } from '@/app/components/ui/Select';
 import { useAssistantPageContext } from '@/app/core/components/assistant/useAssistantPageContext';
 import { isSafeNextPath, parseAppDestination } from '@/app/core/auth/navigation';
-import { useSchemeDetail } from '@/app/core/hooks/useSchemes';
-import { schemesAPI } from '@/app/core/api/schemes';
+import {
+  useSchemeDetail,
+  useSchemeLifecycle,
+  useSchemeSharing,
+  useSchemeTeachingDetails,
+} from '@/app/core/hooks/useSchemes';
+import {
+  captureWorkspaceAuthority,
+  isWorkspaceAuthorityCurrent,
+} from '@/app/core/runtime/workspaceGeneration';
 import type {
-  CompatibleCohortSubject,
   SchemeEntry,
   SchemeEntryUpdatePayload,
   SchemeWeek,
   SchemeWeekType,
 } from '@/app/core/types/schemes';
+import { SchemeReviewPanel } from './SchemeReviewPanel';
+import { PrepareEntryLesson } from './PrepareEntryLesson';
+import { useClassroomDraft, type ClassroomDraftPayload } from '@/app/core/drafts/classroomDraft';
 import { useAuth } from '@/app/context/AuthContext';
-import { formatTimestamp, getSchemeWeekTypeLabel } from '@/app/plugins/schemes/lib/workflow';
+import { getSchemeWeekTypeLabel } from '@/app/plugins/schemes/lib/workflow';
 import { TextAreaField } from '@/app/plugins/schemes/components/TextAreaField';
-import { selectSchemeApplication } from '@/app/plugins/schemes/lib/applicationContext';
 
 const REFLECTION_NOTICE =
-  'These are shared-plan notes. They do not establish delivery or reflection evidence for the selected class. Review class teaching records through its lesson plans.';
-const EXPANDED_WEEK_STORAGE_PREFIX = 'scholaroscope.schemes.detail.expandedWeek.v1';
+  'Lesson reflections appear here after they are recorded in the corresponding lesson.';
 
-const WEEK_TYPE_OPTIONS: { value: SchemeWeekType; label: string }[] = [
-  { value: 'TEACHING', label: 'Teaching' },
-  { value: 'MIDTERM_BREAK', label: 'Midterm Break' },
-  { value: 'MIDTERM_EXAM', label: 'Midterm Exams' },
-  { value: 'ENTRY_EXAM', label: 'Entry Exams' },
-  { value: 'EXIT_EXAM', label: 'End Term Exams' },
-  { value: 'HOLIDAY', label: 'Holiday' },
-  { value: 'OTHER', label: 'Other' },
-];
-
+const TEACHING_FIELDS = [
+  'learning_experiences',
+  'key_inquiry_questions',
+  'learning_resources',
+  'assessment_methods',
+] as const;
+type TeachingField = (typeof TEACHING_FIELDS)[number];
 interface EntryDraftState {
+  _base?: Record<TeachingField, string>;
   learning_experiences: string;
   key_inquiry_questions: string;
   learning_resources: string;
@@ -76,13 +88,27 @@ function getSchemeId(rawId: string | string[] | undefined): number | null {
 }
 
 function buildEntryDraft(entry: SchemeEntry): EntryDraftState {
-  return {
+  const values = {
     learning_experiences: entry.learning_experiences,
     key_inquiry_questions: entry.key_inquiry_questions,
     learning_resources: entry.learning_resources,
     assessment_methods: entry.assessment_methods,
-    reflection: entry.reflection,
   };
+  return { ...values, _base: values, reflection: entry.reflection };
+}
+
+function mergeEntryDraft(entry: SchemeEntry, draft?: EntryDraftState): EntryDraftState {
+  if (!draft) return buildEntryDraft(entry);
+  // Older recovered drafts have no base: retain their complete local values.
+  if (!draft._base) return draft;
+  const merged = buildEntryDraft(entry);
+  for (const field of TEACHING_FIELDS) {
+    if (draft[field] !== draft._base[field]) {
+      merged[field] = draft[field];
+      merged._base![field] = draft._base[field];
+    }
+  }
+  return merged;
 }
 
 function buildWeekDraft(week: SchemeWeek): WeekDraftState {
@@ -109,81 +135,12 @@ function getEntryPatch(entry: SchemeEntry, draft: EntryDraftState): SchemeEntryU
   if (entry.assessment_methods !== draft.assessment_methods) {
     payload.assessment_methods = draft.assessment_methods;
   }
-  if (entry.reflection !== draft.reflection) {
-    payload.reflection = draft.reflection;
-  }
 
   return payload;
 }
 
-function getExpandedWeekStorageKey(schemeId: number): string {
-  return `${EXPANDED_WEEK_STORAGE_PREFIX}:${schemeId}`;
-}
-
 function normalizeText(value: string | null | undefined): string {
   return (value ?? '').trim();
-}
-
-function uniqueNonEmpty(values: string[]): string[] {
-  const seen = new Set<string>();
-
-  return values.filter((value) => {
-    const normalized = normalizeText(value);
-    if (!normalized || seen.has(normalized)) {
-      return false;
-    }
-    seen.add(normalized);
-    return true;
-  });
-}
-
-function summarizeList(values: string[], limit = 2): string {
-  const items = uniqueNonEmpty(values);
-  if (items.length === 0) {
-    return 'Not set yet';
-  }
-
-  if (items.length <= limit) {
-    return items.join(' • ');
-  }
-
-  return `${items.slice(0, limit).join(' • ')} +${items.length - limit} more`;
-}
-
-function getWeekSummary(entries: SchemeEntry[], entryDrafts: Record<number, EntryDraftState>) {
-  const reflections = entries.filter((entry) => {
-    const reflection = entryDrafts[entry.id]?.reflection ?? entry.reflection;
-    return normalizeText(reflection).length > 0;
-  }).length;
-
-  return {
-    lessonCount: entries.length,
-    strandSummary: summarizeList(entries.map((entry) => entry.strand)),
-    subStrandSummary: summarizeList(entries.map((entry) => entry.sub_strand)),
-    hasReflection: reflections > 0,
-    reflectionCount: reflections,
-  };
-}
-
-function getWeekStatusVariant(week: SchemeWeek): 'success' | 'warning' | 'default' {
-  if (week.week_type === 'TEACHING') {
-    return 'success';
-  }
-
-  if (week.affects_learning) {
-    return 'warning';
-  }
-
-  return 'default';
-}
-
-function MetaItem({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-lg bg-gray-50 px-3 py-3">
-      <p className="text-xs font-medium uppercase tracking-wide text-gray-500">{label}</p>
-      <p className="mt-1 text-sm theme-text">{value || 'Not set'}</p>
-    </div>
-  );
 }
 
 function ExpandableTextBlock({
@@ -205,13 +162,15 @@ function ExpandableTextBlock({
         <div className="flex items-start justify-between gap-3">
           <p className="text-xs font-medium uppercase tracking-wide text-gray-500">{label}</p>
           {requiresModal ? (
-            <button
+            <Button
               type="button"
+              variant="secondary"
+              size="sm"
               onClick={() => setOpen(true)}
-              className="text-xs font-medium text-[color:var(--color-primary)]"
+              className="min-h-11 w-fit"
             >
               View more
-            </button>
+            </Button>
           ) : null}
         </div>
         <div className="mt-2">
@@ -240,7 +199,7 @@ function EmptyLessonState({ week }: { week: SchemeWeek }) {
   const label = week.label || getSchemeWeekTypeLabel(week.week_type);
 
   return (
-    <div className="rounded-xl border theme-border bg-gray-50 px-4 py-4">
+    <div className="border-t theme-border py-3">
       <p className="text-sm font-medium theme-text">{label}</p>
       <p className="mt-1 text-sm theme-subtle">
         This week does not have lesson rows. Keep the week details here for the school record.
@@ -252,16 +211,69 @@ function EmptyLessonState({ week }: { week: SchemeWeek }) {
   );
 }
 
-export function SchemeDetailPage() {
-  const { workspaceGeneration } = useAuth();
-  return <SchemeDetailContent key={workspaceGeneration} />;
+function SkippedTeachingNotice({
+  rows,
+  entries,
+  weeks,
+  detail,
+}: {
+  rows: Array<{ entry_id: number; reason: string }>;
+  entries: SchemeEntry[];
+  weeks: SchemeWeek[];
+  detail?: string;
+}) {
+  const groups = new Map<string, Set<number>>();
+  for (const row of rows) {
+    const reason = row.reason.trim();
+    if (!groups.has(reason)) groups.set(reason, new Set());
+    groups.get(reason)!.add(row.entry_id);
+  }
+  if (!groups.size) return detail ? <p>{detail}</p> : null;
+  const remainingDetail = detail
+    ?.split(/(?<=\.)\s+/)
+    .filter((sentence) => !groups.has(sentence.trim()))
+    .join(' ');
+  return (
+    <>
+      <p>{remainingDetail}</p>
+      <div
+        role="status"
+        aria-label="Unchanged lessons"
+        className="mt-2 flex items-start gap-2 rounded-lg border border-slate-300 bg-slate-50 p-3 text-sm text-slate-800"
+      >
+        <Info aria-hidden="true" className="h-4 w-4 shrink-0" />
+        <div className="space-y-2">
+          {Array.from(groups, ([reason, ids]) => (
+            <div key={reason}>
+              <p>
+                {reason === 'Entries with delivery records remain unchanged.'
+                  ? 'Some lessons were left unchanged because they already have linked lesson records.'
+                  : reason}
+              </p>
+              <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+                {Array.from(ids, (id) => {
+                  const entry = entries.find((entry) => entry.id === id);
+                  return (
+                    <li key={id}>
+                      {entry
+                        ? `Week ${weeks.find((week) => week.id === entry.week)?.week_number ?? entry.week_number} \u00b7 Lesson ${entry.lesson}`
+                        : 'Lesson position unavailable'}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
+        </div>
+      </div>
+    </>
+  );
 }
 
-function SchemeDetailContent() {
+export function SchemeDetailPage() {
   const params = useParams();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const router = useRouter();
   const safeReturnTo = useMemo(() => {
     const value = searchParams.get('returnTo');
     return parseAppDestination(value);
@@ -271,7 +283,7 @@ function SchemeDetailContent() {
     const candidate = query ? `${pathname}?${query}` : pathname;
     return isSafeNextPath(candidate) ? candidate : '/schemes';
   }, [pathname, searchParams]);
-  const { activeOrg } = useAuth();
+  const { activeOrg, user, workspaceGeneration } = useAuth();
   const schemeId = getSchemeId(params.id);
   const {
     scheme,
@@ -283,12 +295,59 @@ function SchemeDetailContent() {
     updateWeek,
     updateEntry,
     downloadSchemeDocx,
-    removeApplication,
-    deleteSharedPlan,
-  } = useSchemeDetail(schemeId);
+  } = useSchemeDetail(schemeId, searchParams.get('application') ?? searchParams.get('application_id'), searchParams.get('application_mode') === 'historical' ? 'historical' : 'active');
 
-  const [titleDrafts, setTitleDrafts] = useState<Record<number, string>>({});
-  const titleDraft = scheme ? (titleDrafts[scheme.id] ?? scheme.title) : '';
+  const lifecycleCommand = useSchemeLifecycle(schemeId);
+  const teaching = useSchemeTeachingDetails(
+    schemeId,
+    Boolean(scheme?.can_edit && !scheme?.is_historical && !scheme?.approved_revision),
+  );
+  const refreshedTeachingJob = useRef('');
+  const explainedSharedSuggestions = useRef(false);
+  const teachingBusy =
+    teaching.submitting || ['QUEUED', 'PROCESSING'].includes(teaching.job?.status ?? '');
+  useEffect(() => {
+    const job = teaching.job;
+    if (
+      job &&
+      ['COMPLETED', 'FAILED'].includes(job.status) &&
+      refreshedTeachingJob.current !== job.job_id
+    ) {
+      refreshedTeachingJob.current = job.job_id;
+      void refetch();
+    }
+  }, [teaching.job, refetch]);
+  useEffect(() => {
+    explainedSharedSuggestions.current = false;
+    refreshedTeachingJob.current = '';
+  }, [schemeId, workspaceGeneration]);
+  const generateMissing = (scope: { week_id?: number; entry_id?: number }) => {
+    if (!scheme || teachingBusy) return;
+    if (!explainedSharedSuggestions.current) {
+      if (
+        !window.confirm(
+          'Template teaching suggestions are shared with other classes using this scheme. Supplementary lessons affect only the selected class. Existing teaching details are preserved. Continue?',
+        )
+      )
+        return;
+      explainedSharedSuggestions.current = true;
+    }
+    const application = selectSchemeApplication(scheme, searchParams.get('application') ?? searchParams.get('application_id'), searchParams.get('application_mode') === 'historical')?.id;
+    void teaching.generate(
+      { ...scope, ...(application ? { application_id: application } : {}) },
+      scheme.revision,
+    );
+  };
+
+  const reviewSurface = useRef<HTMLElement>(null);
+  const lessonSurface = useRef<HTMLElement>(null);
+  const [reviewVisited, setReviewVisited] = useState(false);
+  const [reviewMode, setReviewMode] = useState<'revision' | 'history' | null>(null);
+  useEffect(() => {
+    if (reviewMode !== null) reviewSurface.current?.focus();
+  }, [reviewMode]);
+  const [titleEditorOpen, setTitleEditorOpen] = useState(false);
+  const [titleDraft, setTitleDraft] = useState('');
   const [savingTitle, setSavingTitle] = useState(false);
   const [savingWeekId, setSavingWeekId] = useState<number | null>(null);
   const [savingEntryId, setSavingEntryId] = useState<number | null>(null);
@@ -297,50 +356,110 @@ function SchemeDetailContent() {
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
   const [entryDrafts, setEntryDrafts] = useState<Record<number, EntryDraftState>>({});
   const [weekDrafts, setWeekDrafts] = useState<Record<number, WeekDraftState>>({});
+  const teacherDraft = useClassroomDraft({
+    scope:
+      user?.id && activeOrg?.id && schemeId
+        ? {
+            userId: user.id,
+            organizationId: activeOrg.id,
+            domain: 'scheme-edit',
+            recordId: `${schemeId}:teacher-fields`,
+          }
+        : null,
+    enabled: Boolean(user?.id && activeOrg?.id && schemeId),
+    workspaceGeneration,
+    validate: (payload) =>
+      !payload.rows.fields ||
+      (typeof payload.rows.fields.entries?.local === 'object' &&
+        typeof payload.rows.fields.weeks?.local === 'object'),
+  });
+  const hydratedDraft = useRef('');
+  const [hydratedDraftContext, setHydratedDraftContext] = useState('');
+  const draftContext = `${user?.id}:${activeOrg?.id}:${workspaceGeneration}:${schemeId}`;
+  useEffect(() => {
+    if (teacherDraft.storageState === 'loading' || hydratedDraft.current === draftContext) return;
+    hydratedDraft.current = draftContext;
+    setHydratedDraftContext(draftContext);
+    const fields = teacherDraft.payload.rows.fields;
+    setEntryDrafts((fields?.entries?.local as Record<number, EntryDraftState>) ?? {});
+    setWeekDrafts((fields?.weeks?.local as Record<number, WeekDraftState>) ?? {});
+  }, [draftContext, teacherDraft.storageState, teacherDraft.payload]);
+  useEffect(() => {
+    if (hydratedDraftContext !== draftContext || teacherDraft.storageState === 'loading') return;
+    teacherDraft.updatePayload(
+      (): ClassroomDraftPayload =>
+        Object.keys(entryDrafts).length || Object.keys(weekDrafts).length
+          ? {
+              rows: {
+                fields: {
+                  entries: { base: {}, local: entryDrafts },
+                  weeks: { base: {}, local: weekDrafts },
+                },
+              },
+            }
+          : { rows: {} },
+    );
+    // Only local editor changes publish a new snapshot.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entryDrafts, weekDrafts, draftContext, hydratedDraftContext]);
   const [expandedWeekId, setExpandedWeekId] = useState<number | null>(null);
   const [editingWeekId, setEditingWeekId] = useState<number | null>(null);
+  const [editingEntries, setEditingEntries] = useState<Record<string, boolean>>({});
   const [expandedTeacherFields, setExpandedTeacherFields] = useState<Record<number, boolean>>({});
-  const [expandedReflections, setExpandedReflections] = useState<Record<number, boolean>>({});
-  const [compatibleClasses, setCompatibleClasses] = useState<CompatibleCohortSubject[]>([]);
-  const [selectedCompatibleIds, setSelectedCompatibleIds] = useState<number[]>([]);
-  const [applicationPickerOpen, setApplicationPickerOpen] = useState(false);
+  const [selectedCompatibleIds, setSelectedCompatibleIds] = useState<number[]>(() => {
+    const requested = Number(searchParams.get('cohort_subject'));
+    return Number.isSafeInteger(requested) && requested > 0 ? [requested] : [];
+  });
+  const [applicationPickerOpen, setApplicationPickerOpen] = useState(
+    searchParams.get('share') === '1',
+  );
   const [applyingClasses, setApplyingClasses] = useState(false);
-  const [pendingRemoval, setPendingRemoval] = useState<number | 'plan' | null>(null);
-  const [removing, setRemoving] = useState(false);
-  const historicalContext = searchParams.get('application_mode') === 'historical';
-  const selectedApplication = selectSchemeApplication(scheme, searchParams.get('application_id'), historicalContext, searchParams.get('cohort_subject'));
+  const sharing = useSchemeSharing(schemeId, applicationPickerOpen);
+  const compatibleClasses = sharing.targets.data ?? [];
+  const loadingClasses = sharing.targets.isFetching;
+  const classesError = sharing.targets.error
+    ? resolveErrorMessage(sharing.targets.error, 'Compatible classes could not be loaded.')
+    : null;
+
+  const router = useRouter();
+  const confirmLifecycle = async () => {
+    const authority = captureWorkspaceAuthority(activeOrg?.id);
+    try {
+      const result = await lifecycleCommand.resolvePendingOperation();
+      if (result && isWorkspaceAuthorityCurrent(authority)) router.push('/schemes');
+    } catch (failure) {
+      if (isWorkspaceAuthorityCurrent(authority)) setActionError(resolveErrorMessage(failure, 'The original scheme action could not be confirmed.'));
+    }
+  };
+  const serverTitle = scheme?.title;
+  const titleScope = JSON.stringify([schemeId, activeOrg?.id, user?.id, workspaceGeneration]);
+  const [establishedTitle, setEstablishedTitle] = useState({
+    scope: titleScope,
+    title: serverTitle,
+  });
+  if (
+    establishedTitle.scope !== titleScope ||
+    (serverTitle && serverTitle !== establishedTitle.title)
+  ) {
+    setEstablishedTitle({ scope: titleScope, title: serverTitle });
+  }
+  useSemanticPageTitle(
+    (establishedTitle.scope === titleScope ? serverTitle || establishedTitle.title : serverTitle) ||
+      'Scheme of Work',
+  );
+  useEffect(() => {
+    if (serverTitle !== undefined) setTitleDraft(serverTitle);
+  }, [schemeId, serverTitle]);
 
   useEffect(() => {
     if (!schemeId || weeks.length === 0) {
       return;
     }
 
-    const storageKey = getExpandedWeekStorageKey(schemeId);
-    const storedWeekId =
-      typeof window === 'undefined'
-        ? Number.NaN
-        : Number(window.sessionStorage.getItem(storageKey) ?? '');
-
-    setExpandedWeekId((current) => {
-      if (current && weeks.some((week) => week.id === current)) {
-        return current;
-      }
-
-      if (Number.isFinite(storedWeekId) && weeks.some((week) => week.id === storedWeekId)) {
-        return storedWeekId;
-      }
-
-      return weeks[0].id;
-    });
-  }, [schemeId, weeks]);
-
-  useEffect(() => {
-    if (!schemeId || !expandedWeekId || typeof window === 'undefined') {
-      return;
-    }
-
-    window.sessionStorage.setItem(getExpandedWeekStorageKey(schemeId), String(expandedWeekId));
-  }, [expandedWeekId, schemeId]);
+    setExpandedWeekId(selectedSchemeWeek(weeks, searchParams.get('week'), scheme?.calendar_weeks));
+    const entry = Number(searchParams.get('entry'));
+    if (entry) setExpandedTeacherFields((current) => ({ ...current, [entry]: true }));
+  }, [schemeId, weeks, searchParams, scheme?.calendar_weeks]);
 
   useEffect(() => {
     document.documentElement.style.setProperty('--assistant-widget-offset', '6rem');
@@ -372,35 +491,30 @@ function SchemeDetailContent() {
     return map;
   }, [entries]);
 
-  const teachingWeeks = useMemo(
-    () => weeks.filter((week) => week.week_type === 'TEACHING'),
-    [weeks],
-  );
   const exceptionalWeeks = useMemo(
     () => weeks.filter((week) => week.week_type !== 'TEACHING'),
     [weeks],
   );
 
-  const readOnly = historicalContext || (scheme?.is_historical ?? false);
+  const historicalContext = searchParams.get('application_mode') === 'historical';
+  const selectedApplication = selectSchemeApplication(scheme, searchParams.get('application') ?? searchParams.get('application_id'), historicalContext);
+  const selectedClass = selectedApplication?.cohort_subject;
+  const readOnly = historicalContext || Boolean(
+    scheme?.is_historical || scheme?.approved_revision != null || scheme?.can_edit === false,
+  );
   const isTitleDirty = Boolean(scheme && titleDraft.trim() !== scheme.title.trim());
 
-  const openWeek = useCallback((weekId: number) => {
-    setExpandedWeekId(weekId);
-  }, []);
-
-  const toggleWeek = useCallback((weekId: number) => {
-    setExpandedWeekId((current) => (current === weekId ? null : weekId));
-  }, []);
+  const openWeek = useCallback(
+    (weekId: number) => {
+      const query = new URLSearchParams(searchParams.toString());
+      query.set('week', String(weekId));
+      router.push(`${pathname}?${query}`, { scroll: false });
+    },
+    [searchParams, pathname, router],
+  );
 
   const toggleTeacherFields = useCallback((entryId: number) => {
     setExpandedTeacherFields((current) => ({
-      ...current,
-      [entryId]: !current[entryId],
-    }));
-  }, []);
-
-  const toggleReflection = useCallback((entryId: number) => {
-    setExpandedReflections((current) => ({
       ...current,
       [entryId]: !current[entryId],
     }));
@@ -415,13 +529,8 @@ function SchemeDetailContent() {
       setActionError(null);
       setSavingTitle(true);
       await updateScheme({ title: titleDraft.trim() });
-      setTitleDrafts((current) => {
-        if (current[scheme.id]?.trim() !== titleDraft.trim()) return current;
-        const next = { ...current };
-        delete next[scheme.id];
-        return next;
-      });
       setActionSuccess('Scheme title saved.');
+      setTitleEditorOpen(false);
     } catch (err) {
       setActionError(resolveErrorMessage(err, 'Could not save the scheme title.'));
     } finally {
@@ -445,7 +554,7 @@ function SchemeDetailContent() {
       setActionError(null);
       setSavingWeekId(week.id);
       openWeek(week.id);
-      await updateWeek(week.id, draft);
+      await updateWeek(week.id, { notes: draft.notes });
       setWeekDrafts((current) => {
         const next = { ...current };
         delete next[week.id];
@@ -464,7 +573,7 @@ function SchemeDetailContent() {
   };
 
   const handleSaveEntry = async (entry: SchemeEntry) => {
-    const draft = entryDrafts[entry.id] ?? buildEntryDraft(entry);
+    const draft = mergeEntryDraft(entry, entryDrafts[entry.id]);
     const payload = getEntryPatch(entry, draft);
 
     if (Object.keys(payload).length === 0) {
@@ -485,7 +594,6 @@ function SchemeDetailContent() {
     } catch (err) {
       openWeek(entry.week);
       setExpandedTeacherFields((current) => ({ ...current, [entry.id]: true }));
-      setExpandedReflections((current) => ({ ...current, [entry.id]: true }));
       setActionError(resolveErrorMessage(err, 'Could not save the lesson draft.'));
     } finally {
       setSavingEntryId(null);
@@ -496,17 +604,13 @@ function SchemeDetailContent() {
     try {
       setActionError(null);
       setDownloadingDocx(true);
-      if (!selectedApplication) {
-        setActionError('Select an authorized class application before downloading.');
-        return;
-      }
-      await downloadSchemeDocx({ application_id: selectedApplication.id, application_mode: historicalContext ? 'historical' : 'active' });
+      await downloadSchemeDocx();
     } catch (err) {
       setActionError(resolveErrorMessage(err, 'Could not download the Word document.'));
     } finally {
       setDownloadingDocx(false);
     }
-  }, [downloadSchemeDocx, historicalContext, selectedApplication]);
+  }, [downloadSchemeDocx]);
 
   const assistantContext = useMemo(
     () => ({
@@ -520,7 +624,7 @@ function SchemeDetailContent() {
         exceptional_week_count: exceptionalWeeks.length,
         is_historical: readOnly,
       },
-      nextSafeAction: scheme && selectedApplication && scheme.lifecycle_capabilities?.can_export
+      nextSafeAction: scheme
         ? {
             label: 'Download Word document',
             type: 'page_action' as const,
@@ -530,7 +634,7 @@ function SchemeDetailContent() {
             },
           }
         : undefined,
-      visibleActions: scheme && selectedApplication && scheme.lifecycle_capabilities?.can_export
+      visibleActions: scheme
         ? [
             {
               label: 'Download Word document',
@@ -544,7 +648,7 @@ function SchemeDetailContent() {
         : [],
       workflowStep: 'review-scheme-weeks',
     }),
-    [exceptionalWeeks.length, handleDownloadDocx, loading, readOnly, scheme, weeks.length, selectedApplication],
+    [exceptionalWeeks.length, handleDownloadDocx, loading, readOnly, scheme, weeks.length],
   );
 
   useAssistantPageContext(assistantContext);
@@ -558,27 +662,35 @@ function SchemeDetailContent() {
   }
 
   if (error || !scheme) {
+    if (lifecycleCommand.hasPendingOperation) return (
+      <div className="space-y-3 rounded-lg border theme-border p-4">
+        <p role="status">The scheme may have been removed by your original request. Confirm its result before taking another action.</p>
+        {actionError ? <p role="alert">{actionError}</p> : null}
+        <Button onClick={() => void confirmLifecycle()}>
+          Confirm original action
+        </Button>
+        <Link href="/schemes">Back to schemes</Link>
+      </div>
+    );
     return (
       <ErrorState message={error ?? 'This scheme of work could not be found.'} fullScreen={false} />
     );
   }
 
   const activeApplications = (scheme.applications ?? []).filter((item) => item.status === 'ACTIVE');
-  const openApplicationPicker = async () => {
-    try {
-      setActionError(null);
-      setCompatibleClasses(await schemesAPI.getCompatibleCohortSubjects(scheme.id));
-      setSelectedCompatibleIds([]);
-      setApplicationPickerOpen(true);
-    } catch (err) {
-      setActionError(resolveErrorMessage(err, 'Compatible classes could not be loaded.'));
-    }
+  const visibleApplications = selectedApplication ? [selectedApplication] : [];
+  const openApplicationPicker = () => {
+    setSelectedCompatibleIds([]);
+    setApplicationPickerOpen(true);
   };
   const applyToClasses = async () => {
+    const authority = captureWorkspaceAuthority(activeOrg?.id);
     if (selectedCompatibleIds.length === 0) return;
     try {
       setApplyingClasses(true);
-      await schemesAPI.applyToCohortSubjects(scheme.id, selectedCompatibleIds);
+      await sharing.apply(selectedCompatibleIds);
+      if (!isWorkspaceAuthorityCurrent(authority)) return;
+      setSelectedCompatibleIds([]);
       setApplicationPickerOpen(false);
       await refetch();
       setActionSuccess('Scheme applied to the selected classes.');
@@ -589,14 +701,14 @@ function SchemeDetailContent() {
     }
   };
 
-  const filteredLessonPlansHref = selectedApplication && !historicalContext && scheme.term
-    ? `/lesson-plans?${new URLSearchParams({
-        cohort_subject: String(selectedApplication.cohort_subject),
-        application_id: String(selectedApplication.id),
-        term: String(scheme.term),
-        returnTo: currentReturnTo,
-      }).toString()}`
-    : null;
+  const filteredLessonPlansHref =
+    selectedClass && !historicalContext && scheme.term
+      ? `/lesson-plans?${new URLSearchParams({
+          cohort_subject: String(selectedClass),
+          term: String(scheme.term),
+          returnTo: currentReturnTo,
+        }).toString()}`
+      : null;
   const backLabel = safeReturnTo?.startsWith('/admin/instructors/')
     ? 'Back to Instructor Progress'
     : safeReturnTo
@@ -604,16 +716,76 @@ function SchemeDetailContent() {
       : 'Back to Schemes';
 
   return (
-    <div className="space-y-6 pb-24 lg:pb-12">
+    <div className="min-w-0 space-y-4 pb-24 lg:pb-12">
+      {lifecycleCommand.hasPendingOperation ? (
+        <div role="status" className="rounded-lg border theme-border p-3">
+          A scheme action needs confirmation. Resolve the original request before starting another.
+          <Button onClick={() => void confirmLifecycle()}>
+            Confirm original action
+          </Button>
+        </div>
+      ) : null}
       <div className="flex flex-wrap items-center gap-3">
         <Link href={safeReturnTo ?? '/schemes'}>
-          <Button type="button" variant="ghost" size="sm">
+          <Button type="button" variant="secondary" size="sm">
             <ArrowLeft className="h-4 w-4" />
             {backLabel}
           </Button>
         </Link>
       </div>
 
+      {teaching.error ? (
+        <p role="alert" className="text-sm">
+          {teaching.error}{' '}
+          <Button
+            className="min-h-11 w-fit"
+            size="sm"
+            variant="secondary"
+            onClick={() => void teaching.reload()}
+          >
+            Reload progress
+          </Button>
+        </p>
+      ) : null}
+      {teaching.hasPendingOperation ? (
+        <Button
+          className="min-h-11 w-fit"
+          size="sm"
+          variant="secondary"
+          disabled={teaching.submitting}
+          onClick={() => void teaching.recover()}
+        >
+          Recover teaching detail request
+        </Button>
+      ) : null}
+      {teaching.job ? (
+        <div role="status" className="text-sm theme-subtle">
+          {teaching.job.label} {teachingBusy ? `${teaching.job.progress_percent}%` : ''}
+          {['QUEUED', 'PROCESSING'].includes(teaching.job.status) ? (
+            <Button
+              className="min-h-11 w-fit"
+              size="sm"
+              variant="secondary"
+              onClick={() => void teaching.recoverJob()}
+            >
+              Recover generation
+            </Button>
+          ) : null}
+          {teaching.job.status === 'FAILED' ? (
+            <p>
+              {String(
+                teaching.job.error_payload.detail ?? 'Refresh and retry missing teaching details.',
+              )}
+            </p>
+          ) : null}
+          <SkippedTeachingNotice
+            rows={teaching.job.result_payload.skipped ?? []}
+            entries={scheme.entries ?? []}
+            weeks={weeks}
+            detail={teaching.job.result_payload.detail}
+          />
+        </div>
+      ) : null}
       {actionError ? (
         <ErrorBanner
           title="Scheme update"
@@ -632,171 +804,244 @@ function SchemeDetailContent() {
         />
       ) : null}
 
-      <Card className="space-y-6">
-        <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
-          <div className="space-y-3">
+      <header className="space-y-3">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0 flex-1 space-y-2">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-bold theme-text">{scheme.title}</h1>
-              <Badge variant={scheme.is_historical ? 'warning' : 'success'}>
-                {scheme.status_display}
+              <h1 className="min-w-0 break-words text-2xl font-bold leading-tight tracking-tight theme-text lg:text-3xl">
+                {scheme.title}
+              </h1>
+              <Badge variant={scheme.is_historical || scheme.archived_at ? 'warning' : 'success'}>
+                {scheme.archived_at ? 'Archived' : scheme.status_display}
               </Badge>
-              {scheme.is_historical ? <Badge variant="warning">Historical record</Badge> : null}
             </div>
             <p className="text-sm theme-subtle">
-              {scheme.subject_name} • {scheme.cohort_name || scheme.level_label} •{' '}
-              {scheme.term_name}
+              {activeApplications.length <= 1
+                ? `${selectedApplication?.cohort_name || scheme.cohort_name} · `
+                : ''}
+              {scheme.term_name} · {scheme.academic_year_name}
             </p>
           </div>
 
-          <div className="flex flex-wrap gap-2">
-            <Badge variant="blue">{scheme.entries_count} lesson drafts</Badge>
-            <Badge variant="default">{scheme.active_learning_week_count} active weeks</Badge>
-            <Badge variant="default">{scheme.lessons_per_week} lessons/week</Badge>
-            <Badge variant="default">{scheme.lesson_duration_minutes} min lessons</Badge>
-            {scheme.exceptional_week_count > 0 ? (
-              <Badge variant="warning">{scheme.exceptional_week_count} exceptional weeks</Badge>
-            ) : null}
-            {scheme.lifecycle_capabilities?.can_apply ? (
-              <Button type="button" variant="secondary" onClick={() => void openApplicationPicker()}>
-                <Link2 className="h-4 w-4" />
-                Use for another class
-              </Button>
-            ) : null}
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
             {filteredLessonPlansHref ? (
               <Link href={filteredLessonPlansHref}>
-                <Button type="button" variant="secondary">
+                <Button type="button" variant="secondary" size="sm">
                   <Link2 className="h-4 w-4" />
                   Lesson plans
                 </Button>
               </Link>
             ) : null}
-            <Button
-              type="button"
-              onClick={() => void handleDownloadDocx()}
-              disabled={downloadingDocx || !selectedApplication || !scheme.lifecycle_capabilities?.can_export}
-            >
-              <Download className="h-4 w-4" />
-              {downloadingDocx ? 'Downloading...' : 'Download Word document'}
-            </Button>
+            <ActionMenu
+              ariaLabel="More scheme actions"
+              items={[
+                ...(['remove_application', 'delete', 'archive'] as const).map((action) => {
+                  const capability = scheme.lifecycle?.[action];
+                  return {
+                    label: (action === 'remove_application' ? 'Remove from this class' : action === 'delete' ? 'Delete shared plan' : 'Archive scheme') + (capability?.blocked_reason ? `: ${capability.blocked_reason}` : ''),
+                    disabled: !capability?.allowed || lifecycleCommand.hasPendingOperation || (action === 'remove_application' && (historicalContext || !selectedApplication)),
+                    onSelect: () => {
+                      const message = action === 'remove_application'
+                        ? 'Remove this scheme from the selected class? Preparations, sessions, reflections and evidence remain retained. Other classes keep their scheme.'
+                        : action === 'delete'
+                          ? 'Remove this unused scheme from active lists? Its planning structure and audit records will be retained.'
+                          : 'Archive this shared scheme for all participating classes? Records remain readable, but new teaching work will be blocked.';
+                      if (!window.confirm(message)) return;
+                      const authority = captureWorkspaceAuthority(activeOrg?.id);
+                      void lifecycleCommand.submit((operation_id) => ({ operation_id, expected_revision: scheme.revision,
+                        action, application: action === 'remove_application' ? selectedApplication?.id : undefined }))
+                        .then(() => { if (isWorkspaceAuthorityCurrent(authority)) router.push('/schemes'); })
+                        .catch((error) => { if (isWorkspaceAuthorityCurrent(authority)) setActionError(resolveErrorMessage(error, 'The scheme action could not be completed. Refresh and try again.')); });
+                    },
+                  };
+                }),
+                {
+                  label: 'Version history',
+                  onSelect: () => {
+                    setReviewVisited(true);
+                    setReviewMode('history');
+                  },
+                },
+                ...(!scheme.is_historical &&
+                (scheme.can_edit || scheme.can_approve || scheme.can_reopen)
+                  ? [
+                      {
+                        label: 'Revise content / review actions',
+                        onSelect: () => {
+                          setReviewVisited(true);
+                          setReviewMode('revision');
+                        },
+                      },
+                    ]
+                  : []),
+                {
+                  label: downloadingDocx ? 'Downloading...' : 'Download Word document',
+                  disabled: downloadingDocx || !selectedApplication,
+                  onSelect: () => void handleDownloadDocx(),
+                },
+                ...(!readOnly
+                  ? [
+                      {
+                        label: 'Use for another class',
+                        onSelect: () => void openApplicationPicker(),
+                      },
+                      { label: 'Edit title', onSelect: () => setTitleEditorOpen(true) },
+                    ]
+                  : []),
+              ]}
+            />
           </div>
         </div>
 
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-          <MetaItem label="School / Organization" value={activeOrg?.name ?? 'Current workspace'} />
-          <MetaItem label="Curriculum" value={scheme.curriculum_name} />
-          <MetaItem label="Subject" value={scheme.subject_name} />
-          <MetaItem label="Origin class (provenance)" value={scheme.cohort_name || 'Not visible in this context'} />
-          <MetaItem label="Term" value={scheme.term_name} />
-          <MetaItem label="Academic Year" value={scheme.academic_year_name} />
-          <MetaItem label="Teacher" value={scheme.teacher_name} />
-          <MetaItem
-            label="Weekly teaching periods"
-            value={`${scheme.lessons_per_week} lessons per week`}
-          />
-          <MetaItem
-            label="Lesson duration"
-            value={`${scheme.lesson_duration_minutes} minutes`}
-          />
-          <MetaItem
-            label="Planned lesson rows"
-            value={String(scheme.total_lesson_slots ?? scheme.entries_count)}
-          />
-          <MetaItem label="Last updated" value={formatTimestamp(scheme.updated_at)} />
-        </div>
+        <p className="text-sm theme-subtle">{scheme.usage_state === 'UNUSED' ? 'Not currently used by any class' : scheme.usage_state === 'ACTIVE_NOT_VISIBLE' ? 'No active class applications are visible to you' : historicalContext ? 'Historical class application context' : !selectedApplication ? 'Inspecting shared content. Select a class for preparation or export.' : ''}</p>
+        {scheme.applications.length > 0 || applicationPickerOpen ? (
+          <div className="min-w-0 space-y-2 sm:max-w-lg">
+            {scheme.applications.length > 0 ? (
+              <Select
+                label="Class"
+                value={selectedApplication ? `${historicalContext ? 'historical:' : ''}${selectedApplication.id}` : ''}
+                options={[
+                  { value: '', label: 'Choose a class' },
+                    ...scheme.applications.flatMap((item) => [
+                      ...(item.status === 'ACTIVE' && !scheme.is_historical ? [{ value: String(item.id), label: item.cohort_name }] : []),
+                      { value: `historical:${item.id}`, label: `Historical: ${item.cohort_name} · ${item.status}` },
+                    ]),
+                ]}
+                onChange={(event) => {
+                  const query = new URLSearchParams(searchParams.toString());
+                  const historical = event.target.value.startsWith('historical:');
+                  const id = historical ? event.target.value.split(':')[1] : event.target.value;
+                  query.delete('application_id');
+                  if (id) { query.set('application', id); if (historical) query.set('application_mode', 'historical'); else query.delete('application_mode'); }
+                  else { query.delete('application'); query.delete('application_mode'); }
+                  router.push(`${pathname}?${query}`);
+                }}
+              />
+            ) : null}
+            {applicationPickerOpen ? (
+              <div className="mt-4 rounded-lg bg-gray-50 p-3">
+                <p className="text-sm font-medium theme-text">Compatible assigned classes</p>
+                {loadingClasses ? (
+                  <p>Loading eligible classes...</p>
+                ) : classesError ? (
+                  <p role="alert">{classesError}</p>
+                ) : (
+                  <div className="mt-2 space-y-2">
+                    {compatibleClasses.filter((item) => item.eligible !== false).length === 0 ? (
+                      <p className="text-sm theme-subtle">
+                        No additional compatible classes are available.
+                      </p>
+                    ) : null}
+                    {compatibleClasses
+                      .filter(
+                        (item) =>
+                          !activeApplications.some(
+                            (application) => application.cohort_subject === item.id,
+                          ),
+                      )
+                      .map((item) => (
+                        <label key={item.id} className="flex items-center gap-2 text-sm theme-text">
+                          <input
+                            type="checkbox"
+                            disabled={item.eligible === false}
+                            checked={selectedCompatibleIds.includes(item.id)}
+                            onChange={(event) =>
+                              setSelectedCompatibleIds((current) =>
+                                event.target.checked
+                                  ? [...current, item.id]
+                                  : current.filter((id) => id !== item.id),
+                              )
+                            }
+                          />
+                          {item.cohort_name} · {item.subject_name}
+                          {item.reason ? ` - ${item.reason}` : ''}
+                        </label>
+                      ))}
+                  </div>
+                )}
+                <div className="mt-3 flex gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => void applyToClasses()}
+                    disabled={
+                      applyingClasses ||
+                      loadingClasses ||
+                      selectedCompatibleIds.length === 0 ||
+                      selectedCompatibleIds.some(
+                        (id) =>
+                          !compatibleClasses.some(
+                            (item) => item.id === id && item.eligible !== false,
+                          ),
+                      )
+                    }
+                  >
+                    {applyingClasses ? 'Applying...' : 'Apply scheme'}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => setApplicationPickerOpen(false)}
+                  >
+                    Cancel
+                  </Button>
+                </div>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
 
-        <div className="rounded-xl border theme-border p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="text-sm font-semibold theme-text">{scheme.usage_state === 'UNUSED' ? 'Not currently used by any class' : scheme.usage_state === 'ACTIVE_NOT_VISIBLE' ? 'No active class applications are visible to you' : `Used by ${activeApplications.length} visible class${activeApplications.length === 1 ? '' : 'es'}`}</h2>
-              <p className="mt-1 text-xs theme-subtle">Sessions and lesson evidence remain separate for each class.</p>
-            </div>
-          </div>
-          <div className="mt-3 space-y-2">
-            <label className="block text-sm theme-text" htmlFor="scheme-application">Class context</label>
-            <select id="scheme-application" value={selectedApplication ? `${historicalContext ? 'historical' : 'active'}:${selectedApplication.id}` : ''} onChange={(event) => {
-              const [mode, id] = event.target.value.split(':');
-              const query = new URLSearchParams(searchParams.toString());
-              if (id) { query.set('application_id', id); query.set('application_mode', mode); }
-              else { query.delete('application_id'); query.delete('application_mode'); }
-              router.replace(`${pathname}?${query}`);
-            }} className="rounded border theme-border p-2 theme-text">
-              <option value="">Inspect shared plan — select a class for teaching or export</option>
-              {(scheme.applications ?? []).flatMap((item) => [
-                ...(item.status === 'ACTIVE' && !scheme.is_historical ? [<option key={`active:${item.id}`} value={`active:${item.id}`}>{item.cohort_name || item.cohort_name_snapshot}</option>] : []),
-                <option key={`historical:${item.id}`} value={`historical:${item.id}`}>Historical context: {item.cohort_name || item.cohort_name_snapshot} · {item.status}</option>,
-              ])}
-            </select>
-            {historicalContext ? <p className="text-sm theme-subtle">Historical application context. Downloads retain this selected class attribution.</p> : null}
-            {selectedApplication && !historicalContext ? <div>
-              <Button type="button" variant="secondary" disabled={!selectedApplication.can_remove} onClick={() => setPendingRemoval(selectedApplication.id)}>Remove from this class</Button>
-              {selectedApplication.remove_blocked_reason ? <p className="text-sm theme-subtle">{selectedApplication.remove_blocked_reason}</p> : null}
-            </div> : null}
-            <Button type="button" variant="secondary" disabled={!scheme.lifecycle_capabilities?.can_delete} onClick={() => setPendingRemoval('plan')}>Delete shared plan</Button>
-            {scheme.lifecycle_capabilities?.delete_blocked_reason ? <p className="text-sm theme-subtle">{scheme.lifecycle_capabilities.delete_blocked_reason}</p> : null}
-          </div>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {activeApplications.map((application) => (
-              <Badge key={application.id} variant={application.is_origin ? 'blue' : 'default'}>
-                {application.cohort_name || application.cohort_name_snapshot}{application.is_origin ? ' · origin' : ''}
-              </Badge>
-            ))}
-          </div>
-          <Modal isOpen={pendingRemoval !== null} onClose={() => setPendingRemoval(null)} title={pendingRemoval === 'plan' ? 'Delete shared plan' : 'Remove from this class'} closeDisabled={removing} footer={<Button type="button" disabled={removing} onClick={async () => {
-            setRemoving(true);
-            try {
-              if (pendingRemoval === 'plan') { await deleteSharedPlan(); router.push('/schemes'); }
-              else if (pendingRemoval !== null) { await removeApplication(pendingRemoval); }
-              setPendingRemoval(null);
-            } catch (err) { setActionError(resolveErrorMessage(err, 'The selected lifecycle action could not be completed.')); setPendingRemoval(null); await refetch(); }
-            finally { setRemoving(false); }
-          }}>{removing ? 'Saving removal…' : 'Confirm'}</Button>}>
-            <p>{pendingRemoval === 'plan' ? 'Delete this shared plan and its entries. The server will block deletion if any class application or teaching history requires retention.' : `Remove this plan from ${selectedApplication?.cohort_name || selectedApplication?.cohort_name_snapshot || 'the selected class'} only. Other class applications and the shared plan remain. Application history is retained.`}</p>
-          </Modal>
-          {applicationPickerOpen ? (
-            <div className="mt-4 rounded-lg bg-gray-50 p-3">
-              <p className="text-sm font-medium theme-text">Compatible assigned classes</p>
-              <div className="mt-2 space-y-2">
-                {compatibleClasses.length === 0 ? <p className="text-sm theme-subtle">No additional compatible classes are available.</p> : compatibleClasses.map((item) => (
-                  <label key={item.id} className="flex items-center gap-2 text-sm theme-text">
-                    <input
-                      type="checkbox"
-                      checked={selectedCompatibleIds.includes(item.id)}
-                      onChange={(event) => setSelectedCompatibleIds((current) => event.target.checked
-                        ? [...current, item.id]
-                        : current.filter((id) => id !== item.id))}
-                    />
-                    {item.cohort_name} · {item.subject_name}
-                  </label>
-                ))}
-              </div>
-              <div className="mt-3 flex gap-2">
-                <Button type="button" size="sm" onClick={() => void applyToClasses()} disabled={applyingClasses || selectedCompatibleIds.length === 0}>
-                  {applyingClasses ? 'Applying...' : 'Apply scheme'}
-                </Button>
-                <Button type="button" size="sm" variant="ghost" onClick={() => setApplicationPickerOpen(false)}>Cancel</Button>
-              </div>
-            </div>
+        <section
+          hidden={reviewMode === null}
+          aria-label="Scheme secondary tools"
+          ref={reviewSurface}
+          tabIndex={-1}
+        >
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              setReviewMode(null);
+              requestAnimationFrame(() => lessonSurface.current?.focus());
+            }}
+          >
+            Back to lessons (retain revision draft)
+          </Button>
+          {reviewVisited ? (
+            <SchemeReviewPanel
+              key={draftContext}
+              scheme={scheme}
+              onChanged={refetch}
+              mode={reviewMode ?? 'revision'}
+            />
           ) : null}
-        </div>
-
-        <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_auto]">
-          <Input
-            label="Scheme title"
-            value={titleDraft}
-            onChange={(event) => setTitleDrafts((current) => ({ ...current, [scheme.id]: event.target.value }))}
-            disabled={readOnly}
-          />
-          <div className="flex items-end">
-            <Button
-              type="button"
-              onClick={() => void handleSaveTitle()}
-              disabled={!isTitleDirty || savingTitle || readOnly}
-            >
-              <Save className="h-4 w-4" />
-              {savingTitle ? 'Saving...' : 'Save title'}
-            </Button>
+        </section>
+        <Modal
+          isOpen={titleEditorOpen}
+          onClose={() => setTitleEditorOpen(false)}
+          title="Edit scheme title"
+        >
+          {' '}
+          <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_auto]">
+            <Input
+              label="Scheme title"
+              value={titleDraft}
+              onChange={(event) => setTitleDraft(event.target.value)}
+              disabled={readOnly}
+            />
+            <div className="flex items-end">
+              <Button
+                type="button"
+                onClick={() => void handleSaveTitle()}
+                disabled={!isTitleDirty || savingTitle || readOnly}
+              >
+                <Save className="h-4 w-4" />
+                {savingTitle ? 'Saving...' : 'Save title'}
+              </Button>
+            </div>
           </div>
-        </div>
+        </Modal>
 
         {readOnly ? (
           <div className="rounded-xl border border-yellow-200 bg-yellow-50 px-4 py-4 text-sm text-yellow-900">
@@ -804,412 +1049,118 @@ function SchemeDetailContent() {
               'This scheme is now a historical record for the completed term.'}
           </div>
         ) : null}
+      </header>
 
-        <div className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-4 text-sm text-blue-900">
+      <nav aria-label="Scheme views" className="flex gap-2 border-b theme-border pb-3">
+        {['weekly-plan', 'term-review'].map(view => <Button key={view} variant={(searchParams.get('view') ?? 'weekly-plan') === view ? 'primary' : 'secondary'} aria-pressed={(searchParams.get('view') ?? 'weekly-plan') === view} onClick={() => {
+          const query = new URLSearchParams(searchParams.toString()); query.set('view', view); setReviewMode(null); router.push(`${pathname}?${query}`);
+        }}>{view === 'weekly-plan' ? 'Weekly plan' : 'Term review'}</Button>)}
+      </nav>
+      {searchParams.get('view') === 'term-review' ? selectedApplication ? <SchemeTermReview key={selectedApplication.id} scheme={scheme.id} application={selectedApplication.id}/> : <p>Select a class to open its term review.</p> : null}
+
+      <section
+        hidden={reviewMode !== null || searchParams.get('view') === 'term-review'}
+        aria-label="Selected week lessons"
+        ref={lessonSurface}
+        tabIndex={-1}
+        className="space-y-3"
+      >
+        <nav
+          aria-label="Scheme weeks"
+          className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-xl border theme-border bg-white p-3 sm:gap-x-6 sm:px-5"
+        >
+          <Button
+            className="min-h-11 w-fit"
+            size="sm"
+            variant="secondary"
+            aria-label="Previous"
+            disabled={weeks.findIndex((w) => w.id === expandedWeekId) <= 0}
+            onClick={() => openWeek(weeks[weeks.findIndex((w) => w.id === expandedWeekId) - 1].id)}
+          >
+            <ArrowLeft aria-hidden="true" className="h-4 w-4" />
+            Previous
+          </Button>
+          <label className="min-w-0 text-center text-sm">
+            <select
+              aria-label="Select week"
+              className="block min-h-11 w-full min-w-0 rounded-lg border theme-border bg-white px-1 text-sm font-semibold"
+              value={expandedWeekId ?? ''}
+              onChange={(event) => openWeek(Number(event.target.value))}
+            >
+              <option value="" disabled>
+                Select a week
+              </option>
+              {weeks.map((week) => (
+                <option key={week.id} value={week.id}>
+                  Week {week.week_number} of {weeks.length}
+                </option>
+              ))}
+            </select>
+          </label>
+          <Button
+            className="min-h-11 w-fit"
+            size="sm"
+            variant="secondary"
+            aria-label="Next"
+            disabled={
+              expandedWeekId === null ||
+              weeks.findIndex((w) => w.id === expandedWeekId) >= weeks.length - 1
+            }
+            onClick={() => openWeek(weeks[weeks.findIndex((w) => w.id === expandedWeekId) + 1].id)}
+          >
+            Next
+            <ArrowRight aria-hidden="true" className="h-4 w-4" />
+          </Button>
+          <div className="col-span-3 flex flex-wrap items-center justify-center gap-2 text-sm font-medium theme-text">
+            {[
+              scheme.calendar_weeks?.find((w) => w.id === expandedWeekId)?.start_date,
+              scheme.calendar_weeks?.find((w) => w.id === expandedWeekId)?.end_date,
+            ]
+              .filter(Boolean)
+              .map((date) =>
+                new Date(`${date}T12:00:00`).toLocaleDateString(undefined, {
+                  day: 'numeric',
+                  month: 'short',
+                  year: 'numeric',
+                }),
+              )
+              .join(' \u2013 ')}
+            {scheme.calendar_weeks?.find((w) => w.id === expandedWeekId)?.is_current ? (
+              <Badge variant="success">Current week</Badge>
+            ) : null}
+          </div>
+          {scheme.calendar_weeks?.some((w) => w.is_current && w.id !== expandedWeekId) ? (
+            <Button
+              className="min-h-11 w-fit"
+              size="sm"
+              variant="secondary"
+              onClick={() => openWeek(scheme.calendar_weeks!.find((w) => w.is_current)!.id)}
+            >
+              <CalendarDays aria-hidden="true" className="h-4 w-4" />
+              Go to current week
+            </Button>
+          ) : null}
+        </nav>
+        {expandedWeekId === null ? (
+          <p role="status">
+            Select a week. A valid current calendar week is not available for this view.
+          </p>
+        ) : null}
+        <p
+          role="status"
+          className="flex items-start gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700"
+        >
+          <Info aria-hidden="true" className="h-4 w-4 shrink-0" />
           {REFLECTION_NOTICE}
-        </div>
-      </Card>
-
-      <Card className="space-y-4">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-semibold theme-text">Learning Weeks</h2>
-            <p className="mt-1 text-sm theme-subtle">
-              Open one week at a time to review lessons, edit teacher draft fields, or adjust week
-              details.
-            </p>
-          </div>
-          <Badge variant="success">{teachingWeeks.length} teaching weeks</Badge>
-        </div>
-
+        </p>
         <div className="space-y-4">
-          {teachingWeeks.map((week) => {
-            const weekEntries = entriesByWeek.get(week.id) ?? [];
-            const summary = getWeekSummary(weekEntries, entryDrafts);
-            const expanded = expandedWeekId === week.id;
-            const editing = editingWeekId === week.id;
-            const draft = weekDrafts[week.id] ?? buildWeekDraft(week);
-            const isWeekDirty =
-              week.week_type !== draft.week_type ||
-              week.label !== draft.label ||
-              week.notes !== draft.notes ||
-              week.affects_learning !== draft.affects_learning;
+          {weeks
+            .filter((week) => week.id === expandedWeekId)
+            .map((week) => {
+              const weekEntries = (entriesByWeek.get(week.id) ?? []).filter(
+                (entry) => entry.applicable_for_preparation !== false,
+              );
 
-            return (
-              <div key={week.id} className="overflow-hidden rounded-xl border theme-border">
-                <div className="flex flex-col gap-4 px-4 py-4">
-                  <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-                    <div className="space-y-3">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="text-base font-semibold theme-text">
-                          Week {week.week_number}
-                        </h3>
-                        <Badge variant={getWeekStatusVariant(week)}>
-                          {week.label || getSchemeWeekTypeLabel(week.week_type)}
-                        </Badge>
-                        {summary.hasReflection ? (
-                          <Badge variant="green">{summary.reflectionCount} reflections</Badge>
-                        ) : (
-                          <Badge variant="default">No reflections yet</Badge>
-                        )}
-                      </div>
-                      <div className="grid gap-2 text-sm theme-subtle sm:grid-cols-3">
-                        <p>
-                          {summary.lessonCount} lesson{summary.lessonCount === 1 ? '' : 's'}
-                        </p>
-                        <p>{summary.strandSummary}</p>
-                        <p>{summary.subStrandSummary}</p>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap gap-2">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => {
-                          openWeek(week.id);
-                          setEditingWeekId((current) => (current === week.id ? null : week.id));
-                        }}
-                      >
-                        <NotebookPen className="h-4 w-4" />
-                        Edit week
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => toggleWeek(week.id)}
-                      >
-                        {expanded ? (
-                          <>
-                            <ChevronUp className="h-4 w-4" />
-                            Collapse
-                          </>
-                        ) : (
-                          <>
-                            <ChevronDown className="h-4 w-4" />
-                            View lessons
-                          </>
-                        )}
-                      </Button>
-                    </div>
-                  </div>
-
-                  {expanded ? (
-                    <div className="space-y-4 border-t theme-border pt-4">
-                      {editing ? (
-                        <div className="rounded-xl border theme-border bg-gray-50 px-4 py-4">
-                          <div className="grid gap-4 xl:grid-cols-2">
-                            <Select
-                              label="Week type"
-                              value={draft.week_type}
-                              onChange={(event) =>
-                                setWeekDrafts((current) => ({
-                                  ...current,
-                                  [week.id]: {
-                                    ...draft,
-                                    week_type: event.target.value as SchemeWeekType,
-                                  },
-                                }))
-                              }
-                              disabled={readOnly}
-                              options={WEEK_TYPE_OPTIONS}
-                            />
-                            <Select
-                              label="Affects learning"
-                              value={String(draft.affects_learning)}
-                              onChange={(event) =>
-                                setWeekDrafts((current) => ({
-                                  ...current,
-                                  [week.id]: {
-                                    ...draft,
-                                    affects_learning: event.target.value === 'true',
-                                  },
-                                }))
-                              }
-                              disabled={readOnly}
-                              options={[
-                                { value: 'false', label: 'No, keep active learning' },
-                                { value: 'true', label: 'Yes, reduce active learning' },
-                              ]}
-                            />
-                          </div>
-
-                          <div className="mt-4 grid gap-4">
-                            <Input
-                              label="Week label"
-                              value={draft.label}
-                              onChange={(event) =>
-                                setWeekDrafts((current) => ({
-                                  ...current,
-                                  [week.id]: {
-                                    ...draft,
-                                    label: event.target.value,
-                                  },
-                                }))
-                              }
-                              disabled={readOnly}
-                            />
-                            <TextAreaField
-                              label="Week notes"
-                              value={draft.notes}
-                              onChange={(event) =>
-                                setWeekDrafts((current) => ({
-                                  ...current,
-                                  [week.id]: {
-                                    ...draft,
-                                    notes: event.target.value,
-                                  },
-                                }))
-                              }
-                              disabled={readOnly}
-                              rows={3}
-                            />
-                          </div>
-
-                          <div className="mt-4 flex flex-wrap justify-end gap-2">
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => setEditingWeekId(null)}
-                            >
-                              Close
-                            </Button>
-                            <Button
-                              type="button"
-                              size="sm"
-                              onClick={() => void handleSaveWeek(week)}
-                              disabled={!isWeekDirty || savingWeekId === week.id || readOnly}
-                            >
-                              <Save className="h-4 w-4" />
-                              {savingWeekId === week.id ? 'Saving...' : 'Save week'}
-                            </Button>
-                          </div>
-                        </div>
-                      ) : null}
-
-                      {weekEntries.length === 0 ? (
-                        <EmptyLessonState week={week} />
-                      ) : (
-                        <div className="space-y-4">
-                          {weekEntries.map((entry) => {
-                            const draftEntry = entryDrafts[entry.id] ?? buildEntryDraft(entry);
-                            const isDirty =
-                              Object.keys(getEntryPatch(entry, draftEntry)).length > 0;
-                            const showTeacherFields = expandedTeacherFields[entry.id] ?? isDirty;
-                            const showReflection = expandedReflections[entry.id] ?? false;
-
-                            return (
-                              <div
-                                key={entry.id}
-                                className="rounded-xl border theme-border bg-gray-50 px-4 py-4"
-                              >
-                                <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-                                  <div>
-                                    <div className="flex flex-wrap items-center gap-2">
-                                      <p className="text-sm font-semibold theme-text">
-                                        Lesson {entry.lesson}
-                                      </p>
-                                      {isDirty ? (
-                                        <Badge variant="warning">Unsaved changes</Badge>
-                                      ) : (
-                                        <Badge variant="success">Saved</Badge>
-                                      )}
-                                    </div>
-                                    <p className="mt-1 text-sm theme-subtle">
-                                      {entry.week_label || getSchemeWeekTypeLabel(entry.week_type)}
-                                    </p>
-                                  </div>
-
-                                  <div className="flex flex-wrap gap-2">
-                                    <Button
-                                      type="button"
-                                      variant="ghost"
-                                      size="sm"
-                                      onClick={() => toggleTeacherFields(entry.id)}
-                                    >
-                                      {showTeacherFields
-                                        ? 'Hide draft fields'
-                                        : 'Teacher draft fields'}
-                                    </Button>
-                                    <Button
-                                      type="button"
-                                      variant="ghost"
-                                      size="sm"
-                                      onClick={() => toggleReflection(entry.id)}
-                                    >
-                                      {showReflection ? 'Hide reflection' : 'Reflection'}
-                                    </Button>
-                                    <Button
-                                      type="button"
-                                      size="sm"
-                                      onClick={() => void handleSaveEntry(entry)}
-                                      disabled={!isDirty || savingEntryId === entry.id || readOnly}
-                                    >
-                                      <Save className="h-4 w-4" />
-                                      {savingEntryId === entry.id ? 'Saving...' : 'Save'}
-                                    </Button>
-                                  </div>
-                                </div>
-
-                                <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
-                                  <div className="space-y-3">
-                                    <ExpandableTextBlock label="Strand" value={entry.strand} />
-                                    <ExpandableTextBlock
-                                      label="Sub-strand"
-                                      value={entry.sub_strand}
-                                    />
-                                    <ExpandableTextBlock
-                                      label="Lesson Learning Outcomes"
-                                      value={entry.lesson_learning_outcomes}
-                                    />
-                                  </div>
-
-                                  <div className="space-y-3">
-                                    {showTeacherFields ? (
-                                      <div className="rounded-xl border theme-border bg-white px-4 py-4">
-                                        <div className="mb-4 flex items-center justify-between gap-3">
-                                          <div>
-                                            <p className="text-sm font-semibold theme-text">
-                                              Teacher draft fields
-                                            </p>
-                                            <p className="mt-1 text-xs theme-subtle">
-                                              Reveal only the draft fields that the teacher needs to
-                                              refine.
-                                            </p>
-                                          </div>
-                                        </div>
-                                        <div className="grid gap-4">
-                                          <TextAreaField
-                                            label="Learning Experiences"
-                                            value={draftEntry.learning_experiences}
-                                            onChange={(event) =>
-                                              setEntryDrafts((current) => ({
-                                                ...current,
-                                                [entry.id]: {
-                                                  ...draftEntry,
-                                                  learning_experiences: event.target.value,
-                                                },
-                                              }))
-                                            }
-                                            disabled={readOnly}
-                                          />
-                                          <TextAreaField
-                                            label="Key Inquiry Question(s)"
-                                            value={draftEntry.key_inquiry_questions}
-                                            onChange={(event) =>
-                                              setEntryDrafts((current) => ({
-                                                ...current,
-                                                [entry.id]: {
-                                                  ...draftEntry,
-                                                  key_inquiry_questions: event.target.value,
-                                                },
-                                              }))
-                                            }
-                                            disabled={readOnly}
-                                          />
-                                          <TextAreaField
-                                            label="Learning Resources"
-                                            value={draftEntry.learning_resources}
-                                            onChange={(event) =>
-                                              setEntryDrafts((current) => ({
-                                                ...current,
-                                                [entry.id]: {
-                                                  ...draftEntry,
-                                                  learning_resources: event.target.value,
-                                                },
-                                              }))
-                                            }
-                                            disabled={readOnly}
-                                          />
-                                          <TextAreaField
-                                            label="Assessment Methods"
-                                            value={draftEntry.assessment_methods}
-                                            onChange={(event) =>
-                                              setEntryDrafts((current) => ({
-                                                ...current,
-                                                [entry.id]: {
-                                                  ...draftEntry,
-                                                  assessment_methods: event.target.value,
-                                                },
-                                              }))
-                                            }
-                                            disabled={readOnly}
-                                          />
-                                        </div>
-                                      </div>
-                                    ) : (
-                                      <div className="rounded-xl border theme-border bg-white px-4 py-4 text-sm theme-subtle">
-                                        Open teacher draft fields to edit learning experiences,
-                                        inquiry questions, resources, and assessment.
-                                      </div>
-                                    )}
-
-                                    {showReflection ? (
-                                      <div className="rounded-xl border theme-border bg-white px-4 py-4">
-                                        <TextAreaField
-                                          label="Shared-plan reflection notes (not class delivery)"
-                                          helpText={REFLECTION_NOTICE}
-                                          value={draftEntry.reflection}
-                                          onChange={(event) =>
-                                            setEntryDrafts((current) => ({
-                                              ...current,
-                                              [entry.id]: {
-                                                ...draftEntry,
-                                                reflection: event.target.value,
-                                              },
-                                            }))
-                                          }
-                                          disabled={readOnly}
-                                        />
-                                      </div>
-                                    ) : (
-                                      <div className="rounded-xl border theme-border bg-white px-4 py-4 text-sm theme-subtle">
-                                        Reflection stays hidden until the teacher wants to review or
-                                        edit it.
-                                      </div>
-                                    )}
-                                  </div>
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </div>
-                  ) : null}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </Card>
-
-      <Card className="space-y-4">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-semibold theme-text">Exceptional Weeks</h2>
-            <p className="mt-1 text-sm theme-subtle">
-              Keep breaks, exams, holidays, and other non-standard weeks separate from the teaching
-              flow.
-            </p>
-          </div>
-          <Badge variant={exceptionalWeeks.length > 0 ? 'warning' : 'default'}>
-            {exceptionalWeeks.length} exceptional weeks
-          </Badge>
-        </div>
-
-        {exceptionalWeeks.length === 0 ? (
-          <div className="rounded-xl border theme-border bg-gray-50 px-4 py-4 text-sm theme-subtle">
-            No exceptional weeks are recorded in this scheme.
-          </div>
-        ) : (
-          <div className="space-y-4">
-            {exceptionalWeeks.map((week) => {
-              const weekEntries = entriesByWeek.get(week.id) ?? [];
-              const summary = getWeekSummary(weekEntries, entryDrafts);
               const expanded = expandedWeekId === week.id;
               const editing = editingWeekId === week.id;
               const draft = weekDrafts[week.id] ?? buildWeekDraft(week);
@@ -1220,36 +1171,54 @@ function SchemeDetailContent() {
                 week.affects_learning !== draft.affects_learning;
 
               return (
-                <div key={week.id} className="overflow-hidden rounded-xl border theme-border">
-                  <div className="flex flex-col gap-4 px-4 py-4">
+                <div key={week.id} className="min-w-0">
+                  <div className="flex flex-col gap-3">
                     <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-                      <div className="space-y-3">
+                      <div className="space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <h3 className="text-base font-semibold theme-text">
-                            Week {week.week_number}
+                          <h3 className="text-xl font-bold tracking-tight theme-text sm:text-2xl">
+                            {scheme.calendar_weeks?.find((row) => row.id === week.id)?.is_current
+                              ? "This week's lessons"
+                              : `Week ${week.week_number} lessons`}
                           </h3>
-                          <Badge variant={getWeekStatusVariant(week)}>
-                            {week.label || getSchemeWeekTypeLabel(week.week_type)}
-                          </Badge>
-                          <Badge variant={week.affects_learning ? 'warning' : 'default'}>
-                            {week.affects_learning ? 'Affects learning' : 'Context only'}
-                          </Badge>
                         </div>
-                        <div className="grid gap-2 text-sm theme-subtle sm:grid-cols-3">
+                        <div className="text-sm theme-subtle">
                           <p>
-                            {summary.lessonCount} lesson{summary.lessonCount === 1 ? '' : 's'}
-                          </p>
-                          <p>{summary.strandSummary}</p>
-                          <p>
-                            {summary.hasReflection ? 'Reflection present' : 'No reflections yet'}
+                            {
+                              weekEntries.filter(
+                                (entry) => !entry.curriculum_metadata?.supplementary && !entry.curriculum_metadata?.flexible,
+                              ).length
+                            }{' '}
+                            planned lessons &middot;{' '}
+                            {
+                              weekEntries.filter(
+                                (entry) => entry.curriculum_metadata?.supplementary,
+                              ).length
+                            }{' '}
+                            additional lessons &middot;{' '}
+                            {weekEntries.filter((entry) => entry.curriculum_metadata?.flexible).length} unallocated slots
                           </p>
                         </div>
                       </div>
 
                       <div className="flex flex-wrap gap-2">
+                        {!readOnly &&
+                        weekEntries.some((entry) => entry.can_enrich_teaching_details) ? (
+                          <Button
+                            className="min-h-11 w-fit"
+                            size="sm"
+                            variant="secondary"
+                            disabled={teachingBusy || teaching.hasPendingOperation}
+                            onClick={() => generateMissing({ week_id: week.id })}
+                          >
+                            {teaching.job?.status === 'FAILED' || teaching.job?.stage === 'partial'
+                              ? 'Retry missing teaching details'
+                              : 'Generate missing teaching details'}
+                          </Button>
+                        ) : null}
                         <Button
                           type="button"
-                          variant="ghost"
+                          variant="secondary"
                           size="sm"
                           onClick={() => {
                             openWeek(week.id);
@@ -1257,84 +1226,23 @@ function SchemeDetailContent() {
                           }}
                         >
                           <NotebookPen className="h-4 w-4" />
-                          Edit week
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => toggleWeek(week.id)}
-                        >
-                          {expanded ? (
-                            <>
-                              <ChevronUp className="h-4 w-4" />
-                              Collapse
-                            </>
-                          ) : (
-                            <>
-                              <ChevronDown className="h-4 w-4" />
-                              View week
-                            </>
-                          )}
+                          Edit week notes
                         </Button>
                       </div>
                     </div>
 
                     {expanded ? (
-                      <div className="space-y-4 border-t theme-border pt-4">
+                      <div className="space-y-3">
                         {editing ? (
-                          <div className="rounded-xl border theme-border bg-gray-50 px-4 py-4">
+                          <div className="border-t theme-border py-3">
                             <div className="grid gap-4 xl:grid-cols-2">
-                              <Select
-                                label="Week type"
-                                value={draft.week_type}
-                                onChange={(event) =>
-                                  setWeekDrafts((current) => ({
-                                    ...current,
-                                    [week.id]: {
-                                      ...draft,
-                                      week_type: event.target.value as SchemeWeekType,
-                                    },
-                                  }))
-                                }
-                                disabled={readOnly}
-                                options={WEEK_TYPE_OPTIONS}
-                              />
-                              <Select
-                                label="Affects learning"
-                                value={String(draft.affects_learning)}
-                                onChange={(event) =>
-                                  setWeekDrafts((current) => ({
-                                    ...current,
-                                    [week.id]: {
-                                      ...draft,
-                                      affects_learning: event.target.value === 'true',
-                                    },
-                                  }))
-                                }
-                                disabled={readOnly}
-                                options={[
-                                  { value: 'false', label: 'No, keep active learning' },
-                                  { value: 'true', label: 'Yes, reduce active learning' },
-                                ]}
-                              />
+                              <p className="text-sm theme-subtle">
+                                {getSchemeWeekTypeLabel(week.week_type)} ? Managed in the term
+                                calendar
+                              </p>
                             </div>
 
                             <div className="mt-4 grid gap-4">
-                              <Input
-                                label="Week label"
-                                value={draft.label}
-                                onChange={(event) =>
-                                  setWeekDrafts((current) => ({
-                                    ...current,
-                                    [week.id]: {
-                                      ...draft,
-                                      label: event.target.value,
-                                    },
-                                  }))
-                                }
-                                disabled={readOnly}
-                              />
                               <TextAreaField
                                 label="Week notes"
                                 value={draft.notes}
@@ -1355,7 +1263,7 @@ function SchemeDetailContent() {
                             <div className="mt-4 flex flex-wrap justify-end gap-2">
                               <Button
                                 type="button"
-                                variant="ghost"
+                                variant="secondary"
                                 size="sm"
                                 onClick={() => setEditingWeekId(null)}
                               >
@@ -1377,38 +1285,334 @@ function SchemeDetailContent() {
                         {weekEntries.length === 0 ? (
                           <EmptyLessonState week={week} />
                         ) : (
-                          <div className="space-y-4">
-                            {weekEntries.map((entry) => (
-                              <div
-                                key={entry.id}
-                                className="rounded-xl border theme-border bg-gray-50 px-4 py-4"
-                              >
-                                <div className="flex flex-wrap items-center justify-between gap-3">
-                                  <div>
-                                    <p className="text-sm font-semibold theme-text">
-                                      Lesson {entry.lesson}
-                                    </p>
-                                    <p className="mt-1 text-sm theme-subtle">
-                                      {entry.strand || 'No strand recorded yet'}
-                                    </p>
+                          <div className="space-y-2">
+                            {weekEntries.map((entry) => {
+                              const draftEntry = mergeEntryDraft(entry, entryDrafts[entry.id]);
+                              const isDirty =
+                                Object.keys(getEntryPatch(entry, draftEntry)).length > 0;
+                              const showTeacherFields = expandedTeacherFields[entry.id] ?? false;
+                              const entryReadOnly =
+                                readOnly || Boolean(entry.teaching_fields_blocked_reason);
+                              const editingEntry =
+                                editingEntries[`${draftContext}:${entry.id}`] && !entryReadOnly;
+
+                              return (
+                                <div
+                                  key={entry.id}
+                                  className="min-w-0 rounded-xl border theme-border bg-white px-3 py-2"
+                                >
+                                  <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 md:grid-cols-[minmax(0,1fr)_auto_auto]">
+                                    <button
+                                      type="button"
+                                      aria-expanded={showTeacherFields}
+                                      aria-controls={`entry-${entry.id}`}
+                                      className="col-span-2 flex min-h-11 min-w-0 items-start gap-3 text-left md:col-span-1"
+                                      onClick={() => toggleTeacherFields(entry.id)}
+                                    >
+                                      <span
+                                        aria-hidden="true"
+                                        className="theme-brand-badge flex h-8 w-8 shrink-0 items-center justify-center rounded-lg font-bold"
+                                      >
+                                        {entry.lesson}
+                                      </span>
+                                      <span className="min-w-0 flex-1">
+                                        <span className="break-words font-semibold">
+                                          {entry.preparation?.lesson_plan?.title ||
+                                            entry.sub_strand ||
+                                            entry.strand ||
+                                            (entry.curriculum_metadata?.flexible ? "Unallocated teaching time" : `Lesson ${entry.lesson}`)}
+                                        </span>
+                                        <span className="block break-words text-sm theme-subtle">
+                                          {[entry.strand, entry.sub_strand]
+                                            .filter(Boolean)
+                                            .filter(
+                                              (value, index, all) => all.indexOf(value) === index,
+                                            )
+                                            .join(' \u00b7 ')}
+                                        </span>
+                                        {isDirty ? (
+                                          <Badge variant="warning">Unsaved changes</Badge>
+                                        ) : null}
+                                        {entry.curriculum_metadata?.supplementary ? (
+                                          <Badge variant="default">Additional lesson</Badge>
+                                        ) : null}
+                                      </span>
+                                      <ChevronDown
+                                        aria-hidden="true"
+                                        className={`mt-1 h-4 w-4 shrink-0 transition-transform ${showTeacherFields ? 'rotate-180' : ''}`}
+                                      />
+                                    </button>
+                                    <div className="pl-11 md:pl-0">
+                                      <Badge
+                                        variant={
+                                          entry.preparation?.lesson_plan?.status === 'DRAFT'
+                                            ? 'warning'
+                                            : entry.preparation?.lesson_plan
+                                              ? 'info'
+                                              : 'default'
+                                        }
+                                      >
+                                        {entry.preparation?.lesson_plan?.status.replaceAll(
+                                          '_',
+                                          ' ',
+                                        ) ||
+                                          (entry.preparation?.state === 'available'
+                                            ? entry.curriculum_metadata?.flexible ? 'Unallocated' : 'Not prepared'
+                                            : 'Unavailable')}
+                                      </Badge>
+                                    </div>
+                                    <div className="min-w-0 max-w-48 [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center [&_a]:justify-center [&_a]:rounded-lg [&_a]:border [&_a]:border-[color:var(--color-primary)] [&_a]:px-3 [&_a]:text-center [&_a]:text-sm">
+                                      {entry.preparation?.state === 'existing' ||
+                                      (scheme.calendar_weeks?.find((row) => row.id === week.id)
+                                        ?.can_prepare &&
+                                        !scheme.is_historical &&
+                                        scheme.can_edit !== false) ? (
+                                        <PrepareEntryLesson
+                                          key={selectedApplication?.id}
+                                          scheme={{ ...scheme, applications: visibleApplications }}
+                                          entry={entry}
+                                          application={selectedApplication}
+                                          returnTo={currentReturnTo}
+                                        />
+                                      ) : null}
+                                    </div>
                                   </div>
-                                  <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={() => {
-                                      openWeek(week.id);
-                                      setExpandedTeacherFields((current) => ({
-                                        ...current,
-                                        [entry.id]: true,
-                                      }));
-                                    }}
-                                  >
-                                    Review lesson
-                                  </Button>
+                                  {showTeacherFields && entry.curriculum_metadata?.flexible ? (
+                                    <p className="mt-3 text-sm theme-subtle">This teaching time is available. Assign content when needed; spare time can remain unallocated.</p>
+                                  ) : null}
+                                  {showTeacherFields && !entry.curriculum_metadata?.flexible ? (
+                                    <div
+                                      id={`entry-${entry.id}`}
+                                      className="mt-3 border-t theme-border pt-3"
+                                    >
+                                      {!readOnly && entry.can_enrich_teaching_details ? (
+                                        <Button
+                                          className="min-h-11 w-fit"
+                                          size="sm"
+                                          variant="secondary"
+                                          disabled={teachingBusy || teaching.hasPendingOperation}
+                                          onClick={() => generateMissing({ entry_id: entry.id })}
+                                        >
+                                          Generate missing details
+                                        </Button>
+                                      ) : null}
+                                      {entry.teaching_details_blocked_reason &&
+                                      entry.missing_teaching_fields?.length ? (
+                                        <p className="text-sm theme-subtle">
+                                          {entry.teaching_details_blocked_reason}
+                                        </p>
+                                      ) : null}
+                                      {!entryReadOnly && !editingEntry ? (
+                                        <Button
+                                          className="min-h-11 w-fit"
+                                          size="sm"
+                                          variant="secondary"
+                                          onClick={() =>
+                                            setEditingEntries((current) => ({
+                                              ...current,
+                                              [`${draftContext}:${entry.id}`]:
+                                                !current[`${draftContext}:${entry.id}`],
+                                            }))
+                                          }
+                                        >
+                                          Edit lesson fields
+                                        </Button>
+                                      ) : null}
+                                      {entry.teaching_fields_blocked_reason ? (
+                                        <p className="text-sm theme-subtle">
+                                          {entry.teaching_fields_blocked_reason}
+                                        </p>
+                                      ) : null}
+                                      <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
+                                        <div className="space-y-3">
+                                          <details>
+                                            <summary>Selected class delivery</summary>
+                                            {visibleApplications.map((application) => {
+                                              const coverage = entry.stream_coverage?.find(
+                                                (row) =>
+                                                  row.cohort_subject_id ===
+                                                  application.cohort_subject,
+                                              );
+                                              return (
+                                                <p
+                                                  key={application.id}
+                                                  className="text-xs theme-subtle"
+                                                >
+                                                  {application.cohort_name} ·{' '}
+                                                  {coverage
+                                                    ? `${coverage.TAUGHT} taught, ${coverage.PARTIALLY_TAUGHT} partially taught, ${coverage.NOT_TAUGHT} confirmed not taught, ${coverage.NOT_CONFIRMED} delivery unconfirmed`
+                                                    : 'Coverage unknown; no confirmed delivery record'}
+                                                </p>
+                                              );
+                                            })}
+                                          </details>
+                                          <ExpandableTextBlock
+                                            label="Strand"
+                                            value={entry.strand}
+                                          />
+                                          <ExpandableTextBlock
+                                            label="Sub-strand"
+                                            value={entry.sub_strand}
+                                          />
+                                          <ExpandableTextBlock
+                                            label="Lesson Learning Outcomes"
+                                            value={entry.lesson_learning_outcomes}
+                                          />
+                                        </div>
+
+                                        <div className="space-y-3">
+                                          {editingEntry ? (
+                                            <div className="rounded-xl border theme-border bg-white px-4 py-4">
+                                              <div className="mb-4 flex items-center justify-between gap-3">
+                                                <div>
+                                                  <p className="text-sm font-semibold theme-text">
+                                                    Teacher draft fields
+                                                  </p>
+                                                  <p className="mt-1 text-xs theme-subtle">
+                                                    Reveal only the draft fields that the teacher
+                                                    needs to refine.
+                                                  </p>
+                                                </div>
+                                              </div>
+                                              <div className="grid gap-4">
+                                                <TextAreaField
+                                                  label="Learning Experiences"
+                                                  value={draftEntry.learning_experiences}
+                                                  onChange={(event) =>
+                                                    setEntryDrafts((current) => ({
+                                                      ...current,
+                                                      [entry.id]: {
+                                                        ...draftEntry,
+                                                        learning_experiences: event.target.value,
+                                                      },
+                                                    }))
+                                                  }
+                                                  disabled={entryReadOnly}
+                                                />
+                                                <TextAreaField
+                                                  label="Key Inquiry Question(s)"
+                                                  value={draftEntry.key_inquiry_questions}
+                                                  onChange={(event) =>
+                                                    setEntryDrafts((current) => ({
+                                                      ...current,
+                                                      [entry.id]: {
+                                                        ...draftEntry,
+                                                        key_inquiry_questions: event.target.value,
+                                                      },
+                                                    }))
+                                                  }
+                                                  disabled={entryReadOnly}
+                                                />
+                                                <TextAreaField
+                                                  label="Learning Resources"
+                                                  value={draftEntry.learning_resources}
+                                                  onChange={(event) =>
+                                                    setEntryDrafts((current) => ({
+                                                      ...current,
+                                                      [entry.id]: {
+                                                        ...draftEntry,
+                                                        learning_resources: event.target.value,
+                                                      },
+                                                    }))
+                                                  }
+                                                  disabled={entryReadOnly}
+                                                />
+                                                <TextAreaField
+                                                  label="Assessment Methods"
+                                                  value={draftEntry.assessment_methods}
+                                                  onChange={(event) =>
+                                                    setEntryDrafts((current) => ({
+                                                      ...current,
+                                                      [entry.id]: {
+                                                        ...draftEntry,
+                                                        assessment_methods: event.target.value,
+                                                      },
+                                                    }))
+                                                  }
+                                                  disabled={entryReadOnly}
+                                                />
+                                              </div>
+                                            </div>
+                                          ) : (
+                                            <div className="rounded-xl border theme-border bg-white px-4 py-4 text-sm theme-subtle">
+                                              <ExpandableTextBlock
+                                                label="Learning Experiences"
+                                                value={draftEntry.learning_experiences}
+                                              />
+                                              <ExpandableTextBlock
+                                                label="Key Inquiry Question(s)"
+                                                value={draftEntry.key_inquiry_questions}
+                                              />
+                                              <ExpandableTextBlock
+                                                label="Learning Resources"
+                                                value={draftEntry.learning_resources}
+                                              />
+                                              <ExpandableTextBlock
+                                                label="Assessment Methods"
+                                                value={draftEntry.assessment_methods}
+                                              />
+                                            </div>
+                                          )}
+
+                                          {entry.reflection?.trim() ? (
+                                            <section
+                                              aria-label="Lesson reflection"
+                                              className="space-y-2 border-t theme-border pt-4"
+                                            >
+                                              <h4 className="text-sm font-semibold theme-text">
+                                                Lesson reflection
+                                              </h4>
+                                              <p className="whitespace-pre-wrap break-words text-sm theme-subtle">
+                                                {entry.reflection.trim()}
+                                              </p>
+                                            </section>
+                                          ) : null}
+                                        </div>
+                                      </div>
+                                      {editingEntry ? (
+                                        <footer
+                                          aria-label="Lesson editor actions"
+                                          className="mt-4 flex flex-wrap gap-3 border-t theme-border pt-4"
+                                        >
+                                          {editingEntry ? (
+                                            <Button
+                                              className="min-h-11 w-fit"
+                                              size="sm"
+                                              onClick={() => void handleSaveEntry(entry)}
+                                              disabled={!isDirty || savingEntryId === entry.id}
+                                            >
+                                              {savingEntryId === entry.id
+                                                ? 'Saving...'
+                                                : 'Save changes'}
+                                            </Button>
+                                          ) : null}
+                                          {editingEntry ? (
+                                            <Button
+                                              className="min-h-11 w-fit"
+                                              size="sm"
+                                              variant="secondary"
+                                              onClick={() => {
+                                                setEntryDrafts((current) => {
+                                                  const next = { ...current };
+                                                  delete next[entry.id];
+                                                  return next;
+                                                });
+                                                setEditingEntries((current) => ({
+                                                  ...current,
+                                                  [`${draftContext}:${entry.id}`]: false,
+                                                }));
+                                              }}
+                                            >
+                                              Cancel
+                                            </Button>
+                                          ) : null}
+                                        </footer>
+                                      ) : null}
+                                    </div>
+                                  ) : null}
                                 </div>
-                              </div>
-                            ))}
+                              );
+                            })}
                           </div>
                         )}
                       </div>
@@ -1417,9 +1621,8 @@ function SchemeDetailContent() {
                 </div>
               );
             })}
-          </div>
-        )}
-      </Card>
+        </div>
+      </section>
     </div>
   );
 }

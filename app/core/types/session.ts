@@ -207,6 +207,7 @@ export interface RecordSessionDeliveryPayload {
 }
 
 export interface SessionDetail extends Session {
+  recorded_reflection?: string | null;
   attendance_records: AttendanceRecord[];
   closure_state: SessionClosureState;
 }

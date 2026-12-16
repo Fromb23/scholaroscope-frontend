@@ -7,7 +7,7 @@ import type { PrincipalGovernancePayload, WorkspaceRoleAssignmentPayload, Worksp
 import { useOrganizationContext } from '@/app/context/OrganizationContext';
 import { dashboardKeys } from '@/app/core/lib/queryKeys';
 
-export const workspaceAccessKeys = {
+const workspaceAccessKeys = {
   permissions: (organizationId: number | null) => ['workspace-access', organizationId, 'permissions'] as const,
   templates: (organizationId: number | null) => ['workspace-access', organizationId, 'templates'] as const,
   roles: (organizationId: number | null) => ['workspace-access', organizationId, 'roles'] as const,

@@ -1,5 +1,5 @@
-export type NotificationSoundKind = 'normal' | 'session';
-export type NotificationSoundKey = string;
+type NotificationSoundKind = 'normal' | 'session';
+type NotificationSoundKey = string;
 
 const STORAGE_KEY = 'scholaroscope_notification_sound_ids';
 const MAX_STORED_IDS = 200;

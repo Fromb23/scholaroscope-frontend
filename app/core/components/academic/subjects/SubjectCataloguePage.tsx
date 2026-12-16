@@ -3,14 +3,15 @@
 import { ArrowLeft, Plus, RotateCcw, Search, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Badge } from '@/app/components/ui/Badge';
 import { Button } from '@/app/components/ui/Button';
 import { Card } from '@/app/components/ui/Card';
 import { ErrorBanner } from '@/app/components/ui/ErrorBanner';
 import { useToast } from '@/app/components/ui/toast/useToast';
 import { ButtonPendingContent, CardSkeleton, SectionLoading } from '@/app/components/ui/loading';
-import { useCurricula } from '@/app/core/hooks/useAcademic';
+import { pendingCatalogMatch, rolloverContextMatches, transitionReturnTarget } from '@/app/core/lib/rolloverNavigation';
+import { useAcademicYearTransition, useCurricula } from '@/app/core/hooks/useAcademic';
 import { useSubjectsPage } from '@/app/core/hooks/academic/useSubjectsPage';
 import { useAuth } from '@/app/context/AuthContext';
 import { subjectOfferingAPI } from '@/app/core/api/academic';
@@ -96,7 +97,12 @@ function contentFilterLabel(filter: ContentFilter): string {
 export function SubjectCataloguePage() {
   const { showToast } = useToast();
   const searchParams = useSearchParams();
-  const { capabilities } = useAuth();
+  const { capabilities, activeOrg, user } = useAuth();
+  const router = useRouter();
+  const hasRolloverHint = searchParams.has('pendingSetup');
+  const validWorkspace = rolloverContextMatches(searchParams, activeOrg?.id, user?.id);
+  const pending = useAcademicYearTransition(validWorkspace ? Number(searchParams.get('year')) : 0, { includePendingSubjectSetups: hasRolloverHint && validWorkspace });
+  const pendingItem = pending.pendingSubjectSetups?.items.find(item => item.id === Number(searchParams.get('pendingSetup')) && item.transition_id === Number(searchParams.get('transition')));
   const { curricula } = useCurricula();
   const { canManageSubjects } = useSubjectsPage();
   const canRequestCurriculumImport = canManageSubjects
@@ -162,17 +168,23 @@ export function SubjectCataloguePage() {
   }, [activeCurriculum]);
 
   const levels = useMemo(() => uniqueCatalogLevels(catalog), [catalog]);
+  const contextRow = pendingItem ? catalog.find(row => pendingCatalogMatch(pendingItem, row)) : undefined;
+  const candidateReturn = transitionReturnTarget(searchParams.get('returnTo'));
+  const candidateParams = new URL(candidateReturn, 'http://localhost').searchParams;
+  const contextReturn = validWorkspace && candidateParams.get('transitionYear') === searchParams.get('year') && candidateParams.get('transition') === searchParams.get('transition') && candidateParams.get('pendingSetup') === searchParams.get('pendingSetup') && rolloverContextMatches(candidateParams, activeOrg?.id, user?.id) ? candidateReturn : '/academic/years';
   const filteredRows = useMemo(
     () => catalog
+      .filter((item) => !hasRolloverHint || (!!pendingItem && pendingCatalogMatch(pendingItem, item)))
       .filter((item) => levelFilter === 'all' || item.level === levelFilter)
       .filter((item) => offeringStateMatches(item, stateFilter))
       .filter((item) => contentMatches(item, contentFilter))
       .filter((item) => matchesCatalogSearch(item, search))
       .sort(compareCatalogItemsByPriority),
-    [catalog, contentFilter, levelFilter, search, stateFilter],
+    [catalog, contentFilter, levelFilter, search, stateFilter, hasRolloverHint, pendingItem],
   );
 
-  const handleOfferSubject = async (item: SubjectCatalogItem) => {
+  const handleOfferSubject = async (item: SubjectCatalogItem, returnAfterSave = false) => {
+    if (actionId || (hasRolloverHint && (!pendingItem || !pendingCatalogMatch(pendingItem, item) || item.offered))) return;
     if (!activeCurriculum) return;
     if (!isContentReady(item)) {
       const message = contentMissingMessage(item);
@@ -189,6 +201,7 @@ export function SubjectCataloguePage() {
         level: item.level,
       });
       await loadCatalog();
+      if (returnAfterSave) router.push(contextReturn);
       showToast({ message: `${catalogRowLabel(item)} is now offered by this workspace.`, severity: 'success' });
     } catch (error) {
       const message = resolveErrorMessage(error as ApiError, `Failed to offer ${catalogRowLabel(item)}.`);
@@ -283,6 +296,7 @@ export function SubjectCataloguePage() {
   };
 
   const renderAction = (item: SubjectCatalogItem) => {
+    if (hasRolloverHint) return null;
     const status = getCatalogStatus(item) as SubjectOfferingCatalogStatus;
     const renderImportRequestAction = () => {
       if (!canRequestCurriculumImport) {
@@ -367,6 +381,15 @@ export function SubjectCataloguePage() {
 
   return (
     <div className="space-y-6">
+      {hasRolloverHint ? <section className="sticky top-0 z-10 rounded border border-blue-200 bg-blue-50 p-4" aria-label="Transition registration context">
+        <p className="font-medium">{pendingItem ? (pendingItem.canonical_snapshot.subject_name ?? pendingItem.source_subject_name) + ' ? ' + pendingItem.canonical_snapshot.level + ' ? destination year ' + pendingItem.destination_academic_year_id : 'Pending subject context unavailable'}</p>
+        <p>{pendingItem ? 'Registration can unblock setup for ' + pendingItem.destination_cohort_name + '. Registration does not complete deferred setup.' : 'This item may be inaccessible, resolved, or belong to another workspace. Return to the accessible transition summary.'}</p>
+        {contextRow?.offered ? <p>Already registered. Return and refresh availability; no duplicate registration is needed.</p> : null}
+        <div className="mt-2 flex flex-wrap gap-2">
+          {pendingItem?.availability === 'PENDING_REGISTRATION' && contextRow && !contextRow.offered && canManageSubjects && canOffer(contextRow) && isContentReady(contextRow) ? <Button disabled={!!actionId} onClick={() => void handleOfferSubject(contextRow, true)}>Save and return to transition</Button> : null}
+          <Link href={contextReturn} className="rounded border px-3 py-2">Return to transition</Link>
+        </div>
+      </section> : null}
       <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
         <div>
           <h1 className="text-2xl font-semibold theme-text">Curriculum catalogue</h1>

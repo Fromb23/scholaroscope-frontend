@@ -1,13 +1,15 @@
 'use client';
 
+import { teachingContextLabel } from '@/app/core/lib/academicScope';
+import { useAcademicOptionScope } from '@/app/core/hooks/useAcademicOptionScope';
 import { resolveErrorMessage } from '@/app/core/errors';
 
-import type { FormEvent, ReactNode } from 'react';
+import type { FormEvent } from 'react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { parseAppDestination } from '@/app/core/auth/navigation';
-import { Archive, ChevronDown, ChevronRight, Eye, FileText, Plus, RotateCcw } from 'lucide-react';
+import { Archive, ChevronDown, ChevronRight, FileText, Plus } from 'lucide-react';
 import { Badge } from '@/app/components/ui/Badge';
 import { Button } from '@/app/components/ui/Button';
 import { Card } from '@/app/components/ui/Card';
@@ -24,13 +26,15 @@ import { useInstructors } from '@/app/core/hooks/useInstructors';
 import { useAcademicTodayMode } from '@/app/core/hooks/useAcademicTodayMode';
 import { useInstructorCohortAccess } from '@/app/core/hooks/useInstructorCohortAccess';
 import { useLessonPlans } from '@/app/core/hooks/useLessonPlans';
-import { getLessonGenerationBadge } from '@/app/core/lib/lessonPlanGeneration';
+import { useLessonPlanDeletion } from '@/app/core/hooks/useLessonPlanDeletion';
+import { LessonPlanDeletionRecovery } from '@/app/core/components/lessonPlans/LessonPlanDeletionRecovery';
+import { DeleteLessonPlanDialog } from '@/app/core/components/lessonPlans/DeleteLessonPlanDialog';
+import { ActionMenu } from '@/app/components/ui/ActionMenu';
 import {
     buildLessonPlanGroups as buildSharedLessonPlanGroups,
     getLessonPlanTeacherLabel,
     sortLessonPlans,
     type LessonPlanGroup,
-    type LessonPlanGroupSection,
 } from '@/app/core/lib/lessonPlanGrouping';
 import { resolveLessonPlanLifecycleActions } from '@/app/core/lib/lessonPlanLifecycleActions';
 import { useCurricula, useTerms, useSubjects } from '@/app/core/hooks/useAcademic';
@@ -74,28 +78,6 @@ function getLessonDate(lessonPlan: LessonPlan): string | null {
     return lessonPlan.session_date ?? lessonPlan.planned_date;
 }
 
-function getLessonStatusLabel(lessonPlan: LessonPlan): string {
-    if (lessonPlan.session_title?.trim()) {
-        return lessonPlan.session_title;
-    }
-
-    if (lessonPlan.session) {
-        return `Lesson ${lessonPlan.session}`;
-    }
-
-    return 'Not scheduled yet';
-}
-
-function formatUpdatedAt(value: string): string {
-    return new Date(value).toLocaleString('en-US', {
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
-        hour: 'numeric',
-        minute: '2-digit',
-    });
-}
-
 function actionKey(lessonPlanId: number, action: string): string {
     return `${lessonPlanId}:${action}`;
 }
@@ -105,33 +87,8 @@ function teacherLabel(lessonPlan: LessonPlan): string {
 }
 
 function normalizeText(value: string | null | undefined): string | null {
-    if (typeof value !== 'string') {
-        return null;
-    }
-
-    const normalized = value.replace(/\s+/g, ' ').trim();
-    return normalized.length > 0 ? normalized : null;
-}
-
-function getLessonSummary(lessonPlan: LessonPlan): string | null {
-    const objective = lessonPlan.objectives.find((value) => normalizeText(value));
-    const firstOutcome = lessonPlan.planned_outcomes.find((outcome) => normalizeText(outcome.text));
-
-    return (
-        normalizeText(lessonPlan.introduction)
-        || normalizeText(lessonPlan.prior_knowledge)
-        || normalizeText(objective)
-        || normalizeText(firstOutcome?.text)
-    );
-}
-
-function LessonPlanMetaItem({ label, value }: { label: string; value: ReactNode }) {
-    return (
-        <div className="min-w-0 rounded-lg bg-gray-50 px-3 py-2">
-            <dt className="text-xs font-medium uppercase tracking-wide text-gray-500">{label}</dt>
-            <dd className="mt-1 min-w-0 text-sm text-gray-900">{value}</dd>
-        </div>
-    );
+    const normalized = value?.replace(/\s+/g, ' ').trim();
+    return normalized || null;
 }
 
 interface LessonPlanActionsProps {
@@ -180,98 +137,6 @@ function buildLessonPlanGroups(
     return buildSharedLessonPlanGroups(lessonPlans, groupingMode, showInstructorContext);
 }
 
-export function buildLegacyLessonPlanGroups(
-    lessonPlans: LessonPlan[],
-    groupingMode: AdminGroupingMode,
-    showInstructorContext = true,
-): LessonPlanGroup[] {
-    const groups = new Map<string, {
-        label: string;
-        description: string;
-        itemCount: number;
-        sections: Map<string, LessonPlanGroupSection>;
-    }>();
-
-    lessonPlans.forEach((lessonPlan) => {
-        const cohortLabel = lessonPlan.cohort_name?.trim() || 'Unassigned class';
-        const subjectLabel = lessonPlan.subject_name?.trim() || 'Unassigned subject';
-        const instructorLabel = teacherLabel(lessonPlan);
-        let groupKey = `cohort:${lessonPlan.cohort ?? cohortLabel}`;
-        let groupLabel = cohortLabel;
-        let groupDescription = "Class view starts from learners' classroom context.";
-        let sectionKey = `subject:${lessonPlan.subject ?? subjectLabel}`;
-        let sectionLabel = subjectLabel;
-        let sectionDescription = showInstructorContext
-            ? `${instructorLabel} ownership stays visible on each lesson plan card.`
-            : 'Lesson plans for this class subject.';
-
-        if (groupingMode === 'instructor') {
-            groupKey = `teacher:${lessonPlan.teacher ?? instructorLabel}`;
-            groupLabel = instructorLabel;
-            groupDescription = 'Instructor view starts from teacher workload.';
-            sectionKey = `class-subject:${lessonPlan.cohort ?? cohortLabel}:${lessonPlan.subject ?? subjectLabel}`;
-            sectionLabel = `${cohortLabel} · ${subjectLabel}`;
-            sectionDescription = 'Class and subject context for this instructor.';
-        } else if (groupingMode === 'subject') {
-            groupKey = `subject:${lessonPlan.subject ?? subjectLabel}`;
-            groupLabel = subjectLabel;
-            groupDescription = 'Subject view highlights where the teaching load sits across classes.';
-            sectionKey = `class-teacher:${lessonPlan.cohort ?? cohortLabel}:${lessonPlan.teacher ?? instructorLabel}`;
-            sectionLabel = `${cohortLabel} · ${instructorLabel}`;
-            sectionDescription = showInstructorContext
-                ? 'Class and instructor context for this subject.'
-                : 'Class context for this subject.';
-        }
-
-        if (!groups.has(groupKey)) {
-            groups.set(groupKey, {
-                label: groupLabel,
-                description: groupDescription,
-                itemCount: 0,
-                sections: new Map<string, LessonPlanGroupSection>(),
-            });
-        }
-
-        const group = groups.get(groupKey);
-        if (!group) {
-            return;
-        }
-
-        group.itemCount += 1;
-
-        if (!group.sections.has(sectionKey)) {
-            group.sections.set(sectionKey, {
-                key: sectionKey,
-                label: sectionLabel,
-                description: sectionDescription,
-                items: [],
-            });
-        }
-
-        const section = group.sections.get(sectionKey);
-        if (!section) {
-            return;
-        }
-
-        section.items.push(lessonPlan);
-    });
-
-    return Array.from(groups.entries())
-        .map(([key, group]) => ({
-            key,
-            label: group.label,
-            description: group.description,
-            itemCount: group.itemCount,
-            sections: Array.from(group.sections.values())
-                .map((section) => ({
-                    ...section,
-                    items: sortLessonPlans(section.items),
-                }))
-                .sort((left, right) => left.label.localeCompare(right.label)),
-        }))
-        .sort((left, right) => left.label.localeCompare(right.label));
-}
-
 function LessonPlanActions({
     lessonPlan,
     canCreateTeachingRecord,
@@ -285,94 +150,33 @@ function LessonPlanActions({
     className = '',
     buttonClassName = '',
 }: LessonPlanActionsProps) {
+    const deletion = useLessonPlanDeletion(lessonPlan);
     const isPending = (action: string) => pendingActionKey === actionKey(lessonPlan.id, action);
     const lifecycleActions = resolveLessonPlanLifecycleActions({
         status: lessonPlan.status,
+                preparation: lessonPlan.preparation,
         canCreateTeachingRecords: canCreateTeachingRecord,
         hasScheduledSession: Boolean(lessonPlan.session),
     });
 
+    const lifecycleItems = archiveOnly ? (
+        lifecycleActions.canRestore ? [{ label: 'Restore', onSelect: () => onRestore(lessonPlan), disabled: isPending('restored') }] : []
+    ) : [
+        ...(lifecycleActions.canReview ? [{ label: 'Review lesson plan', onSelect: () => onMarkReviewed(lessonPlan), disabled: isPending('reviewed') }] : []),
+        ...(canCreateTeachingRecord && canMarkLessonPlanUsed(lessonPlan.status) ? [{ label: 'Close lesson', onSelect: () => onMarkUsed(lessonPlan), disabled: isPending('used') }] : []),
+        ...(lifecycleActions.canArchive ? [{ label: 'Archive', onSelect: () => onArchive(lessonPlan), disabled: isPending('archived') }] : []),
+        ...(lifecycleActions.canRestore ? [{ label: 'Restore', onSelect: () => onRestore(lessonPlan), disabled: isPending('restored') }] : []),
+    ];
+    const items = [...lifecycleItems, deletion.item];
     return (
-        <div className={`flex flex-wrap gap-2 ${className}`}>
-            <Button
-                type="button"
-                size="sm"
-                onClick={() => onView(lessonPlan)}
-                className={buttonClassName}
-            >
-                <Eye className="mr-1.5 h-4 w-4" />
-                View
+        <div className={`flex flex-wrap items-center gap-2 ${className}`}>
+            <DeleteLessonPlanDialog plan={lessonPlan} deletion={deletion} />
+            <Button type="button" size="sm" onClick={() => onView(lessonPlan)} className={buttonClassName}>
+                {lessonPlan.preparation?.next_action === 'CONTINUE' ? 'Continue preparation'
+                    : lessonPlan.preparation?.next_action === 'PROGRESS' ? 'View generation progress'
+                    : lessonPlan.preparation?.next_action === 'RETRY' ? 'Retry generation' : 'Open lesson plan'}
             </Button>
-
-            {archiveOnly ? (
-                lifecycleActions.canRestore ? (
-                    <Button
-                        type="button"
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => onRestore(lessonPlan)}
-                        disabled={isPending('restored')}
-                        className={buttonClassName}
-                    >
-                        <RotateCcw className="mr-1.5 h-4 w-4" />
-                        Restore
-                    </Button>
-                ) : null
-            ) : (
-            <>
-            {lifecycleActions.canReview ? (
-                <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => onMarkReviewed(lessonPlan)}
-                    disabled={isPending('reviewed')}
-                    className={buttonClassName}
-                >
-                    Review lesson plan
-                </Button>
-            ) : null}
-
-            {canCreateTeachingRecord && canMarkLessonPlanUsed(lessonPlan.status) ? (
-                <Button
-                    type="button"
-                    size="sm"
-                    onClick={() => onMarkUsed(lessonPlan)}
-                    disabled={isPending('used')}
-                    className={buttonClassName}
-                >
-                    Close Lesson
-                </Button>
-            ) : null}
-
-            {lifecycleActions.canArchive ? (
-                <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => onArchive(lessonPlan)}
-                    disabled={isPending('archived')}
-                    className={`text-red-600 hover:bg-red-50 focus:ring-red-500 ${buttonClassName}`}
-                >
-                    Archive
-                </Button>
-            ) : null}
-
-            {lifecycleActions.canRestore ? (
-                <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => onRestore(lessonPlan)}
-                    disabled={isPending('restored')}
-                    className={buttonClassName}
-                >
-                    <RotateCcw className="mr-1.5 h-4 w-4" />
-                    Restore
-                </Button>
-            ) : null}
-            </>
-            )}
+            {items.length ? <ActionMenu items={items} ariaLabel={`More actions for ${lessonPlan.title}`} size="sm" /> : null}
         </div>
     );
 }
@@ -408,7 +212,7 @@ export function LessonPlansPage({ archiveMode = false }: LessonPlansPageProps = 
     const { curricula } = useCurricula();
     const { terms, loading: termsLoading } = useTerms();
     const { subjects } = useSubjects();
-    const { cohorts } = useCohorts();
+    const { cohorts } = useCohorts(useAcademicOptionScope('browse'));
     const { instructors } = useInstructors({ enabled: showInstitutionSupervision });
     const canCreateLessonPlan = useMemo(
         () => curricula.some((curriculum) => canCreateCurriculumWork(curriculum)),
@@ -550,7 +354,7 @@ export function LessonPlansPage({ archiveMode = false }: LessonPlansPageProps = 
                             cohortId: assignment.cohort_id,
                             cohortName: assignment.cohort_name,
                             subjectName: assignment.subject_name,
-                            label: `${assignment.cohort_name} - ${assignment.subject_name}`,
+                            label: teachingContextLabel(assignment),
                         },
                     ])
             ).values()
@@ -909,80 +713,31 @@ export function LessonPlansPage({ archiveMode = false }: LessonPlansPageProps = 
         }
     };
 
-    const renderLessonPlanCard = (lessonPlan: LessonPlan, compactContext = false) => {
-        const lessonSummary = getLessonSummary(lessonPlan);
+    const renderLessonPlanCard = (lessonPlan: LessonPlan) => {
         const feedback = rowActionFeedback[lessonPlan.id];
-        const generationBadge = getLessonGenerationBadge(lessonPlan);
-        const metaItems: Array<{ label: string; value: ReactNode }> = [
-            { label: 'Status', value: <LessonPlanStatusBadge status={lessonPlan.status} size="sm" /> },
-            { label: archiveMode ? 'Stored date' : 'Lesson date', value: formatDate(getLessonDate(lessonPlan)) },
-        ];
-        if (!compactContext) {
-            metaItems.push(
-                { label: 'Cohort', value: lessonPlan.cohort_name || '-' },
-                { label: 'Subject', value: lessonPlan.subject_name || '-' },
-            );
-        }
-        if (!archiveMode && (!compactContext || showInstitutionSupervision)) {
-            metaItems.push({ label: 'Teacher', value: teacherLabel(lessonPlan) });
-        }
-        metaItems.push({ label: 'Updated', value: formatUpdatedAt(lessonPlan.updated_at) });
-
+        const context = [lessonPlan.cohort_name, lessonPlan.subject_name, lessonPlan.term_name].filter(Boolean).join(' / ');
         return (
-            <Card key={lessonPlan.id} className="p-4 sm:p-5">
-                <div className="flex flex-col gap-5 xl:grid xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1.3fr)_auto] xl:items-start">
-                    <div className="min-w-0 space-y-3">
-                        <div className="space-y-2">
-                            <div className="flex flex-wrap items-start gap-2">
-                                <h2 className="min-w-0 flex-1 text-base font-semibold text-gray-900 line-clamp-2 sm:text-lg">
-                                    {lessonPlan.title}
-                                </h2>
-                                {generationBadge.source !== 'unknown' ? (
-                                    <Badge
-                                        variant={
-                                            generationBadge.tone === 'purple'
-                                                ? 'purple'
-                                                : generationBadge.tone === 'green'
-                                                    ? 'green'
-                                                    : generationBadge.tone === 'amber'
-                                                        ? 'warning'
-                                                        : 'default'
-                                        }
-                                        size="sm"
-                                    >
-                                        {generationBadge.label}
-                                    </Badge>
-                                ) : null}
-                            </div>
-                            <p className="text-sm text-gray-500">
-                                {getLessonStatusLabel(lessonPlan)}
-                            </p>
-                            {lessonSummary ? (
-                                <p className="text-sm leading-6 text-gray-600 line-clamp-2">
-                                    {lessonSummary}
-                                </p>
-                            ) : null}
+            <Card key={lessonPlan.id} className="p-4">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="min-w-0 space-y-1">
+                        <h2 className="break-words text-base font-semibold text-gray-900">{lessonPlan.title}</h2>
+                        <p className="text-sm text-gray-500">{context}</p>
+                        <div className="flex flex-wrap items-center gap-2 text-sm text-gray-600">
+                            <LessonPlanStatusBadge status={lessonPlan.status} size="sm" />
+                            <span>{formatDate(getLessonDate(lessonPlan))}</span>
                         </div>
                     </div>
-
-                    <dl className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
-                        {metaItems.map((item) => (
-                            <LessonPlanMetaItem
-                                key={item.label}
-                                label={item.label}
-                                value={item.value}
-                            />
-                        ))}
-                    </dl>
-
-                    <div className="space-y-3 xl:min-w-[12rem]">
+                    <div className="shrink-0 space-y-2">
                         <LessonPlanActions
                             lessonPlan={lessonPlan}
                             canCreateTeachingRecord={canCreateTeachingRecords}
                             pendingActionKey={pendingActionKey}
-                            onView={(plan) => router.push(`/lesson-plans/${plan.id}?${new URLSearchParams({
-                                returnTo: buildWorkspaceHref(),
-                            }).toString()}`)}
+                            onView={(plan) => {
+                                const source = plan.generated_context?.scheme_source as { entry_id?: number; application_id?: number } | undefined;
+                                router.push(source?.entry_id && source?.application_id && ['CONTINUE', 'PROGRESS', 'RETRY'].includes(plan.preparation?.next_action ?? '')
+                                    ? `/lesson-plans/new?${new URLSearchParams({ scheme_entry: String(source.entry_id), scheme_application: String(source.application_id), returnTo: buildWorkspaceHref() })}`
+                                    : `/lesson-plans/${plan.id}?${new URLSearchParams({ returnTo: buildWorkspaceHref() })}`);
+                            }}
                             onMarkReviewed={(plan) => {
                                 void handleRowAction(plan, 'reviewed');
                             }}
@@ -994,8 +749,8 @@ export function LessonPlansPage({ archiveMode = false }: LessonPlansPageProps = 
                                 void handleRowAction(plan, 'restored');
                             }}
                             archiveOnly={archiveMode}
-                            className="w-full xl:flex-col xl:items-stretch"
-                            buttonClassName="w-full sm:w-auto xl:w-full"
+                            className=""
+                            buttonClassName=""
                         />
                         {feedback ? (
                             <ErrorBanner
@@ -1034,6 +789,7 @@ export function LessonPlansPage({ archiveMode = false }: LessonPlansPageProps = 
 
     return (
         <div className="space-y-6">
+            <LessonPlanDeletionRecovery />
             <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
                 <div>
                     <h1 className="text-2xl font-semibold text-gray-900">
@@ -1242,7 +998,7 @@ export function LessonPlansPage({ archiveMode = false }: LessonPlansPageProps = 
                     )}
 
                     <Select
-                        label="Cohort"
+                        label="Class"
                         value={cohortFilter}
                         onChange={(event) => setCohortFilter(event.target.value)}
                         options={[
@@ -1361,7 +1117,7 @@ export function LessonPlansPage({ archiveMode = false }: LessonPlansPageProps = 
                                                 </div>
 
                                                 <div className="space-y-4">
-                                                    {section.items.map((item) => renderLessonPlanCard(item, true))}
+                                                    {section.items.map((item) => renderLessonPlanCard(item))}
                                                 </div>
                                             </div>
                                         ))}
@@ -1373,7 +1129,7 @@ export function LessonPlansPage({ archiveMode = false }: LessonPlansPageProps = 
                 </div>
             ) : (
                 <div className="space-y-4 pb-24">
-                    {filteredLessonPlans.map((item) => renderLessonPlanCard(item, false))}
+                    {filteredLessonPlans.map((item) => renderLessonPlanCard(item))}
                 </div>
             )}
 

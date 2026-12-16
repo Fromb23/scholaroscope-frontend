@@ -84,19 +84,20 @@ export function CBCProvider({ children }: { children: ReactNode }) {
     const pathname = usePathname();
     const router = useRouter();
     const searchParams = useSearchParams();
-    const { activeOperatingContext, capabilities, loading: authLoading } = useAuth();
+    const { activeOrg, user, workspaceGeneration, activeOperatingContext, capabilities, loading: authLoading } = useAuth();
     const { cbcCurriculumId, loading: curriculumLoading, isInstalled } = useCBCCurriculum();
     const teachingActorView = activeOperatingContext === 'MY_TEACHING'
         && Boolean(capabilities.can_teach);
     const isInstitutionAdminView = activeOperatingContext === 'WORKSPACE_MANAGEMENT';
     const isAdmin = isInstitutionAdminView;
     const teachingLoading = authLoading;
-    const contextStorageKey = `${STORAGE_KEY}:${activeOperatingContext ?? 'unresolved'}`;
+    const contextStorageKey = `${STORAGE_KEY}:${activeOrg?.id ?? 'none'}:${user?.id ?? 'none'}:${activeOperatingContext ?? 'unresolved'}:${workspaceGeneration}:${cbcCurriculumId ?? 'none'}:${searchParams.get('academic_year') ?? searchParams.get('academicYear') ?? 'current'}:${searchParams.get('term') ?? 'current'}`;
 
     const [filterState, setFilterState] = useState<PersistedFilterState>(() => buildFilterState(null, null));
     const [hydrated, setHydrated] = useState(false);
     const hasInitializedRef = useRef(false);
-    const previousOperatingContextRef = useRef(activeOperatingContext);
+    const previousOperatingContextRef = useRef(contextStorageKey);
+    const [filterOwnerKey, setFilterOwnerKey] = useState(contextStorageKey);
     const urlFilterState = useMemo(() => buildFilterState(
         parseParam(searchParams.get('subject')),
         parseParam(searchParams.get('cohort'))
@@ -108,11 +109,11 @@ export function CBCProvider({ children }: { children: ReactNode }) {
     );
     const isCBCRoute = pathname.startsWith('/cbc');
     const isCBCBrowserRoute = pathname.startsWith('/cbc/browser');
-    const selectedSubjectId = filterState.selectedSubjectId;
-    const selectedCohortId = filterState.selectedCohortId;
+    const selectedSubjectId = filterOwnerKey === contextStorageKey ? filterState.selectedSubjectId : null;
+    const selectedCohortId = filterOwnerKey === contextStorageKey ? filterState.selectedCohortId : null;
 
     useEffect(() => {
-        if (hasInitializedRef.current) return;
+        if (hasInitializedRef.current || authLoading || curriculumLoading) return;
 
         const saved = hasExplicitScopedContext
             ? buildFilterState(null, null)
@@ -122,21 +123,24 @@ export function CBCProvider({ children }: { children: ReactNode }) {
             urlFilterState.selectedCohortId ?? saved.selectedCohortId
         ));
         hasInitializedRef.current = true;
+        previousOperatingContextRef.current = contextStorageKey;
+        setFilterOwnerKey(contextStorageKey);
         setHydrated(true);
-    }, [contextStorageKey, hasExplicitScopedContext, urlFilterState]);
+    }, [authLoading, curriculumLoading, contextStorageKey, hasExplicitScopedContext, urlFilterState]);
 
     useEffect(() => {
-        if (!hydrated || previousOperatingContextRef.current === activeOperatingContext) return;
-        previousOperatingContextRef.current = activeOperatingContext;
-        const saved = hasExplicitScopedContext
-            ? buildFilterState(null, null)
-            : loadFromStorage(contextStorageKey);
-        setFilterState(buildFilterState(
-            urlFilterState.selectedSubjectId ?? saved.selectedSubjectId,
-            urlFilterState.selectedCohortId ?? saved.selectedCohortId,
-        ));
+        if (!hydrated || previousOperatingContextRef.current === contextStorageKey) return;
+        previousOperatingContextRef.current = contextStorageKey;
+        setFilterOwnerKey(contextStorageKey);
+        setFilterState(buildFilterState(null, null));
+        const next = new URLSearchParams(searchParams.toString());
+        ['subject', 'cohort', 'cohort_subject_id'].forEach(key => next.delete(key));
+        router.replace(`${pathname}${next.size ? `?${next}` : ''}`, { scroll: false });
     }, [
         activeOperatingContext,
+        pathname,
+        router,
+        searchParams,
         contextStorageKey,
         hasExplicitScopedContext,
         hydrated,
@@ -178,12 +182,13 @@ export function CBCProvider({ children }: { children: ReactNode }) {
     ]);
 
     useEffect(() => {
-        if (!hydrated || hasExplicitScopedContext) return;
+        if (!hydrated || hasExplicitScopedContext || filterOwnerKey !== contextStorageKey) return;
         if (teachingLoading && (selectedSubjectId === null || selectedCohortId === null)) return;
 
         saveToStorage(contextStorageKey, filterState);
     }, [
         contextStorageKey,
+        filterOwnerKey,
         filterState,
         hasExplicitScopedContext,
         hydrated,

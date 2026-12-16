@@ -9,6 +9,7 @@
 // ============================================================================
 
 import Link from 'next/link';
+import { isSelfManagedTeachingWorkspace } from '@/app/core/lib/workspaces';
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Check, X, BookOpen, ChevronDown, ChevronRight } from 'lucide-react';
@@ -60,7 +61,7 @@ interface CohortSubjectLink {
     is_compulsory: boolean;
 }
 
-export interface SubjectPanelProps {
+interface SubjectPanelProps {
     cohortId: number;
     curriculumId: number;
     curriculumType: string;
@@ -72,7 +73,7 @@ export interface SubjectPanelProps {
     onSubjectsChanged?: () => void | Promise<void>;
 }
 
-export function SubjectPanel({
+function SubjectPanel({
                                cohortId,
                                curriculumId,
                                cohortLevel,
@@ -355,7 +356,8 @@ export function ManageCohortSubjectsModal({
     returnTo,
     onSubjectsChanged,
 }: ManageCohortSubjectsModalProps) {
-    const { capabilities } = useAuth();
+    const { activeOrg, capabilities } = useAuth();
+    const selfManaged = isSelfManagedTeachingWorkspace({ orgType: activeOrg?.org_type, capabilities });
     const isCbcSeniorCohort = isCbcSeniorSchoolEntity(cohort);
     const hasSubjects = (cohort.subjects?.length ?? 0) > 0;
     const modalActionLabel = hasSubjects ? 'Manage Class Subjects' : 'Set Up Class Subjects';
@@ -374,7 +376,9 @@ export function ManageCohortSubjectsModal({
             <div className="space-y-4">
                 <div className="rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm text-blue-700">
                     {isCbcSeniorCohort
-                        ? 'Choose the subjects this class will offer. Required subjects are handled automatically.'
+                        ? selfManaged
+                            ? 'Choose the subjects you teach. Add only the subjects you teach to this class.'
+                            : 'Choose the subjects this class will offer. Required subjects are handled automatically.'
                         : 'Create or remove cohort subject offerings for this cohort. Learner participation stays under each cohort subject learner page.'}
                 </div>
 

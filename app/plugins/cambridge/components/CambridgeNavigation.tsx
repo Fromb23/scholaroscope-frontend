@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
-export interface CambridgeBreadcrumbSegment {
+interface CambridgeBreadcrumbSegment {
   label: string;
   href?: string;
 }

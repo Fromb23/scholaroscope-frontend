@@ -1,6 +1,6 @@
 import type { CbcCohortAllowedSubjects } from '@/app/core/types/cbcPathways';
 
-export interface RegisteredCbcPathwayApi {
+interface RegisteredCbcPathwayApi {
     getCohortAllowedSubjects(cohortId: number): Promise<CbcCohortAllowedSubjects>;
 }
 

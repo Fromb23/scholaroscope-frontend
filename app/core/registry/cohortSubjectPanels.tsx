@@ -9,7 +9,7 @@ export interface CohortSubjectPanelContext {
     onSubjectsChanged?: () => void | Promise<void>;
 }
 
-export type CohortSubjectPanelRenderer = (context: CohortSubjectPanelContext) => ReactNode;
+type CohortSubjectPanelRenderer = (context: CohortSubjectPanelContext) => ReactNode;
 
 interface CohortSubjectPanelExtension {
     key: string;

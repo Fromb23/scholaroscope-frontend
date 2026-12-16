@@ -2,6 +2,17 @@ import type { PaginatedResponse } from '@/app/core/types/api';
 import type { OperationalScope } from '@/app/core/lib/academicScope';
 
 export type SchemeStatus = 'DRAFT' | 'GENERATED';
+export interface SchemePreparationContext {
+    scheme: number;
+    scheme_entry: number;
+    scheme_application: number;
+    scheme_revision: number;
+    cohort_subject: number;
+    term: number;
+    planned_outcomes: import('./lessonPlans').PlannedOutcome[];
+    curriculum_metadata: Record<string, unknown>;
+    lesson_plan: import('./lessonPlans').LessonPlan | null;
+}
 export type SchemeGenerationMode = 'AI_ASSISTED_DRAFT' | 'MANUAL_DRAFT';
 export type SchemeWeekType =
     | 'TEACHING'
@@ -28,10 +39,28 @@ export interface SchemeNonBlockingExamNotes {
 }
 
 export interface CurriculumRangeInput {
-    start_strand_id: number;
-    start_substrand_id: number;
-    end_strand_id: number;
-    end_substrand_id: number;
+    capacity_policy?: SchemeCapacityPolicy;
+    accepted_plan?: string;
+    start_strand_id?: number;
+    start_substrand_id?: number;
+    end_strand_id?: number;
+    end_substrand_id?: number;
+    sequence?: SchemeContentSequenceEntry[];
+}
+
+export interface SchemeContentSequenceEntry {
+    origin?: "RANGE" | "ADDITION" | "CARRY_FORWARD";
+    source_scheme_id?: number;
+    source_revision?: number;
+    source_entry_id?: number;
+    source_scheme_title?: string;
+    entry_id: string;
+    estimated_lessons?: number;
+    stream_ids?: number[];
+    follow_up_ids?: number[];
+    sub_strand_id: number;
+    coverage_state: 'TEACHER_CONFIRMED_UNFINISHED' | 'PLANNED_DELIVERY_UNCONFIRMED' | 'COVERAGE_UNKNOWN' | 'MASTERY_FOLLOW_UP' | 'RESOLVED';
+    deferred: boolean;
 }
 
 export interface GenerateSchemePayload {
@@ -49,8 +78,7 @@ export interface GenerateSchemePayload {
 export type SchemeApplicationStatus = 'ACTIVE' | 'DETACHED' | 'HISTORICAL';
 
 export interface SchemeApplication {
-    can_remove?: boolean;
-    remove_blocked_reason?: string;
+    cohort?: number;
     id: number;
     cohort_subject: number;
     cohort_name: string;
@@ -61,12 +89,22 @@ export interface SchemeApplication {
     is_origin: boolean;
     applied_at: string;
     detached_at: string | null;
+    teaching_assignment_source?: string;
+    teaching_assignment_source_id?: number | null;
     cohort_name_snapshot: string;
     subject_name_snapshot: string;
     teacher_name_snapshot: string;
 }
 
 export interface CompatibleCohortSubject {
+    reason_code?: string;
+    action_key?: string | null;
+    eligible?: boolean;
+    reason?: string | null;
+    existing_scheme_id?: number | null;
+    existing_application_id?: number | null;
+    academic_year_name?: string;
+    operational_grade?: string;
     id: number;
     cohort_id: number;
     cohort_name: string;
@@ -86,12 +124,26 @@ export interface SchemeGenerationJob {
     request_payload: Record<string, unknown>;
     result_payload: {
         scheme?: SchemeOfWork;
+        teaching_detail_status?: 'complete' | 'partial' | 'failed' | 'not_requested';
+        changed_entry_ids?: number[];
+        skipped?: Array<{ entry_id: number; reason: string }>;
+        detail?: string;
     };
     error_payload: Record<string, unknown>;
     duplicate?: boolean;
 }
 
 export interface SchemeEntry {
+    source_slot?: number | null;
+    missing_teaching_fields?: string[];
+    can_enrich_teaching_details?: boolean;
+    teaching_details_blocked_reason?: string | null;
+    teaching_fields_blocked_reason?: string | null;
+    applicable_for_preparation?: boolean;
+    preparation?: { state: 'available' | 'existing' | 'ambiguous'; lesson_plan: { id: number; title: string; status: string } | null };
+    stream_coverage?: Array<{ cohort_subject_id: number; TAUGHT: number; PARTIALLY_TAUGHT: number; NOT_TAUGHT: number; NOT_CONFIRMED: number }>;
+    mutation?: { replayed: boolean; response_is_current: boolean };
+    scheme_revision?: number;
     id: number;
     scheme: number;
     week: number;
@@ -108,12 +160,15 @@ export interface SchemeEntry {
     learning_resources: string;
     assessment_methods: string;
     reflection: string;
+    can_regenerate?: boolean;
     curriculum_metadata: Record<string, unknown>;
     created_at: string;
     updated_at: string;
 }
 
 export interface SchemeWeek {
+    mutation?: { replayed: boolean; response_is_current: boolean };
+    scheme_revision?: number;
     id: number;
     scheme: number;
     week_number: number;
@@ -129,7 +184,16 @@ export interface SchemeWeek {
 
 export interface SchemeOfWork {
     usage_state?: 'ACTIVE' | 'UNUSED' | 'ACTIVE_NOT_VISIBLE';
-    lifecycle_capabilities?: { can_export?: boolean; can_apply: boolean; apply_blocked_reason?: string; can_delete: boolean; delete_blocked_reason: string };
+    archived_at?: string | null;
+    deleted_at?: string | null;
+    lifecycle?: Partial<Record<'remove_application' | 'delete' | 'archive', { allowed: boolean; blocked_reason: string | null }>> | null;
+    calendar_weeks?: { id: number; start_date: string; end_date: string; is_current: boolean; can_prepare: boolean; explanation: string }[];
+    can_edit?: boolean;
+    can_approve?: boolean;
+    can_reopen?: boolean;
+    mutation?: { replayed: boolean; response_is_current: boolean };
+    revision: number;
+    approved_revision: number | null;
     id: number;
     cohort_subject: number | null;
     teacher: number | null;
@@ -306,6 +370,10 @@ export interface SchemeSubjectSubStrandOption {
 }
 
 export interface SchemeSubjectStrandOption {
+    source_subject?: string;
+    is_operational_source?: boolean;
+    subject_profile_id?: number;
+    source_grade?: string;
     id: number;
     name: string;
     code?: string;
@@ -316,3 +384,73 @@ export interface SchemeSubjectStrandOption {
 export type SchemeListResponse =
     | SchemeOfWork[]
     | PaginatedResponse<SchemeOfWork>;
+
+export interface SchemeSuggestion {
+    source_scheme_id?: number;
+    source_revision?: number;
+    source_entry_id?: number;
+    source_scheme_title?: string;
+    source_contexts?: string[];
+    sub_strand_id: number;
+    source_grade: string;
+    source_profile_id: number;
+    title: string;
+    coverage_state: SchemeContentSequenceEntry['coverage_state'];
+    cohort_subject_id: number;
+    cohort_name: string;
+    affected_learner_count: number;
+    follow_up_ids: number[];
+    explanation: string;
+}
+export interface SchemeCommand { operation_id: string; expected_revision: number; }
+
+export type TeachingDetailsCommand = SchemeCommand & {
+    week_id?: number;
+    entry_id?: number;
+    application_id?: number;
+};
+
+export interface SchemePacingPlan {
+  weekly_capacity?: SchemeCapacity;
+  identity: string;
+  acceptance: string;
+  sequence: SchemeContentSequenceEntry[];
+  capacity: number;
+  planned_use: number;
+  progression: Array<{
+    week_number: number;
+    lesson: number;
+    entry_id: string;
+    topic: string;
+    focus: string;
+  }>;
+  carry_forward: Array<{ entry_id: string; topic: string; lessons: number }>;
+  flexible_slots: Array<{ week_number: number; lesson: number }>;
+  assumptions: string[];
+}
+
+export interface SchemeCapacityPolicy {
+  teaching_weekdays?: number[];
+  weekly_overrides?: Record<string, number>;
+}
+export interface SchemeCapacity {
+  identity?: string;
+  capacity: number;
+  policy: SchemeCapacityPolicy;
+  weeks: Array<{ week_number: number; baseline: number; available: number; lost: number;
+    method: 'TIMETABLE' | 'ESTIMATED'; ambiguities: string[]; teacher_corrected?: boolean;
+    events: Array<{ id: number; title: string; affects_learning: boolean }> }>;
+}
+export type SchemeDeliveryState = 'delivered' | 'partial' | 'no_record' | 'upcoming' | 'uncertain';
+export interface SchemeReviewSummary {
+  scheme: number; application: number; subject: string; class_name: string; level: string;
+  term: number; term_name: string; review_ready: boolean;
+  metrics: Record<SchemeDeliveryState | 'planned' | 'additional' | 'flexible', number>;
+}
+export interface SchemeTermReview extends SchemeReviewSummary {
+  count: number; page: number;
+  next_term: { id: number; name: string; cohort_subject: number } | null;
+  records: { id: number; focus: string; week: number; week_id: number; state: SchemeDeliveryState; additional: boolean;
+    reflection: string; preparation: { state: string; lesson_plan: { id: number; title: string; status: string } } | null;
+    sessions: { id: number; title: string; date: string; lesson_plan: number | null }[] }[];
+}

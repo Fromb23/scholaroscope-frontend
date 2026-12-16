@@ -1,7 +1,7 @@
 import { User } from 'lucide-react';
 import type { ReactNode } from 'react';
 
-export interface LearnerIdentityHeaderProps {
+interface LearnerIdentityHeaderProps {
   name: string;
   admissionNumber?: string | null;
   cohortName?: string | null;

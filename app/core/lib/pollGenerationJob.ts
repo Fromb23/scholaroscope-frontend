@@ -1,4 +1,4 @@
-export interface GenerationJobState {
+interface GenerationJobState {
   status: string;
 }
 

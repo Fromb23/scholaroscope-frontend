@@ -13,7 +13,7 @@ export type WorkspaceGenerationReason =
   | 'logout'
   | 'session-invalidation';
 
-export type WorkspaceAuthorityCapture = Readonly<{
+type WorkspaceAuthorityCapture = Readonly<{
   generation: number;
   organizationId: number | null;
 }>;
@@ -39,7 +39,7 @@ export function advanceWorkspaceGeneration(_reason: WorkspaceGenerationReason): 
   return workspaceGeneration;
 }
 
-export function subscribeWorkspaceGeneration(listener: () => void): () => void {
+function subscribeWorkspaceGeneration(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
 }

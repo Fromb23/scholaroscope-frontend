@@ -1,35 +1,8 @@
 import assert from 'node:assert/strict';
-import { Buffer } from 'node:buffer';
-import { readFile } from 'node:fs/promises';
-import path from 'node:path';
-import test from 'node:test';
+import { test } from 'vitest';
+import * as subject from './catalogStatus';
 
-import ts from 'typescript';
-
-const modulePath = path.resolve(
-    process.cwd(),
-    'app/plugins/cbc/lib/catalogStatus.ts',
-);
-
-let modulePromise;
-
-async function loadCatalogStatusModule() {
-    if (!modulePromise) {
-        modulePromise = readFile(modulePath, 'utf8').then(source => {
-            const transpiled = ts.transpileModule(source, {
-                compilerOptions: {
-                    module: ts.ModuleKind.ESNext,
-                    target: ts.ScriptTarget.ES2020,
-                },
-                fileName: modulePath,
-            });
-            const encoded = Buffer.from(transpiled.outputText).toString('base64');
-            return import(`data:text/javascript;base64,${encoded}`);
-        });
-    }
-
-    return modulePromise;
-}
+async function loadCatalogStatusModule() { return subject; }
 
 test('modal status helper never resolves all registered for 0/0 sub-strands', async () => {
     const { resolveCBCCatalogBadge } = await loadCatalogStatusModule();

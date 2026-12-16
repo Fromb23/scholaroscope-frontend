@@ -1,5 +1,7 @@
 'use client';
 
+import { teachingContextLabel } from '@/app/core/lib/academicScope';
+import { useAcademicOptionScope } from '@/app/core/hooks/useAcademicOptionScope';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { parseAppDestination } from '@/app/core/auth/navigation';
@@ -16,7 +18,7 @@ import { AssessmentPolicyPreviewCard } from '@/app/core/components/assessments/A
 import { assessmentAPI } from '@/app/core/api/assessments';
 import { useCreateAssessmentForm, useRubricScales } from '@/app/core/hooks/useAssessments';
 import { getAssessmentObjectiveProvider } from '@/app/core/registry/assessmentObjectiveProviders';
-import { useCurricula, useTerms } from '@/app/core/hooks/useAcademic';
+import { useAcademicLifecycleContext, useCurricula, useTerms } from '@/app/core/hooks/useAcademic';
 import { useCohorts, useCohortSubjects } from '@/app/core/hooks/useCohorts';
 import { useInstructorCohortAccess } from '@/app/core/hooks/useInstructorCohortAccess';
 import { useAcademicTodayMode } from '@/app/core/hooks/useAcademicTodayMode';
@@ -62,7 +64,7 @@ export function CreateAssessmentPage() {
     const searchParams = useSearchParams();
     const { activeOperatingContext, capabilities, user } = useAuth();
     const { data: todayMode } = useAcademicTodayMode({ enabled: Boolean(user) });
-    const instructorAccess = useInstructorCohortAccess();
+    const instructorAccess = useInstructorCohortAccess({ scope: 'current' });
     const { curricula } = useCurricula();
     const isTeachingActor = instructorAccess.isTeachingActor;
     const managementAssessmentAuthor = activeOperatingContext === 'WORKSPACE_MANAGEMENT'
@@ -71,11 +73,6 @@ export function CreateAssessmentPage() {
             || hasPermission(capabilities, 'assessments.create')
             || hasPermission(capabilities, 'assessments.manage')
         );
-    const newWorkEligibility = todayMode?.action_eligibility?.create_new_work;
-    const newWorkUnavailable = (newWorkEligibility?.allowed ?? todayMode?.allows_new_teaching ?? true) === false;
-    const newWorkUnavailableReason = newWorkEligibility?.reason
-        ?? (todayMode?.allows_new_teaching === false ? todayMode.message : null)
-        ?? 'New assessment work is not available right now.';
     const [policyGuidance, setPolicyGuidance] = useState<AcademicPolicyBrief | null>(null);
     const [policyGuidanceLoading, setPolicyGuidanceLoading] = useState(false);
     const [policyGuidanceError, setPolicyGuidanceError] = useState<string | null>(null);
@@ -87,13 +84,15 @@ export function CreateAssessmentPage() {
             .filter((assignment) => (
                 typeof assignment.cohort_subject_id === 'number'
                 && assignment.subject_offering_status !== 'DROPPED_HISTORICAL'
+                    && assignment.is_current_year
+                    && assignment.year_readiness?.operationally_ready !== false
             ))
             .map((assignment) => ({
                 id: assignment.cohort_subject_id as number,
                 cohort_id: assignment.cohort_id,
                 cohort_name: assignment.cohort_name,
                 cohort_label: `${assignment.cohort_name} — ${assignment.level ?? assignment.academic_year ?? ''}`.trim(),
-                subject_label: `${assignment.subject_code ?? assignment.subject_name} — ${assignment.subject_name}`,
+                subject_label: teachingContextLabel(assignment),
                 curriculum_id: assignment.curriculum_id ?? null,
                 curriculum_type: assignment.curriculum_type ?? null,
             }));
@@ -132,7 +131,13 @@ export function CreateAssessmentPage() {
     });
 
     const { terms } = useTerms();
-    const { cohorts } = useCohorts();
+    const selectedContext = useAcademicLifecycleContext({ cohortSubjectId: form.cohort_subject || undefined });
+    const newWorkEligibility = todayMode?.action_eligibility?.create_new_work;
+    const newWorkUnavailable = selectedContext.data?.readiness?.operationally_ready === false || (newWorkEligibility?.allowed ?? todayMode?.allows_new_teaching ?? true) === false;
+    const newWorkUnavailableReason = (selectedContext.data?.readiness?.operationally_ready === false ? selectedContext.data.message : null) ?? newWorkEligibility?.reason
+        ?? (todayMode?.allows_new_teaching === false ? todayMode.message : null)
+        ?? 'New assessment work is not available right now.';
+    const { cohorts } = useCohorts(useAcademicOptionScope('teaching'));
     const { subjects } = useCohortSubjects(selectedCohortId || undefined);
     const { rubricScales } = useRubricScales(undefined, {
         enabled: form.evaluation_type === 'RUBRIC',

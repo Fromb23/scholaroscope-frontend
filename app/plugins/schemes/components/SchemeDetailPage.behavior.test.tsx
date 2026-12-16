@@ -1,0 +1,569 @@
+import { createElement } from 'react';
+import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import { beforeEach, expect, it, vi } from 'vitest';
+import { SchemeDetailPage } from './SchemeDetailPage';
+import type { SchemeGenerationJob } from '@/app/core/types/schemes';
+const state = vi.hoisted(() => ({
+  query: new URLSearchParams('application=22&week=7'),
+  push: vi.fn(),
+  updateEntry: vi.fn(),
+  updateWeek: vi.fn(),
+  refetch: vi.fn(),
+  teaching: {
+    job: null as SchemeGenerationJob | null,
+    error: null as string | null,
+    generate: vi.fn(),
+    submitting: false,
+    hasPendingOperation: false,
+    recover: vi.fn(),
+  },
+  id: '3',
+  generation: 1,
+  loading: false,
+  scheme: {} as Record<string, unknown>,
+  weeks: [
+    { id: 7, week_number: 1, week_type: 'TEACHING', label: '', notes: '', affects_learning: true },
+    { id: 8, week_number: 2, week_type: 'TEACHING' },
+  ],
+}));
+vi.mock('next/navigation', () => ({
+  useParams: () => ({ id: state.id }),
+  usePathname: () => `/schemes/${state.id}`,
+  useSearchParams: () => state.query,
+  useRouter: () => ({ push: state.push }),
+}));
+vi.mock('next/link', () => ({ default: (props: object) => createElement('a', props) }));
+vi.mock('@/app/context/AuthContext', () => ({
+  useAuth: () => ({ user: { id: 1 }, activeOrg: { id: 1 }, workspaceGeneration: state.generation }),
+}));
+import { PageTitleProvider } from '@/app/core/pageIdentity/PageTitleProvider';
+vi.mock('@/app/core/components/assistant/useAssistantPageContext', () => ({
+  useAssistantPageContext: vi.fn(),
+}));
+vi.mock('@/app/core/drafts/classroomDraft', () => ({
+  useClassroomDraft: () => ({
+    storageState: 'ready',
+    payload: { rows: {} },
+    updatePayload: vi.fn(),
+  }),
+}));
+vi.mock('@/app/core/hooks/useSchemes', () => ({
+  useSchemeDetail: () => ({
+    loading: state.loading,
+    scheme: state.scheme,
+    weeks: state.weeks,
+    refetch: state.refetch,
+    updateEntry: state.updateEntry,
+    updateWeek: state.updateWeek,
+  }),
+  useSchemeLifecycle: () => ({ hasPendingOperation: false, submit: vi.fn(), resolvePendingOperation: vi.fn() }),
+  useSchemeSharing: () => ({ targets: {} }),
+  useSchemeTeachingDetails: () => state.teaching,
+}));
+vi.mock('@/app/components/ui/Modal', () => ({ default: () => null }));
+vi.mock('@/app/components/ui/ActionMenu', () => ({
+  ActionMenu: ({ items }: { items: Array<{ label: string; onSelect?: () => void }> }) =>
+    createElement(
+      'div',
+      {},
+      items.map((item) =>
+        createElement('button', { key: item.label, onClick: item.onSelect }, item.label),
+      ),
+    ),
+}));
+vi.mock('./SchemeReviewPanel', () => ({
+  SchemeReviewPanel: ({ mode }: { mode: string }) => createElement('aside', {}, mode),
+}));
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+beforeEach(() => {
+  vi.stubGlobal('document', {
+    documentElement: { style: { setProperty: vi.fn(), removeProperty: vi.fn() } },
+  });
+  state.id = '3';
+  state.generation = 1;
+  state.loading = false;
+  state.query = new URLSearchParams('application=22&week=7');
+  state.push.mockClear();
+  state.refetch.mockClear();
+  state.updateEntry.mockReset();
+  state.updateWeek.mockReset();
+  state.teaching.job = null;
+  state.teaching.error = null;
+  state.teaching.hasPendingOperation = false;
+  state.teaching.recover.mockClear();
+  state.teaching.generate.mockClear();
+  vi.stubGlobal('window', { confirm: vi.fn(() => true) });
+  state.scheme = {
+    id: 3,
+    title: 'Full saved scheme title for a very long curriculum topic',
+    status_display: 'Generated',
+    can_edit: true,
+    applications: [
+      { id: 22, cohort_subject: 99, cohort_name: 'Class A', status: 'ACTIVE' },
+      { id: 23, cohort_subject: 100, cohort_name: 'Class B', status: 'ACTIVE' },
+    ],
+    calendar_weeks: [{ id: 7, is_current: true, can_prepare: true }],
+    entries: [
+      {
+        id: 12,
+        scheme: 3,
+        week: 7,
+        lesson: 1,
+        sub_strand: 'Fractions',
+        learning_experiences: '',
+        key_inquiry_questions: '',
+        learning_resources: '',
+        assessment_methods: '',
+        reflection: '',
+        preparation: { state: 'available', lesson_plan: null },
+      },
+      { id: 13, week: 8, lesson: 1, sub_strand: 'Next week only' },
+    ],
+  };
+});
+it('renders the full title, selected week, one canonical action and no initial review surface', async () => {
+  let view!: ReactTestRenderer;
+  await act(async () => {
+    view = create(createElement(SchemeDetailPage));
+  });
+  expect(view.root.findAllByType('h1')).toHaveLength(1);
+  expect(view.root.findByType('h1').children).toEqual([state.scheme.title]);
+  expect(view.root.findAllByType('aside')).toHaveLength(0);
+  expect(view.root.findAllByType('textarea')).toHaveLength(0);
+  expect(
+    view.root.findAllByType('button').find((b) => b.props['aria-controls'] === 'entry-12')!.props[
+      'aria-expanded'
+    ],
+  ).toBe(false);
+  expect(
+    view.root.findAllByType('a').filter((a) => a.children.join('') === 'Prepare lesson'),
+  ).toHaveLength(1);
+  expect(JSON.stringify(view.toJSON())).not.toContain('Next week only');
+  const previous = view.root
+    .findAllByType('button')
+    .find((b) => b.props['aria-label'] === 'Previous')!;
+  expect(previous.props.disabled).toBe(true);
+  const next = view.root.findAllByType('button').find((b) => b.props['aria-label'] === 'Next')!;
+  await act(async () => next.props.onClick());
+  expect(state.push.mock.calls[0][0]).toBe('/schemes/3?application=22&week=8');
+  const history = view.root
+    .findAllByType('button')
+    .find((b) => b.children.join('') === 'Version history')!;
+  await act(async () => history.props.onClick());
+  expect(view.root.findByType('aside').children).toEqual(['history']);
+  await act(async () => view.unmount());
+});
+it('restores a requested entry and retains dirty fields after collapse', async () => {
+  state.query.set('entry', '12');
+  let view!: ReactTestRenderer;
+  await act(async () => {
+    view = create(createElement(SchemeDetailPage));
+  });
+  const disclosure = () =>
+    view.root.findAllByType('button').find((b) => b.props['aria-controls'] === 'entry-12')!;
+  expect(disclosure().props['aria-expanded']).toBe(true);
+  expect(view.root.findAllByType('textarea')).toHaveLength(0);
+  await act(async () =>
+    view.root
+      .findAllByType('button')
+      .find((b) => b.children.join('') === 'Edit lesson fields')!
+      .props.onClick(),
+  );
+  const field = view.root.findAllByType('textarea')[0];
+  await act(async () => field.props.onChange({ target: { value: 'Retain my draft' } }));
+  await act(async () => disclosure().props.onClick());
+  expect(disclosure().props['aria-expanded']).toBe(false);
+  expect(
+    disclosure()
+      .findAllByType('span')
+      .some((row) => row.children.join('') === 'Unsaved changes'),
+  ).toBe(true);
+  await act(async () => disclosure().props.onClick());
+  expect(view.root.findAllByType('textarea')[0].props.value).toBe('Retain my draft');
+  await act(async () => view.unmount());
+});
+
+it('switches the selected application while preserving week and return context', async () => {
+  state.query.set('returnTo', '/schemes');
+  let view!: ReactTestRenderer;
+  await act(async () => {
+    view = create(createElement(SchemeDetailPage));
+  });
+  const select = view.root.findAllByType('select').find((row) => row.props.value === '22')!;
+  await act(async () => select.props.onChange({ target: { value: '23' } }));
+  expect(state.push.mock.calls[0][0]).toBe('/schemes/3?application=23&week=7&returnTo=%2Fschemes');
+  state.query = new URLSearchParams('application=23&week=8');
+  await act(async () => view.update(createElement(SchemeDetailPage)));
+  expect(
+    view.root.findAllByType('button').find((row) => row.props['aria-label'] === 'Next')!.props
+      .disabled,
+  ).toBe(true);
+  expect(JSON.stringify(view.toJSON())).toContain('Week 2 lessons');
+  await act(async () => view.unmount());
+});
+it('keeps historical content read only and excludes inapplicable additional entries', async () => {
+  state.scheme.is_historical = true;
+  state.query.set('entry', '12');
+  (state.scheme.entries as object[]).push({
+    id: 90,
+    week: 7,
+    applicable_for_preparation: false,
+    sub_strand: 'Other class additional entry',
+  });
+  let view!: ReactTestRenderer;
+  await act(async () => {
+    view = create(createElement(SchemeDetailPage));
+  });
+  expect(JSON.stringify(view.toJSON())).not.toContain('Other class additional entry');
+  expect(view.root.findAllByType('textarea').every((row) => row.props.disabled)).toBe(true);
+  expect(
+    view.root.findAllByType('button').some((row) => row.children.join('') === 'Save draft fields'),
+  ).toBe(false);
+  expect(
+    view.root
+      .findAllByType('button')
+      .some((row) => row.children.join('').includes('Revise content')),
+  ).toBe(false);
+  await act(async () => view.unmount());
+});
+
+it('submits selected-week and entry enrichment with explicit application and shows progress', async () => {
+  state.scheme.revision = 4;
+  (state.scheme.entries as Array<Record<string, unknown>>)[0].can_enrich_teaching_details = true;
+  state.query.set('entry', '12');
+  let view!: ReactTestRenderer;
+  await act(async () => {
+    view = create(createElement(SchemeDetailPage));
+  });
+  const button = (text: string) =>
+    view.root.findAllByType('button').find((row) => row.children.join('') === text)!;
+  await act(async () => button('Generate missing teaching details').props.onClick());
+  expect(state.teaching.generate).toHaveBeenCalledWith({ week_id: 7, application_id: 22 }, 4);
+  await act(async () => button('Generate missing details').props.onClick());
+  expect(state.teaching.generate).toHaveBeenCalledWith({ entry_id: 12, application_id: 22 }, 4);
+  expect(window.confirm).toHaveBeenCalledTimes(1);
+  state.teaching.job = {
+    job_id: 'job',
+    status: 'PROCESSING',
+    label: 'Generating teaching details',
+    progress_percent: 45,
+    result_payload: {},
+    error_payload: {},
+  } as unknown as SchemeGenerationJob;
+  await act(async () => view.update(createElement(SchemeDetailPage)));
+  expect(JSON.stringify(view.toJSON())).toContain('45%');
+  expect(button('Generate missing teaching details').props.disabled).toBe(true);
+  state.teaching.job = {
+    ...state.teaching.job,
+    status: 'COMPLETED',
+    stage: 'partial',
+    label: 'Teaching details partial',
+    result_payload: { teaching_detail_status: 'partial', detail: 'Retry missing details.' },
+  };
+  await act(async () => view.update(createElement(SchemeDetailPage)));
+  expect(state.refetch).toHaveBeenCalledTimes(1);
+  expect(JSON.stringify(view.toJSON())).toContain('Retry missing details.');
+  expect(button('Retry missing teaching details').props.disabled).toBe(false);
+  await act(async () => view.unmount());
+});
+
+it('saves four editable teaching fields and cancels a later draft without changing reflection', async () => {
+  state.query.set('entry', '12');
+  let view!: ReactTestRenderer;
+  await act(async () => {
+    view = create(createElement(SchemeDetailPage));
+  });
+  const button = (text: string) =>
+    view.root.findAllByType('button').find((row) => row.children.join('') === text)!;
+  await act(async () => button('Edit lesson fields').props.onClick());
+  expect(view.root.findAllByType('textarea')).toHaveLength(4);
+  await act(async () =>
+    view.root
+      .findAllByType('textarea')[0]
+      .props.onChange({ target: { value: 'Teacher activity' } }),
+  );
+  await act(async () => button('Save changes').props.onClick());
+  expect(state.updateEntry).toHaveBeenCalledWith(
+    12,
+    expect.objectContaining({ learning_experiences: 'Teacher activity' }),
+  );
+  expect(state.updateEntry.mock.calls[0][1]).not.toHaveProperty('reflection');
+  await act(async () => button('Cancel').props.onClick());
+  expect(view.root.findAllByType('textarea')).toHaveLength(0);
+  expect(JSON.stringify(view.toJSON())).not.toContain('Scheme details');
+  await act(async () => view.unmount());
+});
+
+it('edits week notes without sending lesson teaching fields or calendar metadata', async () => {
+  let view!: ReactTestRenderer;
+  await act(async () => {
+    view = create(createElement(SchemeDetailPage));
+  });
+  await act(async () =>
+    view.root
+      .findAllByType('button')
+      .find((row) => row.children.some((text) => text === 'Edit week notes'))!
+      .props.onClick(),
+  );
+  const textarea = view.root.findAllByType('textarea')[0];
+  await act(async () => textarea.props.onChange({ target: { value: 'School event notes' } }));
+  await act(async () =>
+    view.root
+      .findAllByType('button')
+      .find((row) => row.children.some((text) => text === 'Save week'))!
+      .props.onClick(),
+  );
+  expect(state.updateWeek).toHaveBeenCalledWith(7, { notes: 'School event notes' });
+  expect(state.updateEntry).not.toHaveBeenCalled();
+  await act(async () => view.unmount());
+});
+
+it('preserves dirty local fields while accepting generated values for untouched fields', async () => {
+  state.query.set('entry', '12');
+  let view!: ReactTestRenderer;
+  await act(async () => {
+    view = create(createElement(SchemeDetailPage));
+  });
+  const button = (text: string) =>
+    view.root.findAllByType('button').find((row) => row.children.join('') === text)!;
+  await act(async () => button('Edit lesson fields').props.onClick());
+  await act(async () =>
+    view.root
+      .findAllByType('textarea')[0]
+      .props.onChange({ target: { value: 'Unsaved teacher activity' } }),
+  );
+  const entry = (state.scheme.entries as Array<Record<string, unknown>>)[0];
+  entry.learning_experiences = 'Generated activity';
+  entry.key_inquiry_questions = 'Generated inquiry';
+  entry.learning_resources = 'Generated resources';
+  entry.assessment_methods = 'Generated assessment';
+  await act(async () => view.update(createElement(SchemeDetailPage)));
+  expect(view.root.findAllByType('textarea').map((field) => field.props.value)).toEqual([
+    'Unsaved teacher activity',
+    'Generated inquiry',
+    'Generated resources',
+    'Generated assessment',
+  ]);
+  await act(async () => button('Save changes').props.onClick());
+  expect(state.updateEntry).toHaveBeenCalledWith(12, {
+    learning_experiences: 'Unsaved teacher activity',
+  });
+  await act(async () => view.unmount());
+});
+
+it('shows safe failure and uncertain-command recovery before allowing a new retry', async () => {
+  state.teaching.error = 'The request could not be confirmed. Recover it before starting another.';
+  state.teaching.hasPendingOperation = true;
+  state.teaching.job = {
+    job_id: 'failed-job',
+    status: 'FAILED',
+    stage: 'failed',
+    label: 'Teaching details failed',
+    result_payload: {},
+    error_payload: { detail: 'The scheme changed. Refresh and retry missing details.' },
+  } as unknown as SchemeGenerationJob;
+  (state.scheme.entries as Array<Record<string, unknown>>)[0].can_enrich_teaching_details = true;
+  let view!: ReactTestRenderer;
+  await act(async () => {
+    view = create(createElement(SchemeDetailPage));
+  });
+  const button = (text: string) =>
+    view.root.findAllByType('button').find((row) => row.children.join('') === text)!;
+  expect(JSON.stringify(view.toJSON())).toContain(
+    'The scheme changed. Refresh and retry missing details.',
+  );
+  expect(button('Retry missing teaching details').props.disabled).toBe(true);
+  await act(async () => button('Recover teaching detail request').props.onClick());
+  expect(state.teaching.recover).toHaveBeenCalledTimes(1);
+  state.teaching.hasPendingOperation = false;
+  await act(async () => view.update(createElement(SchemeDetailPage)));
+  expect(button('Retry missing teaching details').props.disabled).toBe(false);
+  await act(async () => view.unmount());
+});
+
+it('groups duplicate skips by entry and reason and preserves distinct reasons', async () => {
+  state.teaching.job = {
+    job_id: 'j',
+    status: 'COMPLETED',
+    label: 'Complete',
+    result_payload: {
+      detail: 'Entries with delivery records remain unchanged.',
+      skipped: [
+        { entry_id: 12, reason: 'Entries with delivery records remain unchanged.' },
+        { entry_id: 12, reason: 'Entries with delivery records remain unchanged.' },
+        { entry_id: 12, reason: 'Already filled.' },
+      ],
+    },
+    error_payload: {},
+  } as unknown as SchemeGenerationJob;
+  let view!: ReactTestRenderer;
+  await act(async () => {
+    view = create(createElement(SchemeDetailPage));
+  });
+  const notice = view.root.findByProps({ 'aria-label': 'Unchanged lessons' });
+  expect(notice.findAllByType('li')).toHaveLength(2);
+  expect(JSON.stringify(view.toJSON())).not.toContain(
+    'Entries with delivery records remain unchanged.',
+  );
+  expect(JSON.stringify(view.toJSON())).toContain('Already filled.');
+  await act(async () => view.unmount());
+});
+it.each(['', '  \n ', 'Recorded for selected class'])(
+  'shows only nonblank selected reflection: %s',
+  async (reflection) => {
+    state.query.set('entry', '12');
+    (state.scheme.entries as Array<Record<string, unknown>>)[0].reflection = reflection;
+    let view!: ReactTestRenderer;
+    await act(async () => {
+      view = create(createElement(SchemeDetailPage));
+    });
+    expect(view.root.findAllByProps({ 'aria-label': 'Lesson reflection' })).toHaveLength(
+      reflection.trim() ? 1 : 0,
+    );
+    expect(JSON.stringify(view.toJSON()).split('Lesson reflections appear here').length - 1).toBe(
+      1,
+    );
+    if (reflection.trim()) expect(JSON.stringify(view.toJSON())).toContain(reflection);
+    await act(async () => view.unmount());
+  },
+);
+it('keeps the actual title through job states, failed reads and query changes, and fences identity changes', async () => {
+  let view!: ReactTestRenderer;
+  const render = () => createElement(PageTitleProvider, null, createElement(SchemeDetailPage));
+  await act(async () => {
+    view = create(render());
+  });
+  const title = state.scheme.title + ' | Scholaroscope';
+  for (const status of ['QUEUED', 'PROCESSING', 'FAILED', 'COMPLETED']) {
+    state.teaching.job = {
+      job_id: status,
+      status,
+      label: status,
+      result_payload: {},
+      error_payload: {},
+    } as unknown as SchemeGenerationJob;
+    state.loading = true;
+    await act(async () => view.update(render()));
+    expect(document.title).toBe(title);
+  }
+  state.teaching.hasPendingOperation = true;
+  await act(async () => view.update(render()));
+  expect(document.title).toBe(title);
+  state.teaching.hasPendingOperation = false;
+  state.scheme = null as unknown as typeof state.scheme;
+  state.loading = false;
+  state.query = new URLSearchParams('application=23&week=8');
+  await act(async () => view.update(render()));
+  expect(document.title).toBe(title);
+  state.generation++;
+  await act(async () => view.update(render()));
+  expect(document.title).toBe('Scheme of Work | Scholaroscope');
+  state.id = '4';
+  await act(async () => view.update(render()));
+  expect(document.title).toBe('Scheme of Work | Scholaroscope');
+  await act(async () => view.update(createElement(PageTitleProvider, null, createElement('div'))));
+  expect(document.title).not.toBe(title);
+  await act(async () => view.unmount());
+});
+it('current-week navigation preserves the selected application', async () => {
+  state.query.set('week', '8');
+  let view!: ReactTestRenderer;
+  await act(async () => {
+    view = create(createElement(SchemeDetailPage));
+  });
+  expect(
+    view.root.findAllByType('button').find((b) => b.props['aria-label'] === 'Next')!.props.disabled,
+  ).toBe(true);
+  const button = view.root
+    .findAllByType('button')
+    .find((b) => b.children.includes('Go to current week'))!;
+  await act(async () => button.props.onClick());
+  expect(state.push).toHaveBeenCalledWith('/schemes/3?application=22&week=7', { scroll: false });
+  await act(async () => view.unmount());
+});
+it.each(['', 'Teacher reflection'])(
+  'places one footer after stacked content and reflection: %s',
+  async (reflection) => {
+    state.query.set('entry', '12');
+    (state.scheme.entries as Array<Record<string, unknown>>)[0].reflection = reflection;
+    let view!: ReactTestRenderer;
+    await act(async () => {
+      view = create(createElement(SchemeDetailPage));
+    });
+    const button = (text: string) =>
+      view.root.findAllByType('button').find((b) => b.children.join('') === text)!;
+    await act(async () => button('Edit lesson fields').props.onClick());
+    const footer = view.root.findByProps({ 'aria-label': 'Lesson editor actions' });
+    expect(footer.type).toBe('footer');
+    expect(footer.parent!.children.at(-1)).toBe(footer);
+    expect(footer.findAllByType('button').map((b) => b.children.join(''))).toEqual([
+      'Save changes',
+      'Cancel',
+    ]);
+    expect(button('Save changes').props.disabled).toBe(true);
+    expect(button('Close editor')).toBeUndefined();
+    expect(button('Edit lesson fields')).toBeUndefined();
+    const content = footer.parent!.children.at(-2) as typeof footer;
+    expect(content.findAllByType('textarea')).toHaveLength(4);
+    expect(content.findAllByProps({ 'aria-label': 'Lesson reflection' })).toHaveLength(
+      reflection ? 1 : 0,
+    );
+    await act(async () =>
+      view.root
+        .findAllByType('textarea')[0]
+        .props.onChange({ target: { value: 'Draft activity' } }),
+    );
+    expect(button('Save changes').props.disabled).toBe(false);
+    await act(async () => button('Cancel').props.onClick());
+    expect(state.updateEntry).not.toHaveBeenCalled();
+    expect(view.root.findAllByType('footer')).toHaveLength(0);
+    await act(async () => button('Edit lesson fields').props.onClick());
+    expect(view.root.findAllByType('textarea')[0].props.value).toBe('');
+    await act(async () => view.unmount());
+  },
+);
+it('keeps the bottom save action pending and preserves the draft after a rejected save', async () => {
+  state.query.set('entry', '12');
+  let reject!: (error: Error) => void;
+  state.updateEntry.mockReturnValue(
+    new Promise((_, fail) => {
+      reject = fail;
+    }),
+  );
+  let view!: ReactTestRenderer;
+  await act(async () => {
+    view = create(createElement(SchemeDetailPage));
+  });
+  const button = (label: string) =>
+    view.root.findAllByType('button').find((row) => row.children.join('') === label)!;
+  await act(async () => button('Edit lesson fields').props.onClick());
+  await act(async () =>
+    view.root
+      .findAllByType('textarea')[0]
+      .props.onChange({ target: { value: 'Keep after conflict' } }),
+  );
+  let saving!: Promise<void>;
+  await act(async () => {
+    saving = button('Save changes').props.onClick();
+  });
+  const footer = view.root.findByProps({ 'aria-label': 'Lesson editor actions' });
+  expect(footer.findAllByType('button')[0].children).toEqual(['Saving...']);
+  expect(footer.findAllByType('button')[0].props.disabled).toBe(true);
+  await act(async () => {
+    reject(new Error('Revision changed'));
+    await saving;
+  });
+  expect(view.root.findAllByType('textarea')[0].props.value).toBe('Keep after conflict');
+  expect(button('Save changes').props.disabled).toBe(false);
+  await act(async () => view.unmount());
+});
+
+it('shows unallocated time and a canonical Assign content action', async () => {
+  state.scheme.entries = [{ id: 12, scheme: 3, week: 7, lesson: 1,
+    curriculum_metadata: { flexible: true }, preparation: { state: 'available', lesson_plan: null } }];
+  let view!: ReactTestRenderer;
+  await act(async () => { view = create(createElement(SchemeDetailPage)); });
+  expect(JSON.stringify(view.toJSON())).toContain('Unallocated teaching time');
+  expect(view.root.findAllByType('a').filter((link) => link.children.join('') === 'Assign content')).toHaveLength(1);
+  await act(async () => view.unmount());
+});

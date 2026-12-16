@@ -378,3 +378,29 @@ describe('create scheme default title', () => {
     expect(source).toContain('setTitleTouched(true)');
   });
 });
+
+describe('teaching context and participation are independent', () => {
+  it.each([
+    [{ hasSelectedStreams: false }, 'Choose at least one eligible participating stream.'],
+    [{ participationLoading: true }, 'Checking stream eligibility. Please wait.'],
+    [{ participationError: 'offline' }, 'Stream eligibility could not be loaded. Retry eligibility.'],
+    [{ hasEligibleStreams: false }, 'No eligible participating streams are available. Review the stream reasons.'],
+  ])('reports a stream problem without a missing class error', (state, message) => {
+    expect(validateCreateSchemeStep({ ...validStepInput, ...state })).toMatchObject({ valid: false, target: 'streams', message });
+  });
+  it('advances with a resolved class and eligible selection', () => {
+    expect(validateCreateSchemeStep({ ...validStepInput, hasEligibleStreams: true, hasSelectedStreams: true })).toEqual({ valid: true });
+  });
+});
+
+
+describe('rejected stream visibility', () => {
+  it('keeps every backend candidate visible with reasons and permitted recovery', () => {
+    expect(source).toContain('compatibleApplicationOptions.map((option) =>');
+    expect(source).toContain('option.reason');
+    expect(source).toContain('option.action_key');
+    expect(source).toContain('compatibleApplicationOptions.length > 0 && !compatibleApplicationOptions.some');
+    expect(source).toContain('No matching streams were found for this class subject and term.');
+    expect(source).toContain('Ask your administrator to assign the scheme teacher to this stream.');
+  });
+});

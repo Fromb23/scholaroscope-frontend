@@ -6,7 +6,7 @@
 
 'use client';
 
-import { createContext, useContext, ReactNode } from 'react';
+import { createContext,useContext } from 'react';
 import { useAuth } from '@/app/context/AuthContext';
 import { resolveScopedOrganizationId } from '@/app/core/lib/organizationScope';
 
@@ -17,19 +17,7 @@ interface OrganizationContextType {
 // Create context with default null value
 const OrganizationContext = createContext<OrganizationContextType | undefined>(undefined);
 
-export function OrganizationProvider({
-    children,
-    organizationId,
-}: {
-    children: ReactNode;
-    organizationId: number | null;
-}) {
-    return (
-        <OrganizationContext.Provider value={{ organizationId }}>
-            {children}
-        </OrganizationContext.Provider>
-    );
-}
+
 
 export function useOrganizationContext() {
     const context = useContext(OrganizationContext);

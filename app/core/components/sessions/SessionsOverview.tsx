@@ -1,5 +1,6 @@
 'use client';
 
+import { useAcademicOptionScope } from '@/app/core/hooks/useAcademicOptionScope';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -522,7 +523,7 @@ function SessionWorkspaceView() {
         enabled: !hierarchyMode && !termsLoading && selectedTerm !== undefined,
     });
     const { sessions: todaySessions } = useTodaySessions({ enabled: !hierarchyMode });
-    const { cohorts } = useCohorts();
+    const { cohorts } = useCohorts(useAcademicOptionScope('browse'));
     const canPlanLesson = useMemo(
         () => curricula.some((curriculum) => canCreateCurriculumWork(curriculum)),
         [curricula]
@@ -1677,7 +1678,7 @@ function CohortSessionsView({
     const createNewWorkBlockedReason = (!selectedTermAcceptsNewWork ? 'This academic term is read-only for new session work.' : null)
         ?? todayMode?.action_eligibility?.create_new_work.reason
         ?? (todayMode?.allows_new_teaching === false ? todayMode.message : null);
-    const { cohorts } = useCohorts();
+    const { cohorts } = useCohorts(useAcademicOptionScope('browse'));
     const canPlanLesson = useMemo(
         () => curricula.some((curriculum) => canCreateCurriculumWork(curriculum)),
         [curricula]

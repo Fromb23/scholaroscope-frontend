@@ -1,11 +1,11 @@
 import type { ComponentType } from 'react';
 
-export interface CohortDetailCardContext {
+interface CohortDetailCardContext {
     cohortId: number;
     curriculumType: string | null | undefined;
 }
 
-export interface CohortDetailCardExtension {
+interface CohortDetailCardExtension {
     key: string;
     priority?: number;
     supports: (context: CohortDetailCardContext) => boolean;

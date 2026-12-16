@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useSemanticPageTitle } from '@/app/core/pageIdentity/PageTitleProvider';
 import { useMemo } from 'react';
 import { useParams, useSearchParams } from 'next/navigation';
 import { Target } from 'lucide-react';
@@ -26,10 +27,13 @@ export function CBCSessionOutcomesPage() {
   const searchParams = useSearchParams();
   const sessionId = Number(raw);
   const page = useSessionOutcomes(sessionId);
+  const readOnly = page.session?.status !== 'IN_PROGRESS' || page.session?.viewer_actions?.can_advance_teaching_record !== true;
+  useSemanticPageTitle(page.session?.title?.trim() || 'Recorded evidence');
   const returnTo = parseAppDestination(searchParams.get('returnTo'));
   const addOutcomesHref = `/cbc/teaching/sessions/${sessionId}/outcomes/add`;
   const learnersHref = `/cbc/teaching/sessions/${sessionId}/learners`;
-  const lessonHref = page.session?.id ? `/sessions/${page.session.id}` : '/cbc/teaching/sessions';
+  const lessonHref = returnTo || `/sessions/${sessionId}`;
+  const parentHref = `/cbc/teaching/sessions/${sessionId}/outcomes?returnTo=${encodeURIComponent(lessonHref)}`;
   const assistantContext = useMemo(
     () => ({
       pageKey: 'cbc_session_outcomes',
@@ -56,7 +60,7 @@ export function CBCSessionOutcomesPage() {
           type: 'navigate' as const,
           href: '/cbc/teaching/sessions',
         },
-        {
+        ...(!readOnly ? [{
           label: 'Add taught outcomes',
           type: 'navigate' as const,
           href: addOutcomesHref,
@@ -65,16 +69,16 @@ export function CBCSessionOutcomesPage() {
           label: 'Record learner evidence',
           type: 'navigate' as const,
           href: learnersHref,
-        },
+        }] : []),
       ],
       nextSafeAction:
-        page.links.length === 0
+        !readOnly && page.links.length === 0
           ? {
               label: 'Add taught outcomes',
               type: 'navigate' as const,
               href: addOutcomesHref,
             }
-          : page.progress === 100
+          : !readOnly && page.progress === 100
             ? {
                 label: 'Record learner evidence',
                 type: 'navigate' as const,
@@ -88,6 +92,7 @@ export function CBCSessionOutcomesPage() {
           : undefined,
     }),
     [
+      readOnly,
       addOutcomesHref,
       learnersHref,
       page.links.length,
@@ -135,7 +140,7 @@ export function CBCSessionOutcomesPage() {
           { label: 'Teaching', href: '/cbc/teaching' },
           { label: 'Lessons', href: '/cbc/teaching/sessions' },
           {
-            label: page.session.subject_name ?? 'Lesson',
+            label: 'Lesson',
             href: `/cbc/teaching/sessions/${sessionId}/outcomes`,
           },
           { label: 'What Was Taught' },
@@ -207,13 +212,14 @@ export function CBCSessionOutcomesPage() {
             No learning goals match this view
           </div>
         ) : (
-          <div className="space-y-3 mt-4">
+          <div className="mt-4">
             {page.filteredLinks.map((link) => (
               <OutcomeRow
                 key={link.id}
                 link={link}
                 sessionId={sessionId}
-                returnTo={returnTo}
+                returnTo={parentHref}
+                readOnly={readOnly}
                 editingNotes={page.editingNotes}
                 notesValue={page.notesValue}
                 markCoveredPending={page.markCoveredPending}

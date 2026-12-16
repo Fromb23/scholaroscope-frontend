@@ -20,6 +20,7 @@ const EVALUATION_LABELS: Record<EvaluationType, string> = {
 };
 
 interface Props {
+    readOnly?: boolean;
     learner: SessionLearner;
     evidence: EvidenceRecord[];
     isAdding: boolean;
@@ -38,6 +39,7 @@ interface Props {
 }
 
 export function LearnerEvidenceRow({
+    readOnly = false,
     learner, evidence, isAdding, isHighlighted,
     evalType, numericScore, narrative, formError, createPending,
     onStartAdding, onEvalTypeChange, onNumericScoreChange,
@@ -46,10 +48,7 @@ export function LearnerEvidenceRow({
     const hasEvidence = evidence.length > 0;
 
     return (
-        <div className={`border rounded-xl overflow-hidden transition-all ${isHighlighted ? 'border-blue-500 shadow-md' :
-            hasEvidence ? 'border-emerald-300/70 bg-emerald-500/5' :
-                'theme-border theme-surface-muted'
-            }`}>
+        <div className={`py-3 ${isHighlighted ? 'border-l-2 border-blue-500 pl-3' : ''}`}>
             <div className="theme-surface flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-center gap-4 flex-1 min-w-0">
                     <div className={`w-2.5 h-2.5 rounded-full shrink-0 ${hasEvidence ? 'bg-emerald-500' : 'bg-slate-400'
@@ -67,7 +66,7 @@ export function LearnerEvidenceRow({
                             {evidence.length} observation{evidence.length !== 1 ? 's' : ''}
                         </Badge>
                     )}
-                    {!isAdding && (
+                    {!readOnly && !isAdding && (
                         <Button
                             variant={hasEvidence ? 'ghost' : 'secondary'}
                             size="sm"
@@ -80,11 +79,11 @@ export function LearnerEvidenceRow({
                 </div>
             </div>
 
-            {hasEvidence && !isAdding && (
+            {hasEvidence && (readOnly || !isAdding) && (
                 <div className="theme-surface border-t px-4 pb-3 theme-border">
                     <div className="space-y-2 pt-2">
                         {evidence.map(ev => (
-                            <div key={ev.id} className="theme-card-muted rounded-lg p-3 text-sm">
+                            <div key={ev.id} className="py-2 text-sm">
                                 <div className="mb-1 flex items-center gap-2">
                                     <Badge variant="blue" size="sm">{EVALUATION_LABELS[ev.evaluation_type]}</Badge>
                                     <span className="text-xs theme-muted">
@@ -101,7 +100,7 @@ export function LearnerEvidenceRow({
                 </div>
             )}
 
-            {isAdding && (
+            {!readOnly && isAdding && (
                 <div className="border-t border-blue-500/20 bg-blue-500/10 p-4">
                     <h4 className="mb-3 flex items-center gap-2 font-semibold theme-text">
                         <FileText className="h-4 w-4 text-blue-600" />

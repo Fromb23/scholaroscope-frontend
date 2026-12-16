@@ -3,9 +3,9 @@ import type {
   SubjectOfferingCatalogStatus,
 } from '@/app/core/types/academic';
 
-export type CatalogBadgeVariant = 'success' | 'warning' | 'danger' | 'default' | 'info';
+type CatalogBadgeVariant = 'success' | 'warning' | 'danger' | 'default' | 'info';
 
-export interface CatalogSubjectGroup {
+interface CatalogSubjectGroup {
   key: string;
   level: string;
   rows: SubjectCatalogItem[];
@@ -115,7 +115,7 @@ export function canReoffer(item: SubjectCatalogItem): boolean {
   return Boolean(item.metadata?.can_reoffer ?? getCatalogStatus(item) === 'DROPPED_HISTORICAL');
 }
 
-export function compareCatalogLevels(left: string, right: string): number {
+function compareCatalogLevels(left: string, right: string): number {
   const normalize = (value: string) => value.trim().toLowerCase().replace(/[^a-z0-9]+/g, '');
   const rank = (value: string): [number, number | string] => {
     const normalized = normalize(value);

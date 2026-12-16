@@ -1,19 +1,19 @@
-export interface PageIdentityDescriptor {
+interface PageIdentityDescriptor {
   pageKind: string;
   displayLabel: string;
   parentSection?: string;
   fallbackLabel?: string;
 }
 
-export interface PageIdentityRoute {
+interface PageIdentityRoute {
   pattern: RegExp;
   descriptor: PageIdentityDescriptor;
 }
 
 const pluginRoutes: PageIdentityRoute[] = [];
 
-export const ROOT_TITLE = 'Scholaroscope';
-export const TITLE_TEMPLATE = '%s | Scholaroscope';
+const ROOT_TITLE = 'Scholaroscope';
+
 
 export function formatDocumentTitle(label?: string | null): string {
   const cleanLabel = (label ?? '').trim();

@@ -5,7 +5,7 @@ import {
   isTeachingActorView,
 } from '@/app/core/lib/workspaces';
 
-export type ReportSurface = 'institution' | 'freelance' | 'instructor' | 'none';
+type ReportSurface = 'institution' | 'freelance' | 'instructor' | 'none';
 
 function hasReportViewAuthority(capabilities?: WorkspaceCapabilities | null): boolean {
   const permissionKeys = capabilities?.authorization?.permission_keys ?? [];

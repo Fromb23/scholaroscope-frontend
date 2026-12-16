@@ -4,56 +4,55 @@
 
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation,useQuery,useQueryClient } from '@tanstack/react-query';
 import {
-  assessmentAPI,
-  browserAPI,
-  catalogueAssessmentComponentAPI,
-  catalogueContentAreaAPI,
-  catalogueEntryOptionAPI,
-  catalogueFrameworkAPI,
-  catalogueObjectiveAPI,
-  catalogueProgrammeAPI,
-  catalogueStrandAPI,
-  catalogueSubjectProfileAPI,
-  catalogueSubstrandAPI,
-  catalogueSyllabusAPI,
-  cohortSubjectAPI,
-  installationAPI,
-  inspectionFrameworkAPI,
-  inspectionSyllabusAPI,
-  offeringAPI,
-  programmeAPI,
-  progressAPI,
-  subjectAPI,
-  unitAPI,
+assessmentAPI,
+browserAPI,
+catalogueAssessmentComponentAPI,
+catalogueContentAreaAPI,
+catalogueEntryOptionAPI,
+catalogueFrameworkAPI,
+catalogueObjectiveAPI,
+catalogueProgrammeAPI,
+catalogueStrandAPI,
+catalogueSubjectProfileAPI,
+catalogueSubstrandAPI,
+catalogueSyllabusAPI,
+cohortSubjectAPI,
+installationAPI,
+inspectionFrameworkAPI,
+inspectionSyllabusAPI,
+offeringAPI,
+programmeAPI,
+progressAPI,
+subjectAPI,
+unitAPI,
 } from './api';
 import { queryKeys } from './queryKeys';
 import type {
-  CambridgeCatalogueAssessmentComponent,
-  CambridgeCatalogueAssessmentComponentCreatePayload,
-  CambridgeCatalogueEntryOptionPayload,
-  CambridgeCatalogueFramework,
-  CambridgeCatalogueFrameworkCreatePayload,
-  CambridgeCatalogueLearningObjective,
-  CambridgeCatalogueLearningObjectiveCreatePayload,
-  CambridgeCatalogueListFilter,
-  CambridgeCatalogueProgramme,
-  CambridgeCatalogueProgrammeCreatePayload,
-  CambridgeCatalogueStrand,
-  CambridgeCatalogueStrandCreatePayload,
-  CambridgeCatalogueSubjectProfile,
-  CambridgeCatalogueSubjectProfileCreatePayload,
-  CambridgeCatalogueSubstrand,
-  CambridgeCatalogueSubstrandCreatePayload,
-  CambridgeCatalogueSyllabus,
-  CambridgeCatalogueSyllabusCreatePayload,
-  CambridgeCatalogueSyllabusContentArea,
-  CambridgeCatalogueSyllabusContentAreaCreatePayload,
-  CambridgeSubjectOffering,
-  CambridgeSubjectOfferingCreatePayload,
-  CambridgeSubjectOfferingUpdatePayload,
-  CambridgeRenameSubjectPayload,
+CambridgeCatalogueAssessmentComponent,
+CambridgeCatalogueAssessmentComponentCreatePayload,
+CambridgeCatalogueEntryOptionPayload,
+CambridgeCatalogueFramework,
+CambridgeCatalogueFrameworkCreatePayload,
+CambridgeCatalogueLearningObjective,
+CambridgeCatalogueLearningObjectiveCreatePayload,
+CambridgeCatalogueListFilter,
+CambridgeCatalogueProgramme,
+CambridgeCatalogueProgrammeCreatePayload,
+CambridgeCatalogueStrand,
+CambridgeCatalogueStrandCreatePayload,
+CambridgeCatalogueSubjectProfile,
+CambridgeCatalogueSubjectProfileCreatePayload,
+CambridgeCatalogueSubstrand,
+CambridgeCatalogueSubstrandCreatePayload,
+CambridgeCatalogueSyllabus,
+CambridgeCatalogueSyllabusCreatePayload,
+CambridgeCatalogueSyllabusContentArea,
+CambridgeCatalogueSyllabusContentAreaCreatePayload,
+CambridgeSubjectOffering,
+CambridgeSubjectOfferingCreatePayload,
+CambridgeSubjectOfferingUpdatePayload
 } from './types';
 
 function invalidateInstallationSurface(qc: ReturnType<typeof useQueryClient>) {
@@ -150,12 +149,7 @@ export function useDisableCambridgeProgramme() {
   });
 }
 
-export function useCambridgeSubjects() {
-  return useQuery({
-    queryKey: queryKeys.subjects.list,
-    queryFn: () => subjectAPI.list(),
-  });
-}
+
 
 export function useCambridgeSubject(id: number | null) {
   return useQuery({
@@ -250,42 +244,11 @@ export function useDeactivateCambridgeCohortSubject() {
   });
 }
 
-export function useEnableCambridgeSubject() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (id: number) => subjectAPI.enable(id),
-    onSuccess: (updatedSubject) => {
-      qc.invalidateQueries({ queryKey: queryKeys.subjects.list });
-      qc.invalidateQueries({ queryKey: queryKeys.subjects.detail(updatedSubject.id) });
-      invalidateInstallationSurface(qc);
-    },
-  });
-}
 
-export function useDisableCambridgeSubject() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (id: number) => subjectAPI.disable(id),
-    onSuccess: (_, subjectId) => {
-      qc.invalidateQueries({ queryKey: queryKeys.subjects.list });
-      qc.invalidateQueries({ queryKey: queryKeys.subjects.detail(subjectId) });
-      invalidateInstallationSurface(qc);
-    },
-  });
-}
 
-export function useRenameCambridgeSubject() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: ({ id, payload }: { id: number; payload: CambridgeRenameSubjectPayload }) =>
-      subjectAPI.rename(id, payload),
-    onSuccess: (updatedSubject) => {
-      qc.invalidateQueries({ queryKey: queryKeys.subjects.list });
-      qc.invalidateQueries({ queryKey: queryKeys.subjects.detail(updatedSubject.id) });
-      qc.invalidateQueries({ queryKey: queryKeys.browser.list });
-    },
-  });
-}
+
+
+
 
 export function useCambridgeBrowserSubjects() {
   return useQuery({
@@ -643,13 +606,7 @@ export function useCatalogueObjectives(filter?: CambridgeCatalogueListFilter) {
   });
 }
 
-export function useCatalogueObjective(id: number | null) {
-  return useQuery({
-    queryKey: queryKeys.catalogue.objectives.detail(id ?? 0),
-    queryFn: () => catalogueObjectiveAPI.getById(id as number),
-    enabled: typeof id === 'number' && id > 0,
-  });
-}
+
 
 export function useCreateCatalogueObjective() {
   const qc = useQueryClient();

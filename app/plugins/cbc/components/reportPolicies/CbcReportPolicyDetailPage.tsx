@@ -1,5 +1,6 @@
 'use client';
 
+import { useAcademicOptionScope } from '@/app/core/hooks/useAcademicOptionScope';
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -50,7 +51,7 @@ export function CbcReportPolicyDetailPage() {
         Number.isFinite(policyId) ? policyId : null,
         { enabled: canManagePolicies && !authLoading },
     );
-    const { cohorts } = useCohorts();
+    const { cohorts } = useCohorts(useAcademicOptionScope('setup'));
     const cohortIds = useMemo(() => cohorts.map((cohort) => cohort.id), [cohorts]);
     const { subjects: cohortSubjects } = useCohortSubjectsByCohorts(cohortIds);
     const { terms } = useTerms();

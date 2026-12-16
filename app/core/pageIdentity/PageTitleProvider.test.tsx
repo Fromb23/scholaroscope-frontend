@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PageTitleProvider, useSemanticPageTitle } from './PageTitleProvider';
 
-(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean })
-  .IS_REACT_ACT_ENVIRONMENT = true;
+(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
+  true;
 
 const navigationState = vi.hoisted(() => ({
   pathname: '/projects/definitions/7',
@@ -113,4 +113,37 @@ describe('PageTitleProvider override lifecycle', () => {
     });
     expect(document.title).toBe('Projects | Scholaroscope');
   });
+});
+
+it('restores semantic titles after metadata replacement and disconnects on departure', async () => {
+  let notify!: () => void;
+  const disconnect = vi.fn();
+  vi.stubGlobal('document', { title: '', head: {} });
+  vi.stubGlobal(
+    'MutationObserver',
+    class {
+      constructor(callback: () => void) {
+        notify = callback;
+      }
+      observe() {}
+      disconnect = disconnect;
+    },
+  );
+  let renderer!: ReactTestRenderer;
+  await act(async () => {
+    renderer = create(
+      createElement(PageTitleProvider, null, createElement(TitledPage, { title: 'Fractions' })),
+    );
+  });
+  document.title = 'Scholaroscope';
+  await act(async () => notify());
+  expect(document.title).toBe('Fractions | Scholaroscope');
+  navigationState.pathname = '/assignments';
+  await act(async () =>
+    renderer.update(createElement(PageTitleProvider, null, createElement('div'))),
+  );
+  expect(document.title).toBe('Assignments | Scholaroscope');
+  expect(disconnect).toHaveBeenCalled();
+  await act(async () => renderer.unmount());
+  vi.unstubAllGlobals();
 });

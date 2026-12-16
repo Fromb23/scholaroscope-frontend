@@ -15,6 +15,7 @@ const FIELD_LABELS: Record<string, string> = {
   term: 'Term',
   academic_year: 'Academic year',
   curriculum: 'Curriculum',
+  curriculum_scope: 'Curriculum scope',
   start_date: 'Start date',
   end_date: 'End date',
   is_current: 'Current academic year',

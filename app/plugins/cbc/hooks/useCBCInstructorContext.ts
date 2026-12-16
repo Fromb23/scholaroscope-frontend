@@ -1,5 +1,6 @@
 'use client';
 
+import { useAcademicOptionScope } from '@/app/core/hooks/useAcademicOptionScope';
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/app/context/AuthContext';
@@ -58,19 +59,20 @@ function uniqueSortedIds(values: number[]) {
         .sort((left, right) => left - right);
 }
 
-export function useCBCInstructorContext(selectedCurriculumId: number | null) {
-    const { user, activeOrg, activeOperatingContext, capabilities } = useAuth();
+function useCBCInstructorContext(selectedCurriculumId: number | null) {
+    const { user, activeOrg, activeOperatingContext, capabilities, workspaceGeneration } = useAuth();
     const isTeachingActor = activeOperatingContext === 'MY_TEACHING'
         && Boolean(capabilities.can_teach);
+    const scope = useAcademicOptionScope('browse');
     const userId = user?.id ?? 0;
     const organizationId = activeOrg?.id ?? 0;
     const curriculumId = selectedCurriculumId ?? 0;
 
     return useQuery<CBCInstructorContextData>({
-        queryKey: cbcKeys.instructorContext.detail(userId, organizationId, curriculumId),
+        queryKey: [...cbcKeys.instructorContext.detail(userId, organizationId, curriculumId), activeOperatingContext, workspaceGeneration, scope],
         queryFn: async () => {
             const [teachingLoad, catalog] = await Promise.all([
-                cbcTeachingLoadAPI.myTeachingLoad(),
+                cbcTeachingLoadAPI.myTeachingLoad(scope),
                 cbcCatalogAPI.getCatalog(),
             ]);
 

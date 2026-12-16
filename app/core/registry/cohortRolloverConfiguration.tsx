@@ -6,7 +6,7 @@ export interface CohortRolloverConfigurationValue {
   combinationId: string;
 }
 
-export interface CohortRolloverConfigurationContext {
+interface CohortRolloverConfigurationContext {
   curriculumType: string;
   destinationLevel: string;
   value: CohortRolloverConfigurationValue;
@@ -14,7 +14,7 @@ export interface CohortRolloverConfigurationContext {
   onChange: (value: CohortRolloverConfigurationValue) => void;
 }
 
-export interface CohortRolloverConfigurationExtension {
+interface CohortRolloverConfigurationExtension {
   key: string;
   supports: (context: CohortRolloverConfigurationContext) => boolean;
   render: (context: CohortRolloverConfigurationContext) => ReactNode;

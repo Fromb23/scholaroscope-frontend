@@ -1,13 +1,11 @@
 import type { WorkspaceCapabilities } from '@/app/core/types/auth';
 import { hasFeatureAccess } from '@/app/core/lib/productCapabilities';
 
-export function getWorkspaceGovernance(capabilities?: WorkspaceCapabilities | null) {
+function getWorkspaceGovernance(capabilities?: WorkspaceCapabilities | null) {
   return capabilities?.workspace_governance ?? null;
 }
 
-export function isSoloOwnerWorkspace(capabilities?: WorkspaceCapabilities | null): boolean {
-  return getWorkspaceGovernance(capabilities)?.mode === 'SOLO_OWNER';
-}
+
 
 export function supportsCustomRoles(capabilities?: WorkspaceCapabilities | null): boolean {
   const governance = getWorkspaceGovernance(capabilities);
@@ -46,8 +44,3 @@ export function canSubmitInternalAdminRequest(
 }
 
 export const shouldShowInternalRequestActions = canSubmitInternalAdminRequest;
-
-export function supportsInternalApprovals(capabilities?: WorkspaceCapabilities | null): boolean {
-  const governance = getWorkspaceGovernance(capabilities);
-  return governance ? governance.supports_internal_approvals : true;
-}

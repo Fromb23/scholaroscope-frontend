@@ -92,17 +92,9 @@ export interface GlobalUserStats {
     };
 }
 
-export const ROLE_COLORS: Record<UserRole, 'purple' | 'blue' | 'green'> = {
-    SUPERADMIN: 'purple',
-    ADMIN: 'blue',
-    INSTRUCTOR: 'green',
-};
 
-export const ROLE_LABELS: Record<UserRole, string> = {
-    SUPERADMIN: 'Super Admin',
-    ADMIN: 'Admin',
-    INSTRUCTOR: 'Instructor',
-};
+
+
 
 export function resolveGlobalStatus(user: Pick<GlobalUser, 'global_status' | 'is_active'>): GlobalAccountStatus {
     if (user.global_status) {
@@ -111,7 +103,7 @@ export function resolveGlobalStatus(user: Pick<GlobalUser, 'global_status' | 'is
     return user.is_active ? 'ACTIVE' : 'GLOBAL_DEACTIVATED';
 }
 
-export function isGloballyActive(user: Pick<GlobalUser, 'global_status' | 'is_active'>): boolean {
+function isGloballyActive(user: Pick<GlobalUser, 'global_status' | 'is_active'>): boolean {
     return resolveGlobalStatus(user) === 'ACTIVE';
 }
 

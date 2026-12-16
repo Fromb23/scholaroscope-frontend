@@ -8,7 +8,3 @@ export function registerPluginProvider(key: string, provider: PluginProvider): v
     if (_providers[key]) return; // idempotent
     _providers[key] = provider;
 }
-
-export function getPluginProvider(key: string): PluginProvider | null {
-    return _providers[key] ?? null;
-}

@@ -269,7 +269,7 @@ const kernelRouteRules: RouteAccessRule[] = [
   { pattern: /^\/profile/ },
 ];
 
-export const routeRules: RouteAccessRule[] = kernelRouteRules;
+
 
 export function getRouteRules(): RouteAccessRule[] {
   return [...kernelRouteRules, ...getPluginRouteAccessRules()];

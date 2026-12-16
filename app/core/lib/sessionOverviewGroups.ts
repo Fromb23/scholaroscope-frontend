@@ -47,7 +47,7 @@ export function getSessionCohortSubjectGroupKey(session: Session): string {
   return `session:${session.id}`;
 }
 
-export function getSessionCohortSubjectGroupLabel(session: Session): string {
+function getSessionCohortSubjectGroupLabel(session: Session): string {
   const cohortParts = [session.cohort_name, session.cohort_level]
     .map((value) => value?.trim())
     .filter(Boolean);

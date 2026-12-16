@@ -514,34 +514,6 @@ const BASELINE = {
     "priority": "P1",
     "removeBy": "2026-10-31"
   },
-  "app/core/components/cohorts/CohortStudentComponents.tsx::error-banner-without-title": {
-    "count": 2,
-    "reason": "Existing migration debt documented during the AppError architecture migration; do not add new occurrences. Review owner/priority/removeBy before committing generated baseline metadata.",
-    "owner": "frontend-migration",
-    "priority": "P1",
-    "removeBy": "2026-10-31"
-  },
-  "app/core/components/cohorts/CohortStudentComponents.tsx::legacy-error-banner": {
-    "count": 2,
-    "reason": "Existing migration debt documented during the AppError architecture migration; do not add new occurrences. Review owner/priority/removeBy before committing generated baseline metadata.",
-    "owner": "frontend-migration",
-    "priority": "P1",
-    "removeBy": "2026-10-31"
-  },
-  "app/core/components/curricula/CurriculumFormModal.tsx::error-banner-without-title": {
-    "count": 1,
-    "reason": "Existing migration debt documented during the AppError architecture migration; do not add new occurrences. Review owner/priority/removeBy before committing generated baseline metadata.",
-    "owner": "frontend-migration",
-    "priority": "P1",
-    "removeBy": "2026-10-31"
-  },
-  "app/core/components/curricula/CurriculumFormModal.tsx::legacy-error-banner": {
-    "count": 1,
-    "reason": "Existing migration debt documented during the AppError architecture migration; do not add new occurrences. Review owner/priority/removeBy before committing generated baseline metadata.",
-    "owner": "frontend-migration",
-    "priority": "P1",
-    "removeBy": "2026-10-31"
-  },
   "app/core/components/curriculum/CurriculumDisableWorkflowModal.tsx::error-banner-without-title": {
     "count": 1,
     "reason": "Existing migration debt documented during the AppError architecture migration; do not add new occurrences. Review owner/priority/removeBy before committing generated baseline metadata.",
@@ -1047,27 +1019,6 @@ const BASELINE = {
     "removeBy": "2026-10-31"
   },
   "app/core/components/sessions/SessionDetailPage.tsx::legacy-error-banner": {
-    "count": 1,
-    "reason": "Existing migration debt documented during the AppError architecture migration; do not add new occurrences. Review owner/priority/removeBy before committing generated baseline metadata.",
-    "owner": "frontend-migration",
-    "priority": "P1",
-    "removeBy": "2026-10-31"
-  },
-  "app/core/components/sessions/SessionForm.tsx::direct-extract-error-message-display": {
-    "count": 1,
-    "reason": "Existing migration debt documented during the AppError architecture migration; do not add new occurrences. Review owner/priority/removeBy before committing generated baseline metadata.",
-    "owner": "frontend-migration",
-    "priority": "P1",
-    "removeBy": "2026-10-31"
-  },
-  "app/core/components/sessions/SessionForm.tsx::error-banner-without-title": {
-    "count": 1,
-    "reason": "Existing migration debt documented during the AppError architecture migration; do not add new occurrences. Review owner/priority/removeBy before committing generated baseline metadata.",
-    "owner": "frontend-migration",
-    "priority": "P1",
-    "removeBy": "2026-10-31"
-  },
-  "app/core/components/sessions/SessionForm.tsx::legacy-error-banner": {
     "count": 1,
     "reason": "Existing migration debt documented during the AppError architecture migration; do not add new occurrences. Review owner/priority/removeBy before committing generated baseline metadata.",
     "owner": "frontend-migration",
@@ -1739,20 +1690,6 @@ const BASELINE = {
     "priority": "P1",
     "removeBy": "2026-10-31"
   },
-  "app/plugins/cbc/components/fineArts/FineArtsLearnerEvidenceModal.tsx::error-banner-without-title": {
-    "count": 1,
-    "reason": "Existing migration debt documented during the AppError architecture migration; do not add new occurrences. Review owner/priority/removeBy before committing generated baseline metadata.",
-    "owner": "frontend-migration",
-    "priority": "P1",
-    "removeBy": "2026-10-31"
-  },
-  "app/plugins/cbc/components/fineArts/FineArtsLearnerEvidenceModal.tsx::legacy-error-banner": {
-    "count": 1,
-    "reason": "Existing migration debt documented during the AppError architecture migration; do not add new occurrences. Review owner/priority/removeBy before committing generated baseline metadata.",
-    "owner": "frontend-migration",
-    "priority": "P1",
-    "removeBy": "2026-10-31"
-  },
   "app/plugins/cbc/components/fineArts/FineArtsLearnerWorksheetPanel.tsx::error-banner-without-title": {
     "count": 1,
     "reason": "Existing migration debt documented during the AppError architecture migration; do not add new occurrences. Review owner/priority/removeBy before committing generated baseline metadata.",
@@ -1985,13 +1922,6 @@ const BASELINE = {
     "removeBy": "2026-10-31"
   },
   "app/plugins/cbc/hooks/useCBC.ts::raw-internal-copy": {
-    "count": 1,
-    "reason": "Existing migration debt documented during the AppError architecture migration; do not add new occurrences. Review owner/priority/removeBy before committing generated baseline metadata.",
-    "owner": "frontend-migration",
-    "priority": "P1",
-    "removeBy": "2026-10-31"
-  },
-  "app/plugins/cbc/hooks/useCBCAddSessionOutcomesPage.ts::direct-extract-error-message-display": {
     "count": 1,
     "reason": "Existing migration debt documented during the AppError architecture migration; do not add new occurrences. Review owner/priority/removeBy before committing generated baseline metadata.",
     "owner": "frontend-migration",

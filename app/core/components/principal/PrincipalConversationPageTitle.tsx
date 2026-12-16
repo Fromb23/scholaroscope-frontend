@@ -9,7 +9,7 @@ interface PrincipalConversationPageTitleProps {
   unavailable: boolean;
 }
 
-export function principalConversationPageTitle({
+function principalConversationPageTitle({
   isBlank,
   title,
   loading,

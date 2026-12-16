@@ -1,7 +1,7 @@
 import type { AppError, ResolveAppErrorContext } from './appError';
 import { resolveAppError } from './resolveAppError';
 
-export type DomainErrorOptions = Omit<ResolveAppErrorContext, 'domain'>;
+type DomainErrorOptions = Omit<ResolveAppErrorContext, 'domain'>;
 
 function resolveDomainError(
   error: unknown,
@@ -49,8 +49,4 @@ export function resolveAcademicSetupError(error: unknown, options: DomainErrorOp
 
 export function resolvePluginError(error: unknown, options: DomainErrorOptions): AppError {
   return resolveDomainError(error, 'plugins', options);
-}
-
-export function resolveSuperAdminError(error: unknown, options: DomainErrorOptions): AppError {
-  return resolveDomainError(error, 'superadmin', options);
 }

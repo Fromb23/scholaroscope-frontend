@@ -2,12 +2,12 @@ import type { CohortSubject } from '@/app/core/types/academic';
 import type { CBCCatalog } from '@/app/plugins/cbc/types/cbc';
 import { isCbcCurriculum } from '@/app/core/lib/policySurfaces';
 
-export interface CbcSubjectProfileOption {
+interface CbcSubjectProfileOption {
     id: number;
     label: string;
 }
 
-export interface CbcCohortSubjectOption {
+interface CbcCohortSubjectOption {
     id: number;
     label: string;
     cohortId?: number | null;

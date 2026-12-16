@@ -1,7 +1,7 @@
 import type { WorkspaceCapabilities } from '@/app/core/types/auth';
 import { hasWorkspacePermission } from '@/app/core/lib/productCapabilities';
 
-export type WorkspaceSettingsTab = 'general' | 'members' | 'plugins';
+type WorkspaceSettingsTab = 'general' | 'members' | 'plugins';
 
 export function getWorkspaceSettingsTabs(
   capabilities: WorkspaceCapabilities | null | undefined,

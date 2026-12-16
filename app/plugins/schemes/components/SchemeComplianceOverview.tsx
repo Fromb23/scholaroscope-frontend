@@ -1,5 +1,6 @@
 'use client';
 
+import { useAcademicOptionScope } from '@/app/core/hooks/useAcademicOptionScope';
 import { useEffect, useMemo } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ArrowRight } from 'lucide-react';
@@ -48,7 +49,7 @@ export function SchemeComplianceOverview() {
   const { terms } = useTerms();
   const { currentTerm } = useCurrentTerm();
   const { subjects } = useSubjects();
-  const { cohorts } = useCohorts();
+  const { cohorts } = useCohorts(useAcademicOptionScope('browse'));
   const termId = searchParams.get('term_id') || (currentTerm?.id ? String(currentTerm.id) : '');
   const page = toNumber(searchParams.get('page')) ?? 1;
 

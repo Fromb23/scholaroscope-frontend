@@ -1,5 +1,6 @@
 'use client';
 
+import { useAcademicOptionScope } from '@/app/core/hooks/useAcademicOptionScope';
 import { useEffect, useMemo, useState, type ComponentProps, type Dispatch, type SetStateAction } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -722,7 +723,7 @@ export function AssessmentsOverview() {
         return `scholaroscope:assessments:${activeOrgId}:${userId}:${activeOperatingContext}`;
     }, [activeOperatingContext, activeOrgId, userId]);
     const { curricula } = useCurricula();
-    const { cohorts } = useCohorts();
+    const { cohorts } = useCohorts(useAcademicOptionScope('browse'));
     const cohortIds = useMemo(() => cohorts.map((cohort) => cohort.id), [cohorts]);
     const { subjects: cohortSubjects } = useCohortSubjectsByCohorts(cohortIds);
     const { terms, loading: termsLoading } = useTerms();

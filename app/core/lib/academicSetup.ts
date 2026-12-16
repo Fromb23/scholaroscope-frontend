@@ -5,7 +5,7 @@ import type {
 } from '@/app/core/types/academic';
 import { parseAppDestination } from '@/app/core/auth/navigation';
 
-export const ACADEMIC_SETUP_STEP_ORDER: AcademicSetupStepKey[] = [
+const ACADEMIC_SETUP_STEP_ORDER: AcademicSetupStepKey[] = [
     'CURRICULUM',
     'ACADEMIC_YEAR',
     'TERMS',
@@ -46,10 +46,10 @@ const ACADEMIC_SETUP_ADMIN_PATHS: RegExp[] = [
     /^\/academic\/cohorts(\/.*)?$/,
 ];
 
-export type AcademicSetupPageState = 'current' | 'blocked' | 'completed' | 'done';
-export type AcademicSetupOriginKind = 'generic' | 'cambridge';
+type AcademicSetupPageState = 'current' | 'blocked' | 'completed' | 'done';
+type AcademicSetupOriginKind = 'generic' | 'cambridge';
 
-export interface AcademicSetupOriginInput {
+interface AcademicSetupOriginInput {
     setup?: string | null;
     blocked?: string | null;
     returnTo?: string | null;
@@ -58,7 +58,7 @@ export interface AcademicSetupOriginInput {
     pluginKey?: string | null;
 }
 
-export interface AcademicSetupOriginContext {
+interface AcademicSetupOriginContext {
     kind: AcademicSetupOriginKind;
     title: string;
     message: string;
@@ -69,7 +69,7 @@ export function isAcademicSetupIncomplete(status: AcademicSetupStatus | null | u
     return Boolean(status && !status.complete);
 }
 
-export function getAcademicSetupStep(
+function getAcademicSetupStep(
     status: AcademicSetupStatus | null | undefined,
     stepKey: AcademicSetupStepKey,
 ): AcademicSetupStep | null {

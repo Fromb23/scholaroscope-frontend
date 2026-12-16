@@ -91,7 +91,7 @@ function shouldLoadTimetable(context: PluginLoadContext): boolean {
     ]);
 }
 
-export const pluginManifest: PluginManifestEntry[] = [
+const pluginManifest: PluginManifestEntry[] = [
   {
     id: 'cbc',
     label: 'CBC',

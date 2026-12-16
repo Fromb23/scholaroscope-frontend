@@ -1,6 +1,6 @@
 const DASHBOARD_SCROLL_ROOT_ID = 'dashboard-scroll-root';
 
-export function getDashboardScrollContainer(): HTMLElement | null {
+function getDashboardScrollContainer(): HTMLElement | null {
     if (typeof document === 'undefined') {
         return null;
     }

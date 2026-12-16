@@ -1,31 +1,20 @@
+import { parseAppDestination } from '@/app/core/auth/navigation';
 import type { Term } from '@/app/core/types/academic';
 import type {
-    FineArtsEvidenceType,
-    FineArtsLearnerEvidenceLearner,
-    FineArtsPracticalContract,
-    SessionPracticalContext,
+FineArtsEvidenceType,
+FineArtsLearnerEvidenceLearner,
+FineArtsPracticalContract,
+SessionPracticalContext,
 } from '@/app/core/types/session';
 import type { PlannedOutcome } from '@/app/core/types/lessonPlans';
-import { parseAppDestination } from '@/app/core/auth/navigation';
 
 const CBC_CURRICULUM_TYPES = new Set(['CBE', 'CBC']);
 const FINE_ARTS_SUBJECT_CODE = 'FINEARTS';
 const FINE_ARTS_SUBJECT_NAME = 'fine arts';
 
-export const FINE_ARTS_LEARNER_WORKSHEET_EVIDENCE_TYPES: FineArtsEvidenceType[] = [
-    'PROCESS_JOURNAL',
-    'RESEARCH_WRITEUP',
-    'FINISHED_ARTWORK',
-    'ORAL_PRESENTATION',
-    'PORTFOLIO_ENTRY',
-    'SKETCH',
-    'MATERIAL_EXPERIMENTATION',
-    'SELF_ASSESSMENT',
-    'PEER_CRITIQUE',
-    'EXHIBITION_RECORD',
-];
 
-export interface FineArtsWorksheetUiState {
+
+interface FineArtsWorksheetUiState {
     activeSection?: 'proof' | 'learner';
     search?: string;
     learnerId?: number | null;
@@ -153,7 +142,7 @@ export function getNextFineArtsWorksheetTarget(params: {
         : null;
 }
 
-export function isFineArtsSubject(subject: {
+function isFineArtsSubject(subject: {
     subject_code?: string | null;
     subject_name?: string | null;
 }): boolean {
@@ -222,6 +211,14 @@ export function resolveFineArtsTaskTermNumber(
     return terms.find((term) => term.id === termId)?.sequence;
 }
 
+
+
+export function hasResolvedFineArtsPracticalContract(
+    contract: FineArtsPracticalContract | null | undefined,
+): boolean {
+    return Boolean(contract?.resolved && contract.coursework_task);
+}
+
 export function buildFineArtsPracticalWorkflowHref(
     sessionId: number,
     returnTo?: string | null,
@@ -237,10 +234,4 @@ export function buildFineArtsPracticalWorkflowHref(
     }
 
     return `/cbc/teaching/sessions/${sessionId}/practical?${searchParams.toString()}`;
-}
-
-export function hasResolvedFineArtsPracticalContract(
-    contract: FineArtsPracticalContract | null | undefined,
-): boolean {
-    return Boolean(contract?.resolved && contract.coursework_task);
 }

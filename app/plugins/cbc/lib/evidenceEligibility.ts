@@ -1,4 +1,4 @@
-export type AttendanceStatus =
+type AttendanceStatus =
     | 'PRESENT'
     | 'LATE'
     | 'ABSENT'

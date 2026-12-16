@@ -1,12 +1,14 @@
 'use client';
 
+import { teachingContextLabel } from '@/app/core/lib/academicScope';
+import { useAcademicOptionScope } from '@/app/core/hooks/useAcademicOptionScope';
 import { resolveErrorMessage } from '@/app/core/errors';
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { parseAppDestination } from '@/app/core/auth/navigation';
-import { BookOpen, Download, Eye, Plus } from 'lucide-react';
+import { BookOpen, Plus } from 'lucide-react';
 import { Badge } from '@/app/components/ui/Badge';
 import { Button } from '@/app/components/ui/Button';
 import { Card } from '@/app/components/ui/Card';
@@ -20,7 +22,6 @@ import { useCohorts } from '@/app/core/hooks/useCohorts';
 import { useInstructorCohortAccess } from '@/app/core/hooks/useInstructorCohortAccess';
 import { useInstructors } from '@/app/core/hooks/useInstructors';
 import { useSchemes } from '@/app/core/hooks/useSchemes';
-import { schemeApplicationHref, selectSchemeApplication } from '@/app/plugins/schemes/lib/applicationContext';
 import {
   canCreateWorkForTerm,
   formatWorkTermOptionLabel,
@@ -33,21 +34,11 @@ import type { SchemeOfWork } from '@/app/core/types/schemes';
 import { useAuth } from '@/app/context/AuthContext';
 import { isSelfManagedTeachingAdmin } from '@/app/core/lib/workspaces';
 import { getReturnBackLabel } from '@/app/core/lib/workspaceReturn';
-import { formatTimestamp } from '@/app/plugins/schemes/lib/workflow';
+import { matchesSchemeClass } from '../lib/classFilters';
+import { SchemeCard } from './SchemeCard';
+import { selectSchemeApplication } from '@/app/plugins/schemes/lib/applicationContext';
 import { useSemanticPageTitle } from '@/app/core/pageIdentity/PageTitleProvider';
 import { getSchemesPageTitle } from '@/app/plugins/schemes/lib/pageTitle';
-
-function getStatusVariant(scheme: SchemeOfWork): 'success' | 'warning' | 'default' {
-  if (scheme.is_historical) {
-    return 'warning';
-  }
-
-  if (scheme.status === 'GENERATED') {
-    return 'success';
-  }
-
-  return 'default';
-}
 
 function normalizeText(value: string | null | undefined): string {
   return (value ?? '').trim().toLowerCase();
@@ -94,75 +85,6 @@ function SectionHeading({ title, description }: SectionHeadingProps) {
       <h2 className="text-lg font-semibold theme-text">{title}</h2>
       {description ? <p className="mt-1 text-sm theme-subtle">{description}</p> : null}
     </div>
-  );
-}
-
-function SchemeCard({
-  scheme,
-  downloading,
-  onDownloadDocx,
-  onOpen,
-  openLabel,
-}: {
-  scheme: SchemeOfWork;
-  downloading: boolean;
-  onDownloadDocx: () => void;
-  onOpen: () => void;
-  openLabel?: string;
-}) {
-  return (
-    <Card className="space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-lg font-semibold theme-text">{scheme.subject_name}</h3>
-            <Badge variant={getStatusVariant(scheme)}>{scheme.status_display}</Badge>
-            {scheme.is_historical ? <Badge variant="warning">Historical record</Badge> : null}
-          </div>
-          <p className="mt-1 text-sm theme-subtle">{scheme.title}</p>
-          <div className="mt-2 flex flex-wrap gap-2">
-            <Badge variant="blue">{scheme.entries_count} lesson drafts</Badge>
-            <Badge variant="default">{scheme.active_learning_week_count} active weeks</Badge>
-            <Badge variant="default">{scheme.lessons_per_week} lessons/week</Badge>
-            <Badge variant="default">{scheme.usage_state === 'UNUSED' ? 'Not currently used by any class' : scheme.usage_state === 'ACTIVE_NOT_VISIBLE' ? 'No active classes visible to you' : `Used by ${scheme.application_count ?? 0} visible classes`}</Badge>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          <Button type="button" size="sm" onClick={onDownloadDocx} disabled={downloading}>
-            <Download className="h-4 w-4" />
-            {downloading ? 'Downloading...' : 'Download Word document'}
-          </Button>
-          <Button type="button" size="sm" onClick={onOpen}>
-            <Eye className="h-4 w-4" />
-            {openLabel ?? (scheme.is_historical ? 'Open' : 'Open/Edit')}
-          </Button>
-        </div>
-      </div>
-
-      <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="rounded-lg bg-gray-50 px-3 py-2">
-          <dt className="text-xs font-medium uppercase tracking-wide text-gray-500">
-            Level / Grade
-          </dt>
-          <dd className="mt-1 text-sm theme-text">{scheme.level_label || 'Not set'}</dd>
-        </div>
-        <div className="rounded-lg bg-gray-50 px-3 py-2">
-          <dt className="text-xs font-medium uppercase tracking-wide text-gray-500">Term</dt>
-          <dd className="mt-1 text-sm theme-text">{scheme.term_name}</dd>
-        </div>
-        <div className="rounded-lg bg-gray-50 px-3 py-2">
-          <dt className="text-xs font-medium uppercase tracking-wide text-gray-500">Teacher</dt>
-          <dd className="mt-1 text-sm theme-text">{teacherLabel(scheme)}</dd>
-        </div>
-        <div className="rounded-lg bg-gray-50 px-3 py-2">
-          <dt className="text-xs font-medium uppercase tracking-wide text-gray-500">
-            Last updated
-          </dt>
-          <dd className="mt-1 text-sm theme-text">{formatTimestamp(scheme.updated_at)}</dd>
-        </div>
-      </dl>
-    </Card>
   );
 }
 
@@ -265,11 +187,6 @@ function buildAdminSchemeGroups(
 }
 
 export function SchemesPage() {
-  const { workspaceGeneration } = useAuth();
-  return <SchemesContent key={workspaceGeneration} />;
-}
-
-function SchemesContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { activeOrg, activeOperatingContext, capabilities, user } = useAuth();
@@ -296,7 +213,7 @@ function SchemesContent() {
   const { curricula } = useCurricula();
   const { terms, loading: termsLoading } = useTerms();
   const { subjects } = useSubjects();
-  const { cohorts } = useCohorts();
+  const { cohorts } = useCohorts(useAcademicOptionScope('browse'));
   const { instructors } = useInstructors({ enabled: isInstitutionalAdminSupervisor });
   const selectedInstructorId = useMemo(() => {
     if (!instructorFilter.startsWith('id:')) {
@@ -342,7 +259,7 @@ function SchemesContent() {
               id: assignment.cohort_subject_id as number,
               cohortId: assignment.cohort_id,
               cohortName: assignment.cohort_name,
-              label: `${assignment.cohort_name} - ${assignment.subject_name}`,
+              label: teachingContextLabel(assignment),
             },
           ])
       ).values()
@@ -493,13 +410,7 @@ function SchemesContent() {
         return false;
       }
 
-      if (cohortFilter && String(scheme.cohort ?? '') !== cohortFilter) {
-        return false;
-      }
-
-      if (cohortSubjectFilter && String(scheme.cohort_subject ?? '') !== cohortSubjectFilter) {
-        return false;
-      }
+      if (!matchesSchemeClass(scheme, cohortFilter, cohortSubjectFilter)) return false;
 
       if (isInstitutionalAdminSupervisor && viewMode === 'admin_supervision' && instructorFilter) {
         if (instructorFilter.startsWith('id:')) {
@@ -579,16 +490,15 @@ function SchemesContent() {
   );
 
   const handleDownloadDocx = async (schemeId: number) => {
-    const scheme = schemes.find((item) => item.id === schemeId);
-    const application = selectSchemeApplication(scheme ?? null, null, false, cohortSubjectFilter);
-    if (!application) {
+    const plan = schemes.find((row) => row.id === schemeId);
+    if (!selectSchemeApplication(plan ?? null, null, false)) {
       router.push(`/schemes/${schemeId}`);
       return;
     }
     try {
       setActionError(null);
       setDownloadingId(schemeId);
-      await downloadSchemeDocx(schemeId, { application_id: application.id, application_mode: 'active' });
+      await downloadSchemeDocx(schemeId);
     } catch (err) {
       setActionError(resolveErrorMessage(err, 'Could not download the Word document.'));
     } finally {
@@ -726,12 +636,12 @@ function SchemesContent() {
             label="Search"
           />
           <Select
-            label="Class use"
-            value={usageFilter}
-            onChange={(event) => setUsageFilter(event.target.value as 'active' | 'unused' | 'all')}
-            options={[{ value: 'active', label: 'Active teaching plans' }, { value: 'unused', label: 'Not currently used by any class' }, { value: 'all', label: 'All retained plans' }]}
-          />
-          <Select
+              label="Class use"
+              value={usageFilter}
+              onChange={(event) => setUsageFilter(event.target.value as 'active' | 'unused' | 'all')}
+              options={[{ value: 'active', label: 'Active teaching plans' }, { value: 'unused', label: 'Not currently used by any class' }, { value: 'all', label: 'All retained plans' }]}
+            />
+            <Select
             label="Term"
             value={selectedTermId ? String(selectedTermId) : ''}
             onChange={(event) => handleTermFilterChange(event.target.value)}
@@ -837,7 +747,7 @@ function SchemesContent() {
                   <p className="text-sm theme-subtle">{section.description}</p>
                 </div>
 
-                <div className="grid gap-4 xl:grid-cols-2">
+                <div className="grid gap-4">
                   {section.items.map((scheme) => (
                     <SchemeCard
                       key={scheme.id}
@@ -847,7 +757,7 @@ function SchemesContent() {
                       openLabel="Instructor progress"
                       onOpen={() => {
                         if (!scheme.teacher) {
-                          router.push(schemeApplicationHref(scheme, cohortSubjectFilter));
+                          router.push(`/schemes/${scheme.id}`);
                           return;
                         }
                         const params = new URLSearchParams({ section: 'schemes' });
@@ -871,14 +781,14 @@ function SchemesContent() {
           <section key={outerLabel} className="space-y-4">
             <SectionHeading
               title={outerLabel}
-              description={multipleActiveCurricula ? 'Curriculum grouping' : 'Subject grouping'}
+
             />
 
             {Array.from(groups.entries()).map(([innerLabel, schemesInGroup]) => {
               const title = multipleActiveCurricula ? innerLabel.split(':::')[0] : innerLabel;
               const description = multipleActiveCurricula
                 ? innerLabel.split(':::')[1]
-                : 'Level / Grade';
+                : '';
 
               return (
                 <div key={`${outerLabel}-${innerLabel}`} className="space-y-3">
@@ -887,14 +797,14 @@ function SchemesContent() {
                     <p className="text-sm theme-subtle">{description}</p>
                   </div>
 
-                  <div className="grid gap-4 xl:grid-cols-2">
+                  <div className="grid gap-4">
                     {schemesInGroup.map((scheme) => (
                       <SchemeCard
                         key={scheme.id}
                         scheme={scheme}
                         downloading={downloadingId === scheme.id}
                         onDownloadDocx={() => void handleDownloadDocx(scheme.id)}
-                        onOpen={() => router.push(schemeApplicationHref(scheme, cohortSubjectFilter))}
+                        returnTo={workspaceHref} onOpen={() => router.push(`/schemes/${scheme.id}?${new URLSearchParams({ returnTo: workspaceHref })}`)}
                       />
                     ))}
                   </div>

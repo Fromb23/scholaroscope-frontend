@@ -4,7 +4,7 @@ import { commercialCatalogAPI, storeCommercialQuote } from '../api/commercialCat
 import type { CommercialQuoteRequest } from '@/app/core/types/commercialCatalog';
 import type { CommercialCatalogRequestOptions } from '../api/commercialCatalog';
 
-export const commercialCatalogKeys = {
+const commercialCatalogKeys = {
   catalog: (options: CommercialCatalogRequestOptions = {}) => [
     'commercial-catalog',
     options.context ?? 'public',

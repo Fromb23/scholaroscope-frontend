@@ -5,7 +5,7 @@ import type {
 
 export type LifecycleActorKind = 'admin' | 'instructor' | 'self_managed';
 
-export interface LifecyclePresentation {
+interface LifecyclePresentation {
   shouldRender: boolean;
   title: string;
   message: string;
@@ -64,6 +64,17 @@ export function resolveAcademicLifecyclePresentation(
 
   const transition = context.transition;
   const adminLike = actor === 'admin' || actor === 'self_managed';
+  if (context.readiness?.operationally_ready === false) {
+    const message = context.readiness.blockers.map((blocker) => blocker.message).join(' ');
+    return {
+      shouldRender: true,
+      title: 'Academic year setup in progress',
+      message: adminLike ? message : `${message} Contact your workspace administrator for setup progress.`,
+      actionLabel: adminLike ? 'Review year setup' : null,
+      actionHref: adminLike ? `/academic/years?academicYear=${context.readiness.academic_year_id}` : null,
+      disabledTeachingReason: message || 'Academic year setup in progress',
+    };
+  }
   const contactAdmin = transition?.kind === 'CREATE_ACADEMIC_YEAR'
     ? 'Contact your workspace administrator to create the next academic year.'
     : 'Contact your workspace administrator to create the next term.';

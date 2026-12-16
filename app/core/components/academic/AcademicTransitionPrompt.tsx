@@ -40,34 +40,3 @@ export function AcademicTransitionPrompt({
     </section>
   );
 }
-
-export function LifecycleDisabledActionInfo({
-  context,
-  actor,
-}: {
-  context: AcademicLifecycleContext | null | undefined;
-  actor: LifecycleActorKind;
-}) {
-  const presentation = resolveAcademicLifecyclePresentation(context, actor);
-  if (!presentation.disabledTeachingReason) return null;
-
-  return (
-    <span className="relative inline-flex group">
-      <button
-        type="button"
-        className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-gray-200 text-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500"
-        aria-label="Why this action is disabled"
-        aria-describedby="academic-lifecycle-disabled-reason"
-      >
-        <Info className="h-4 w-4" aria-hidden="true" />
-      </button>
-      <span
-        id="academic-lifecycle-disabled-reason"
-        role="tooltip"
-        className="pointer-events-none absolute right-0 top-8 z-20 hidden w-72 rounded-lg border border-gray-200 bg-white p-3 text-left text-xs text-gray-700 shadow-lg group-focus-within:block group-hover:block"
-      >
-        {presentation.disabledTeachingReason}
-      </span>
-    </span>
-  );
-}

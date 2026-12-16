@@ -1,17 +1,17 @@
 import { isSafeNextPath } from '@/app/core/auth/navigation';
 
-export interface LearnerProfileBackTarget {
+interface LearnerProfileBackTarget {
     href: string;
     label: string;
 }
 
-export interface LearnerProfileBackTargetParams {
+interface LearnerProfileBackTargetParams {
     returnTo?: string | null;
     back?: string | null;
     isSelfManagedTeachingWorkspace?: boolean;
 }
 
-export function buildLearnersBackHref(back: string | null): string {
+function buildLearnersBackHref(back: string | null): string {
     if (!back) {
         return '/learners';
     }
@@ -70,7 +70,7 @@ export function buildLearnerProfileHref(learnerId: number, returnTo?: string | n
     return `/learners/${learnerId}?${new URLSearchParams({ returnTo: safeReturnTo }).toString()}`;
 }
 
-export interface LearnerPortfolioHrefOptions {
+interface LearnerPortfolioHrefOptions {
     returnTo?: string | null;
     academicYear?: number | null;
     term?: number | null;

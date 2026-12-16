@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   reloadPendingSubjectSetups: vi.fn(),
   previewPendingSubjectSetups: vi.fn(),
   completePendingSubjectSetups: vi.fn(),
+  cancelPendingSubjectSetup: vi.fn(),
 }));
 
 const pending: PendingSubjectSetupPreview = {
@@ -15,7 +16,7 @@ const pending: PendingSubjectSetupPreview = {
   summary: { pending: 1, available: 1, review_required: 0, resolved: 0, cancelled: 0 },
   items: [
     {
-      id: 91,
+      id: 91, canonical_source: 'cbc', canonical_subject_id: 10, canonical_key: 'cbc:10', destination_academic_year_id: 2,
       state: 'PENDING',
       transition_id: 5,
       transition_item_id: 6,
@@ -57,6 +58,8 @@ vi.mock('@/app/core/hooks/useAcademic', () => ({
   }),
 }));
 
+vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams() }));
+vi.mock('@/app/context/AuthContext', () => ({ useAuth: () => ({ activeOrg: { id: 5 }, user: { id: 1 }, capabilities: { authorization: { permission_keys: ['academic.years.manage', 'academic.cohorts.manage_setup', 'learners.manage_placement'] } } }) }));
 vi.mock('next/link', () => ({
   default: ({ children, href }: { children: React.ReactNode; href: string }) => (
     <a href={href}>{children}</a>
@@ -107,7 +110,7 @@ describe('PendingSubjectSetupPanel', () => {
     expect(renderer.toJSON()).toBeTruthy();
 
     await act(async () => {
-      button(renderer, 'Preview available completion')?.props.onClick();
+      button(renderer, 'Preview setup completion')?.props.onClick();
     });
     expect(mocks.previewPendingSubjectSetups).toHaveBeenCalledWith([91]);
     const confirmation = renderer.root.findByType('input');
@@ -118,4 +121,25 @@ describe('PendingSubjectSetupPanel', () => {
     expect(mocks.completePendingSubjectSetups).toHaveBeenCalledWith([91], 'pending-digest');
     expect(mocks.reloadPendingSubjectSetups).toHaveBeenCalled();
   });
+  it('keeps cancellation inside its card, validates, preserves failed input and restores focus without mutation', async () => {
+    const focus = vi.fn(); const scrollIntoView = vi.fn();
+    let renderer!: ReactTestRenderer;
+    await act(async () => { renderer = create(<PendingSubjectSetupPanel destinationYear={year} />, { createNodeMock: () => ({ focus, scrollIntoView }) }); });
+    await act(async () => button(renderer, 'Cancel deferred setup')!.props.onClick());
+    expect(renderer.root.findByType('details').findByType('input').props.value).toBe('');
+    expect(focus).toHaveBeenCalled(); expect(scrollIntoView).toHaveBeenCalled();
+    await act(async () => button(renderer, 'Confirm cancellation')!.props.onClick());
+    expect(renderer.root.findByProps({ role: 'alert' }).children.join('')).toContain('Enter a cancellation reason');
+    expect(mocks.cancelPendingSubjectSetup).not.toHaveBeenCalled();
+    await act(async () => renderer.root.findByType('input').props.onChange({ target: { value: 'Intentional omission' } }));
+    mocks.cancelPendingSubjectSetup.mockRejectedValueOnce(new Error('offline'));
+    await act(async () => button(renderer, 'Confirm cancellation')!.props.onClick());
+    expect(renderer.root.findByType('input').props.value).toBe('Intentional omission');
+    expect(mocks.cancelPendingSubjectSetup).toHaveBeenCalledWith(91, 'Intentional omission');
+    mocks.cancelPendingSubjectSetup.mockClear(); focus.mockClear();
+    await act(async () => button(renderer, 'Keep pending')!.props.onClick());
+    expect(focus).toHaveBeenCalled(); expect(mocks.cancelPendingSubjectSetup).not.toHaveBeenCalled();
+    expect(renderer.root.findAllByType('input')).toHaveLength(0);
+  });
+
 });

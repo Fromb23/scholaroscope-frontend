@@ -21,12 +21,7 @@ export function hasProductCapability(
   return getProductCapability(capabilities, key)?.enabled === true;
 }
 
-export function hasResolvedProductCapabilityEntry(
-  capabilities: WorkspaceCapabilities | null | undefined,
-  key: string,
-): boolean {
-  return getProductCapability(capabilities, key) !== null;
-}
+
 
 export function hasPluginCapability(
   context: PluginCapabilityContext,

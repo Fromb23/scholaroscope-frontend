@@ -154,19 +154,7 @@ export function countEntriesFromMap(
   });
 }
 
-export function countMapFromItems<T extends object>(
-  items: T[] | null | undefined,
-  labelKey: keyof T,
-): Record<string, number> {
-  return (items ?? []).reduce<Record<string, number>>((acc, item) => {
-    const labelValue = item[labelKey];
-    const countValue = (item as { count?: unknown }).count;
-    const label = typeof labelValue === 'string' && labelValue.length > 0 ? labelValue : 'Unknown';
-    const count = typeof countValue === 'number' ? countValue : 0;
-    acc[label] = count;
-    return acc;
-  }, {});
-}
+
 
 export function getAssessmentCompletionRatio(completion: AssessmentCompletion | null | undefined): number | null {
   if (!completion || completion.total_assessments <= 0) return null;

@@ -13,7 +13,7 @@ import { ApiError } from '@/app/core/types/errors';
 
 type ExpectedRevision = number | string | Record<string, number | string>;
 
-export type ProtectedCommandContent = {
+type ProtectedCommandContent = {
   operation_id: string;
   expected_revision?: ExpectedRevision;
   expected_revisions?: Record<string, number>;

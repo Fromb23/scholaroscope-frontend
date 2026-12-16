@@ -62,7 +62,7 @@ export function academicInsightActionLabel(type: string): string {
   return type.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, (match) => match.toUpperCase());
 }
 
-export function academicInsightConfidenceLabel(level: EvidenceConfidenceLevel): string {
+function academicInsightConfidenceLabel(level: EvidenceConfidenceLevel): string {
   switch (level) {
     case 'HIGH':
       return 'High';
@@ -73,7 +73,7 @@ export function academicInsightConfidenceLabel(level: EvidenceConfidenceLevel): 
   }
 }
 
-export function friendlyOutcomeExposureStatus(status: OutcomeExposureStatus): string {
+function friendlyOutcomeExposureStatus(status: OutcomeExposureStatus): string {
   switch (status) {
     case 'NOT_IN_RECORDED_TEACHING_SCOPE':
       return 'Not in recorded teaching scope';
@@ -90,7 +90,7 @@ export function friendlyOutcomeExposureStatus(status: OutcomeExposureStatus): st
   }
 }
 
-export function friendlyEvidenceGapReason(reason: EvidenceGapReason): string {
+function friendlyEvidenceGapReason(reason: EvidenceGapReason): string {
   switch (reason) {
     case 'NO_DIRECT_LEARNER_EVIDENCE':
       return 'No direct learner evidence has been recorded yet.';
@@ -119,7 +119,7 @@ export function hasUnsupportedCausalAcademicLanguage(message: string): boolean {
   ].some((phrase) => normalized.includes(phrase));
 }
 
-export function EvidenceConfidenceBadge({
+function EvidenceConfidenceBadge({
   level,
   label,
 }: {
@@ -129,7 +129,7 @@ export function EvidenceConfidenceBadge({
   return <Badge variant={academicInsightConfidenceVariant(level)}>{label || level}</Badge>;
 }
 
-export function TrendIndicator({
+function TrendIndicator({
   direction,
   message,
 }: {
@@ -147,7 +147,7 @@ export function TrendIndicator({
   );
 }
 
-export function RecommendedActionCard({
+function RecommendedActionCard({
   action,
 }: {
   action: { type: string; message: string };
@@ -178,7 +178,7 @@ function formatOutcomeNames(outcomes: OutcomeTeachingPriority[], limit = 3): str
   return `${labels.slice(0, -1).join(', ')}, and ${labels.at(-1)}`;
 }
 
-export function classEvidenceReliabilityMessage(intelligence: ClassSubjectIntelligence): string {
+function classEvidenceReliabilityMessage(intelligence: ClassSubjectIntelligence): string {
   const { teaching_priority: teachingPriority } = intelligence;
   const topOutcome = teachingPriority.priority_outcomes[0];
   const evidenceCount = teachingPriority.supporting_counts.outcomes_needing_evidence;
@@ -212,7 +212,7 @@ function classSuccessLine(detail: ClassSubjectIntelligenceSupportingDetail): str
   return `What is going well: ${formatOutcomeNames(detail.secure_outcomes, 2)} currently show the strongest supported evidence.`;
 }
 
-export function ParticipationContextPanel({
+function ParticipationContextPanel({
   intelligence,
 }: {
   intelligence: LearnerSubjectIntelligence;
@@ -237,7 +237,7 @@ export function ParticipationContextPanel({
   );
 }
 
-export function OutcomeSignalTable({
+function OutcomeSignalTable({
   title,
   outcomes,
   emptyMessage,
@@ -280,7 +280,7 @@ export function OutcomeSignalTable({
   );
 }
 
-export function EvidenceExplanationPanel({
+function EvidenceExplanationPanel({
   intelligence,
 }: {
   intelligence: LearnerSubjectIntelligence;
@@ -354,7 +354,7 @@ export function EvidenceExplanationPanel({
   );
 }
 
-export function InsightStatusCard({
+function InsightStatusCard({
   intelligence,
 }: {
   intelligence: LearnerSubjectIntelligence;
@@ -648,23 +648,5 @@ function OutcomeAuditCard({ outcome }: { outcome: OutcomeTeachingPriority }) {
         <p className="mt-1 text-sm theme-text">{outcome.recommended_action}</p>
       </div>
     </div>
-  );
-}
-
-export function ReportReadinessPanel({
-  readiness,
-}: {
-  readiness: number | null;
-}) {
-  return (
-    <Card className="p-5">
-      <p className="text-sm font-medium theme-muted">Term Evidence Readiness</p>
-      <p className="mt-2 text-2xl font-semibold theme-text">
-        {readiness == null ? 'No data yet' : `${readiness.toFixed(1)}%`}
-      </p>
-      <p className="mt-2 text-sm theme-subtle">
-        Final result readiness reflects controlled official CBC results, not operational intelligence alone.
-      </p>
-    </Card>
   );
 }

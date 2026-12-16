@@ -19,9 +19,9 @@ interface AttendanceRecordLike {
     status?: 'PRESENT' | 'ABSENT' | 'LATE' | 'EXCUSED' | 'SICK' | string | null;
 }
 
-export type SessionStatus = 'upcoming' | 'ongoing' | 'completed';
+type SessionStatus = 'upcoming' | 'ongoing' | 'completed';
 
-export function getSessionStatus(session: SessionLike, currentMinutes: number): SessionStatus {
+function getSessionStatus(session: SessionLike, currentMinutes: number): SessionStatus {
     if (session.status === 'COMPLETED') return 'completed';
     if (session.status === 'IN_PROGRESS') return 'ongoing';
     if (session.status === 'SCHEDULED') return 'upcoming';
@@ -38,7 +38,7 @@ export function getSessionStatus(session: SessionLike, currentMinutes: number): 
     return 'completed';
 }
 
-export interface CategorizedSessions<TSession extends SessionLike> {
+interface CategorizedSessions<TSession extends SessionLike> {
     ongoing: TSession[];
     upcoming: TSession[];
     completed: TSession[];

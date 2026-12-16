@@ -1,14 +1,14 @@
 import type { ReactNode } from 'react';
 import type { Cohort } from '@/app/core/types/academic';
 
-export interface CohortCurriculumSetupModalContext {
+interface CohortCurriculumSetupModalContext {
   isOpen: boolean;
   cohort: Cohort;
   onClose: () => void;
   onConfigured?: () => void | Promise<void>;
 }
 
-export type CohortCurriculumSetupModalRenderer = (
+type CohortCurriculumSetupModalRenderer = (
   context: CohortCurriculumSetupModalContext,
 ) => ReactNode;
 

@@ -1,20 +1,18 @@
-import { useState, useEffect, useCallback } from 'react';
-import { instructorsAPI, InstructorProfile, STAFF_INSTRUCTORS_PAGE_SIZE } from '@/app/core/api/instructors';
+import { useState,useEffect,useCallback } from 'react';
+import { instructorsAPI,InstructorProfile,STAFF_INSTRUCTORS_PAGE_SIZE } from '@/app/core/api/instructors';
 import {
-    GlobalUser,
-    GlobalUserActionResponse,
-    UserCreatePayload,
-    InstructorStats,
-    UserUpdatePayload,
+GlobalUser,
+GlobalUserActionResponse,
+UserCreatePayload,UserUpdatePayload
 } from '@/app/core/types/globalUsers';
-import { AppError, AppErrorException, resolveAppError } from '@/app/core/errors';
+import { AppError,AppErrorException,resolveAppError } from '@/app/core/errors';
 
 type InstructorListFilters = {
     q?: string;
     membership_status?: string;
 };
 
-export const INSTRUCTOR_MEMBERSHIP_STATE_EVENT = 'instructor-membership-state-updated';
+const INSTRUCTOR_MEMBERSHIP_STATE_EVENT = 'instructor-membership-state-updated';
 
 export function publishInstructorMembershipState(
     instructor: Pick<GlobalUser, 'id' | 'membership_status' | 'is_active' | 'global_status' | 'state_message' | 'can_restrict_access' | 'can_reactivate_access'>,
@@ -208,17 +206,4 @@ export const useInstructorDetail = (id: number | null) => {
     };
 
     return { instructor, loading, error, refetch: fetchDetail, assignCohort, unassignCohort };
-};
-
-export const useInstructorStats = () => {
-    const [stats, setStats] = useState<InstructorStats | null>(null);
-    const [loading, setLoading] = useState(true);
-
-    useEffect(() => {
-        instructorsAPI.getStats()
-            .then(data => { setStats(data); setLoading(false); })
-            .catch(() => setLoading(false));
-    }, []);
-
-    return { stats, loading };
 };

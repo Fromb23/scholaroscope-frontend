@@ -1,7 +1,7 @@
 import type { Curriculum } from '@/app/core/types/academic';
 
 export const CAMBRIDGE_BRIDGE_NAME = 'Cambridge';
-export const CAMBRIDGE_BRIDGE_CODE = 'CAMBRIDGE';
+const CAMBRIDGE_BRIDGE_CODE = 'CAMBRIDGE';
 
 const CAMBRIDGE_CURRICULUM_TYPES = new Set<string>([
   'CAMBRIDGE',
@@ -21,7 +21,7 @@ export function isCambridgeCurriculumType(curriculumType?: string | null): boole
   return CAMBRIDGE_CURRICULUM_TYPES.has(curriculumType ?? '');
 }
 
-export function isCambridgeCurriculumName(name?: string | null): boolean {
+function isCambridgeCurriculumName(name?: string | null): boolean {
   return Boolean(name && /^cambridge(?:\b|[\s(-])/i.test(name.trim()));
 }
 

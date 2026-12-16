@@ -95,7 +95,7 @@ export class AppErrorException extends Error {
   }
 }
 
-export function isAppError(value: unknown): value is AppError {
+function isAppError(value: unknown): value is AppError {
   return Boolean(
     value &&
     typeof value === 'object' &&
@@ -106,7 +106,7 @@ export function isAppError(value: unknown): value is AppError {
   );
 }
 
-export function isAppErrorException(value: unknown): value is AppErrorException {
+function isAppErrorException(value: unknown): value is AppErrorException {
   return (
     value instanceof AppErrorException ||
     Boolean(

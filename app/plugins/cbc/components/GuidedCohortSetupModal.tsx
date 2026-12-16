@@ -1,5 +1,6 @@
 'use client';
 
+import { useAcademicOptionScope } from '@/app/core/hooks/useAcademicOptionScope';
 import { useState } from 'react';
 import Link from 'next/link';
 import { useCohorts } from '@/app/core/hooks/useAcademic';
@@ -20,7 +21,7 @@ interface Props {
 type Step = 'select' | 'assign' | 'success';
 
 export function GuidedCohortSetupModal({ strand, subjectLevel, onComplete, onClose }: Props) {
-    const { cohorts, loading, refetch } = useCohorts({ level: subjectLevel });
+    const { cohorts, loading, refetch } = useCohorts({ ...useAcademicOptionScope('setup'), level: subjectLevel });
     const [step, setStep] = useState<Step>('select');
     const [selectedCohortId, setSelectedCohortId] = useState<number | null>(null);
     const [error, setError] = useState<string | null>(null);

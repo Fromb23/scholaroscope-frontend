@@ -1,5 +1,6 @@
 'use client';
 
+import { useAcademicOptionScope } from '@/app/core/hooks/useAcademicOptionScope';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
@@ -67,7 +68,7 @@ function CatalogueSection({
 export function ProjectCataloguePage() {
   const searchParams = useSearchParams();
   const returnTo = projectBackHref(searchParams.get('returnTo'));
-  const query = useProjectCatalogue();
+  const query = useProjectCatalogue(useAcademicOptionScope('teaching'));
   const invalidate = useProjectMutationInvalidation();
   const [selected, setSelected] = useState<ProjectDefinitionVersion | null>(null);
   const [officialWorkflow, setOfficialWorkflow] = useState<{

@@ -1,5 +1,6 @@
 'use client';
 
+import { useAcademicOptionScope } from '@/app/core/hooks/useAcademicOptionScope';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useParams, useRouter, useSearchParams, type ReadonlyURLSearchParams } from 'next/navigation';
 import Link from 'next/link';
@@ -243,7 +244,7 @@ export default function LearnerDetailPage() {
     const { data: attendanceData } = useStudentAttendanceHistory(
         sectionState.attendance ? studentId : null,
     );
-    const { cohorts } = useCohorts(undefined, { enabled: canManagePlacement && enrollOpen });
+    const { cohorts } = useCohorts(useAcademicOptionScope('setup'), { enabled: canManagePlacement && enrollOpen });
     const {
         scopes: reportScopes,
         loading: reportScopesLoading,

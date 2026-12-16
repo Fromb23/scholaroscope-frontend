@@ -181,7 +181,7 @@ describe('SessionDetailPage attendance learner links', () => {
       component.indexOf('{learnerTaskForLesson ? ('),
     );
 
-    expect(component).toContain('const showCurrentActionCard = !isHistorical && !isCompleted;');
+    expect(component).toContain("const showCurrentActionCard = !isHistorical && !isCompleted && currentWorkflowStep !== 'complete';");
     expect(currentActionCard).toContain('{currentActionPrimary ? (');
     expect(currentActionCard).toContain('{currentActionSecondary ? (');
     expect(currentActionCard).not.toContain('isCompleted');
@@ -191,7 +191,7 @@ describe('SessionDetailPage attendance learner links', () => {
     const component = source();
 
     expect(component).toContain("{isCompleted ? <Badge variant=\"green\">Completed</Badge> : null}");
-    expect(component).toContain("{teachingSurface ? 'Back to lesson preparation' : 'Back to lesson plan'}");
+    expect(component).not.toContain("{teachingSurface ? 'Back to lesson preparation' : 'Back to lesson plan'}");
     expect(component).toContain('sectionId="lesson-preparation-section"');
     expect(component).toContain('open={lessonPreparationOpen}');
     expect(component).toContain('onToggle={toggleLessonPreparationOpen}');
@@ -216,4 +216,32 @@ describe('SessionDetailPage attendance learner links', () => {
     expect(component).toContain('await recordDelivery({ delivery_status: deliveryStatus');
     expect(component).toContain('Outcome processing:');
   });
+});
+
+
+describe('Session route lesson identity', () => {
+  it('uses the rendered session component and preparation-first semantic title', () => {
+    const route = readFileSync(join(process.cwd(), 'app/(dashboard)/sessions/[id]/page.tsx'), 'utf8');
+    expect(route).toContain('<SessionDetailPage />');
+    expect(source()).toContain("session.lesson_plan_title?.trim() || session.title?.trim() || 'Lesson'");
+    expect(source()).toContain('useSemanticPageTitle(lessonTitle)');
+    expect(source()).toContain('{lessonTitle}</span>');
+  });
+});
+
+
+it('requires a fresh explicit completion action after saving workflow records', () => {
+  expect(source()).toContain('explicitClosureIntent: options?.explicitClosureIntent === true');
+  expect(source()).toContain('explicitClosureIntent && latestClosureState.ready && isInProgress');
+  expect(source()).not.toContain('closureIntentRef.current');
+});
+
+it('removes the scheduling disclosure while retaining operational start guidance and lifecycle actions', () => {
+  const component = source();
+  expect(component).not.toContain('Scheduling details');
+  expect(component).toContain('<SessionMetadataLines context={[session.cohort_name, session.subject_name, lessonDateLabel]} details={[lessonTimeLabel, session.venue, session.term_name, session.session_type_display]} />');
+  expect(component).toContain('{startAvailabilityMessage ? (');
+  expect(component).toContain('You can start it from');
+  expect(component).toContain('Reschedule lesson');
+  expect(component).toContain('Ask admin about attendance');
 });

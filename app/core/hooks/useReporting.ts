@@ -1,51 +1,33 @@
 // app/core/hooks/useReporting.ts
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback,useEffect,useState } from 'react';
 import {
-  attendanceSummaryAPI,
-  gradeSummaryAPI,
-  cohortSummaryAPI,
-  subjectSummaryAPI,
-  assessmentTypeSummaryAPI,
-  adminReportsAPI,
-  instructorReportsAPI,
-  learnerReportingAPI,
-  reportsAPI,
+assessmentTypeSummaryAPI,
+adminReportsAPI,
+instructorReportsAPI,
+learnerReportingAPI
 } from '@/app/core/api/reporting';
 import {
-  AttendanceSummary,
-  ClassSubjectReportPayload,
-  CohortSubjectReportTermsResponse,
-  GradeSummary,
-  CohortSummary,
-  SubjectSummary,
-  AssessmentTypeSummary,
-  DashboardOverview,
-  StudentReportCard,
-  ClassSummary,
-  SubjectAnalysis,
-  AttendanceScopeReportPayload,
-  LearnerAssignmentReportPayload,
-  LearnerAssignmentReportQueryParams,
-  LearnerAssessmentReportPayload,
-  LearnerAssessmentReportQueryParams,
-  LearnerOverviewReportPayload,
-  LearnerTermProgressReportPayload,
-  LearnerAvailableReportScopesPayload,
-  LearnerSubjectReportPayload,
-  TeacherPerformanceReportPayload,
-  LongitudinalStudentData,
-  InstructorOverview,
-  InstructorCohortSubjectOverview,
-  InstructorCohortSubjectLearnersReport,
-  InstructorCohortSubjectPerformanceReport,
-  InstructorCohortSubjectTeachingActivityReport,
-  ReportFilters,
-  HistoricalReportParticipant,
-  HistoricalReportPeriod,
-  HistoricalTeachingScope,
+ClassSubjectReportPayload,
+CohortSubjectReportTermsResponse,AssessmentTypeSummary,
+DashboardOverview,
+StudentReportCard,
+ClassSummary,
+SubjectAnalysis,
+AttendanceScopeReportPayload,
+LearnerAssignmentReportPayload,
+LearnerAssignmentReportQueryParams,
+LearnerAssessmentReportPayload,
+LearnerAssessmentReportQueryParams,LearnerTermProgressReportPayload,
+LearnerAvailableReportScopesPayload,
+LearnerSubjectReportPayload,
+TeacherPerformanceReportPayload,InstructorOverview,
+InstructorCohortSubjectOverview,ReportFilters,
+HistoricalReportParticipant,
+HistoricalReportPeriod,
+HistoricalTeachingScope
 } from '@/app/core/types/reporting';
-import { ApiError, resolveErrorMessage } from '@/app/core/types/errors';
+import { ApiError,resolveErrorMessage } from '@/app/core/types/errors';
 import { resolveReportError } from '@/app/core/errors';
 import { useAuth } from '@/app/context/AuthContext';
 import { reportAuthorityModeForOperatingContext } from '@/app/core/components/reports/reportIntent';
@@ -107,179 +89,19 @@ export const useDashboardOverview = () => {
 
 // ── useAttendanceSummaries ────────────────────────────────────────────────
 
-export const useAttendanceSummaries = ({
-  student,
-  term,
-  cohort,
-  subject,
-  cohort_subject: cohortSubject,
-}: ReportFilters = {}) => {
-  const authorityMode = useReportAuthorityMode();
-  const [summaries, setSummaries] = useState<AttendanceSummary[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
-  const fetchSummaries = useCallback(async () => {
-    const filters = buildReportFilters(student, term, cohort, subject, cohortSubject);
-    if (!filters) {
-      setLoading(false);
-      return;
-    }
-    try {
-      setLoading(true);
-      setSummaries(unwrap(await attendanceSummaryAPI.getAll(filters, authorityMode)));
-      setError(null);
-    } catch (err) {
-      setError(resolveErrorMessage(err as ApiError, 'Failed to fetch attendance summaries'));
-    } finally {
-      setLoading(false);
-    }
-  }, [authorityMode, cohort, cohortSubject, student, subject, term]);
-
-  useEffect(() => {
-    fetchSummaries();
-  }, [fetchSummaries]);
-
-  const computeSummaries = async (termId: number): Promise<void> => {
-    await attendanceSummaryAPI.compute(termId);
-    await fetchSummaries();
-  };
-
-  return { summaries, loading, error, refetch: fetchSummaries, computeSummaries };
-};
 
 // ── useGradeSummaries ─────────────────────────────────────────────────────
 
-export const useGradeSummaries = ({
-  student,
-  term,
-  cohort,
-  subject,
-  cohort_subject: cohortSubject,
-}: ReportFilters = {}) => {
-  const authorityMode = useReportAuthorityMode();
-  const [summaries, setSummaries] = useState<GradeSummary[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
-  const fetchSummaries = useCallback(async () => {
-    const filters = buildReportFilters(student, term, cohort, subject, cohortSubject);
-    if (!filters) {
-      setLoading(false);
-      return;
-    }
-    try {
-      setLoading(true);
-      setSummaries(unwrap(await gradeSummaryAPI.getAll(filters, authorityMode)));
-      setError(null);
-    } catch (err) {
-      setError(resolveErrorMessage(err as ApiError, 'Failed to fetch grade summaries'));
-    } finally {
-      setLoading(false);
-    }
-  }, [authorityMode, cohort, cohortSubject, student, subject, term]);
-
-  useEffect(() => {
-    fetchSummaries();
-  }, [fetchSummaries]);
-
-  const computeSummaries = async (termId: number): Promise<void> => {
-    await gradeSummaryAPI.compute(termId);
-    await fetchSummaries();
-  };
-
-  return { summaries, loading, error, refetch: fetchSummaries, computeSummaries };
-};
 
 // ── useCohortSummaries ────────────────────────────────────────────────────
 
-export const useCohortSummaries = ({
-  student,
-  term,
-  cohort,
-  subject,
-  cohort_subject: cohortSubject,
-}: ReportFilters = {}) => {
-  const authorityMode = useReportAuthorityMode();
-  const [summaries, setSummaries] = useState<CohortSummary[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
-  const fetchSummaries = useCallback(async () => {
-    try {
-      setLoading(true);
-      setSummaries(
-        unwrap(
-          await cohortSummaryAPI.getAll(
-            buildReportFilters(student, term, cohort, subject, cohortSubject),
-            authorityMode,
-          ),
-        ),
-      );
-      setError(null);
-    } catch (err) {
-      setError(resolveErrorMessage(err as ApiError, 'Failed to fetch cohort summaries'));
-    } finally {
-      setLoading(false);
-    }
-  }, [authorityMode, cohort, cohortSubject, student, subject, term]);
-
-  useEffect(() => {
-    fetchSummaries();
-  }, [fetchSummaries]);
-
-  const computeSummaries = async (termId: number): Promise<void> => {
-    await cohortSummaryAPI.compute(termId);
-    await fetchSummaries();
-  };
-
-  return { summaries, loading, error, refetch: fetchSummaries, computeSummaries };
-};
 
 // ── useSubjectSummaries ───────────────────────────────────────────────────
 
-export const useSubjectSummaries = ({
-  student,
-  term,
-  cohort,
-  subject,
-  cohort_subject: cohortSubject,
-}: ReportFilters = {}) => {
-  const authorityMode = useReportAuthorityMode();
-  const [summaries, setSummaries] = useState<SubjectSummary[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
-  const fetchSummaries = useCallback(async () => {
-    try {
-      setLoading(true);
-      setSummaries(
-        unwrap(
-          await subjectSummaryAPI.getAll(
-            buildReportFilters(student, term, cohort, subject, cohortSubject),
-            authorityMode,
-          ),
-        ),
-      );
-      setError(null);
-    } catch (err) {
-      setError(resolveErrorMessage(err as ApiError, 'Failed to fetch subject summaries'));
-    } finally {
-      setLoading(false);
-    }
-  }, [authorityMode, cohort, cohortSubject, student, subject, term]);
-
-  useEffect(() => {
-    fetchSummaries();
-  }, [fetchSummaries]);
-
-  const computeSummaries = async (termId: number): Promise<void> => {
-    await subjectSummaryAPI.compute(termId);
-    await fetchSummaries();
-  };
-
-  return { summaries, loading, error, refetch: fetchSummaries, computeSummaries };
-};
 
 // ── useAssessmentTypeSummaries ────────────────────────────────────────────
 
@@ -583,172 +405,15 @@ export const useInstructorCohortSubjects = (
   return { cohortSubjects, loading, error, errorStatus, refetch: fetchCohortSubjects };
 };
 
-export const useInstructorCohortSubjectLearners = (
-  cohortSubjectId: number | null,
-  termId?: number | null,
-  options?: { enabled?: boolean },
-) => {
-  const authorityMode = useReportAuthorityMode();
-  const enabled = options?.enabled ?? true;
-  const [report, setReport] = useState<InstructorCohortSubjectLearnersReport | null>(null);
-  const [loading, setLoading] = useState(Boolean(enabled));
-  const [error, setError] = useState<string | null>(null);
-  const [errorStatus, setErrorStatus] = useState<number | null>(null);
 
-  const fetchReport = useCallback(async () => {
-    if (!cohortSubjectId) {
-      setReport(null);
-      setLoading(false);
-      setError(null);
-      setErrorStatus(null);
-      return;
-    }
-    if (!enabled) {
-      setLoading(false);
-      return;
-    }
-    try {
-      setLoading(true);
-      setReport(await instructorReportsAPI.getCohortSubjectLearners(cohortSubjectId, termId, authorityMode));
-      setError(null);
-      setErrorStatus(null);
-    } catch (err) {
-      const apiError = err as ApiError;
-      setReport(null);
-      setError(resolveErrorMessage(apiError, 'Failed to fetch learner report'));
-      setErrorStatus(statusCode(apiError));
-    } finally {
-      setLoading(false);
-    }
-  }, [authorityMode, cohortSubjectId, enabled, termId]);
 
-  useEffect(() => {
-    fetchReport();
-  }, [fetchReport]);
-  return { report, loading, error, errorStatus, refetch: fetchReport };
-};
 
-export const useInstructorCohortSubjectPerformance = (
-  cohortSubjectId: number | null,
-  termId?: number | null,
-  options?: { enabled?: boolean },
-) => {
-  const authorityMode = useReportAuthorityMode();
-  const enabled = options?.enabled ?? true;
-  const [report, setReport] = useState<InstructorCohortSubjectPerformanceReport | null>(null);
-  const [loading, setLoading] = useState(Boolean(enabled));
-  const [error, setError] = useState<string | null>(null);
-  const [errorStatus, setErrorStatus] = useState<number | null>(null);
 
-  const fetchReport = useCallback(async () => {
-    if (!cohortSubjectId) {
-      setReport(null);
-      setLoading(false);
-      setError(null);
-      setErrorStatus(null);
-      return;
-    }
-    if (!enabled) {
-      setLoading(false);
-      return;
-    }
-    try {
-      setLoading(true);
-      setReport(await instructorReportsAPI.getCohortSubjectPerformance(cohortSubjectId, termId, authorityMode));
-      setError(null);
-      setErrorStatus(null);
-    } catch (err) {
-      const apiError = err as ApiError;
-      setReport(null);
-      setError(resolveErrorMessage(apiError, 'Failed to fetch performance report'));
-      setErrorStatus(statusCode(apiError));
-    } finally {
-      setLoading(false);
-    }
-  }, [authorityMode, cohortSubjectId, enabled, termId]);
 
-  useEffect(() => {
-    fetchReport();
-  }, [fetchReport]);
-  return { report, loading, error, errorStatus, refetch: fetchReport };
-};
-
-export const useInstructorCohortSubjectTeachingActivity = (
-  cohortSubjectId: number | null,
-  termId?: number | null,
-  options?: { enabled?: boolean },
-) => {
-  const authorityMode = useReportAuthorityMode();
-  const enabled = options?.enabled ?? true;
-  const [report, setReport] = useState<InstructorCohortSubjectTeachingActivityReport | null>(null);
-  const [loading, setLoading] = useState(Boolean(enabled));
-  const [error, setError] = useState<string | null>(null);
-  const [errorStatus, setErrorStatus] = useState<number | null>(null);
-
-  const fetchReport = useCallback(async () => {
-    if (!cohortSubjectId) {
-      setReport(null);
-      setLoading(false);
-      setError(null);
-      setErrorStatus(null);
-      return;
-    }
-    if (!enabled) {
-      setLoading(false);
-      return;
-    }
-    try {
-      setLoading(true);
-      setReport(
-        await instructorReportsAPI.getCohortSubjectTeachingActivity(cohortSubjectId, termId, authorityMode),
-      );
-      setError(null);
-      setErrorStatus(null);
-    } catch (err) {
-      const apiError = err as ApiError;
-      setReport(null);
-      setError(resolveErrorMessage(apiError, 'Failed to fetch teaching activity report'));
-      setErrorStatus(statusCode(apiError));
-    } finally {
-      setLoading(false);
-    }
-  }, [authorityMode, cohortSubjectId, enabled, termId]);
-
-  useEffect(() => {
-    fetchReport();
-  }, [fetchReport]);
-  return { report, loading, error, errorStatus, refetch: fetchReport };
-};
 
 // ── useLongitudinalStudent ────────────────────────────────────────────────
 
-export const useLongitudinalStudent = (studentId: number | null) => {
-  const authorityMode = useReportAuthorityMode();
-  const [data, setData] = useState<LongitudinalStudentData | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
-  const fetchData = useCallback(async () => {
-    if (!studentId) {
-      setLoading(false);
-      return;
-    }
-    try {
-      setLoading(true);
-      setData(await reportsAPI.getLongitudinalStudent(studentId, authorityMode));
-      setError(null);
-    } catch (err) {
-      setError(resolveErrorMessage(err as ApiError, 'Failed to fetch longitudinal data'));
-    } finally {
-      setLoading(false);
-    }
-  }, [authorityMode, studentId]);
-
-  useEffect(() => {
-    fetchData();
-  }, [fetchData]);
-  return { data, loading, error, refetch: fetchData };
-};
 
 // ── Learner reporting payloads ────────────────────────────────────────────
 
@@ -976,49 +641,7 @@ export const useLearnerAvailableReportScopes = (
   return { scopes, loading, error, errorStatus, refetch: fetchScopes };
 };
 
-export const useLearnerOverviewReport = (
-  learnerId: number | null,
-  options?: { enabled?: boolean },
-) => {
-  const authorityMode = useReportAuthorityMode();
-  const enabled = options?.enabled ?? true;
-  const [report, setReport] = useState<LearnerOverviewReportPayload | null>(null);
-  const [loading, setLoading] = useState(Boolean(enabled));
-  const [error, setError] = useState<string | null>(null);
-  const [errorStatus, setErrorStatus] = useState<number | null>(null);
 
-  const fetchReport = useCallback(async () => {
-    if (!learnerId) {
-      setReport(null);
-      setLoading(false);
-      setError(null);
-      setErrorStatus(null);
-      return;
-    }
-    if (!enabled) {
-      setLoading(false);
-      return;
-    }
-    try {
-      setLoading(true);
-      setReport(await learnerReportingAPI.getLearnerOverviewReport(learnerId, authorityMode));
-      setError(null);
-      setErrorStatus(null);
-    } catch (err) {
-      const apiError = err as ApiError;
-      setReport(null);
-      setError(resolveErrorMessage(apiError, 'Failed to fetch learner overview report'));
-      setErrorStatus(statusCode(apiError));
-    } finally {
-      setLoading(false);
-    }
-  }, [authorityMode, enabled, learnerId]);
-
-  useEffect(() => {
-    fetchReport();
-  }, [fetchReport]);
-  return { report, loading, error, errorStatus, refetch: fetchReport };
-};
 
 export const useLearnerTermProgressReport = (
   learnerId: number | null,

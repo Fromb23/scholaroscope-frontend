@@ -16,9 +16,9 @@ import { useTerms } from '@/app/core/hooks/useAcademic';
 import { cbcAPI } from '@/app/plugins/cbc/api/cbc';
 import { CbcReportPoliciesPage } from '@/app/plugins/cbc/components/reportPolicies/CbcReportPoliciesPage';
 
-export type ReportSetupScope = 'class' | 'subject';
+type ReportSetupScope = 'class' | 'subject';
 
-export interface ComputeFailureState extends AppError {
+interface ComputeFailureState extends AppError {
     actionHref?: string;
 }
 

@@ -207,7 +207,7 @@ export function CBCTeachingSessionNav({
 // CBC Breadcrumb — renders from an array of segments
 // ============================================================================
 
-export interface BreadcrumbSegment {
+interface BreadcrumbSegment {
   label: string;
   href?: string;
 }
@@ -328,7 +328,7 @@ function labelColor(pct: number) {
   return 'theme-subtle';
 }
 
-export function ProgressBar({
+function ProgressBar({
   percentage,
   showLabel = false,
   height = 'default',

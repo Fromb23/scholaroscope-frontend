@@ -1,7 +1,7 @@
 import { MessageSquareText } from 'lucide-react';
 import type { AssistantExecutionStage } from '@/app/core/types/assistant';
 
-export const ASSISTANT_STAGE_LABELS: Partial<Record<AssistantExecutionStage, string>> = {
+const ASSISTANT_STAGE_LABELS: Partial<Record<AssistantExecutionStage, string>> = {
   RECEIVED: 'Question received',
   INTERPRETING: 'Understanding your request',
   RESOLVING_CONTEXT: 'Checking the relevant school context',

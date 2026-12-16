@@ -21,13 +21,15 @@ function resolveLessonPlanOutcomeError(error: ApiError): string {
 }
 
 export function useCbcLessonPlanOutcomes(cohortSubjectId: number | null) {
-    const { activeOrg, activeOperatingContext, workspaceGeneration } = useAuth();
+    const { user, activeOrg, activeOperatingContext, workspaceGeneration } = useAuth();
 
     return useQuery<CbcLessonPlanOutcomeOption[], Error>({
         queryKey: [
             'cbc',
             'lesson-plan-outcomes',
+            'lineage-v1',
             activeOrg?.id ?? null,
+            user?.id ?? null,
             activeOperatingContext,
             workspaceGeneration,
             cohortSubjectId,

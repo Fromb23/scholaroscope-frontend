@@ -13,10 +13,23 @@ vi.mock('@/app/core/api/client', () => ({
 }));
 
 describe('scheme application API', () => {
+  it('reads the same server review projection with exact application and historical scope', async () => {
+    get.mockResolvedValue({data: {metrics: {planned: 4}}});
+    await schemesAPI.getTermReview(4, 9, 'partial', 2);
+    expect(get).toHaveBeenCalledWith('/schemes/4/term-review/', {params: {application: 9, state: 'partial', page: 2, scope: 'all'}, signal: undefined});
+    await schemesAPI.getTeacherSummary(20);
+    expect(get).toHaveBeenCalledWith('/schemes/teacher-summary/', {params: {term: 20}, signal: undefined});
+  });
   beforeEach(() => {
     get.mockReset();
     post.mockReset();
     deleteRequest.mockReset();
+  });
+
+  it('preserves stable application identity on detail reads', async () => {
+    get.mockResolvedValue({ data: { id: 4 } });
+    await schemesAPI.getScheme(4, '9');
+    expect(get).toHaveBeenCalledWith('/schemes/4/', { params: { application: '9', scope: 'all' } });
   });
 
   it('uses the server-authorized compatibility and atomic application endpoints', async () => {
@@ -48,6 +61,15 @@ describe('scheme application API', () => {
     });
   });
 
+  it('exports the explicitly selected application with blob handling', async () => {
+    const blob = new Blob(['document']);
+    get.mockResolvedValue({ data: blob, headers: { 'content-disposition': 'attachment; filename="class.docx"' } });
+    await expect(schemesAPI.downloadSchemeDocx(4, 9)).resolves.toEqual({ blob, fileName: 'class.docx' });
+    expect(get).toHaveBeenCalledWith('/schemes/4/export-docx/', {
+      responseType: 'blob', params: { application: 9 },
+    });
+  });
+
   it('detaches by application identity without deleting the scheme document', async () => {
     deleteRequest.mockResolvedValue({});
 
@@ -66,7 +88,17 @@ describe('scheme application API', () => {
 
   it('keeps shared-plan deletion separate from application removal', async () => {
     deleteRequest.mockResolvedValue({});
-    await schemesAPI.deleteSharedPlan(4);
-    expect(deleteRequest).toHaveBeenCalledWith('/schemes/4/');
+    const payload = { operation_id: 'delete-shared', expected_revision: 0, action: 'delete' as const };
+    await schemesAPI.lifecycle(4, payload);
+    expect(deleteRequest).toHaveBeenCalledWith('/schemes/4/', { data: payload });
   });
+});
+
+it('sends revision and operation identity with explicit lifecycle scope', async () => {
+  deleteRequest.mockResolvedValue({ data: { id: 4, revision: 3 } });
+  await schemesAPI.lifecycle(4, { action: 'remove_application', application: 9,
+    operation_id: 'remove-class', expected_revision: 2 });
+  expect(deleteRequest).toHaveBeenCalledWith('/schemes/4/applications/9/', { data: {
+    action: 'remove_application', application: 9, operation_id: 'remove-class', expected_revision: 2,
+  } });
 });

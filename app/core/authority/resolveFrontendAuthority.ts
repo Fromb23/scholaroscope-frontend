@@ -4,20 +4,20 @@ import {
   hasWorkspacePermission,
 } from '@/app/core/lib/productCapabilities';
 
-export type FrontendActionMode =
+type FrontendActionMode =
   | 'DIRECT'
   | 'REQUEST_APPROVAL'
   | 'READ_ONLY'
   | 'NOT_APPLICABLE'
   | 'BLOCKED';
 
-export type FrontendAuthoritySource =
+type FrontendAuthoritySource =
   | 'BACKEND_ACTION'
   | 'BACKEND_PERMISSION'
   | 'BACKEND_CAPABILITY'
   | 'FALLBACK_READ_ONLY';
 
-export interface BackendActionAuthority {
+interface BackendActionAuthority {
   allowed?: boolean;
   action_mode?: FrontendActionMode | string | null;
   actionMode?: FrontendActionMode | string | null;
@@ -28,7 +28,7 @@ export interface BackendActionAuthority {
   message?: string | null;
 }
 
-export interface FrontendLifecycleHint {
+interface FrontendLifecycleHint {
   mode?: string | null;
   action_mode?: FrontendActionMode | string | null;
   allows_mutation?: boolean | null;
@@ -36,7 +36,7 @@ export interface FrontendLifecycleHint {
   message?: string | null;
 }
 
-export interface ResolveFrontendAuthorityInput {
+interface ResolveFrontendAuthorityInput {
   backendAction?: BackendActionAuthority | null;
   capabilities?: WorkspaceCapabilities | null;
   permissionKey?: string;
@@ -45,7 +45,7 @@ export interface ResolveFrontendAuthorityInput {
   requireBackendAction?: boolean;
 }
 
-export interface FrontendAuthorityDecision {
+interface FrontendAuthorityDecision {
   visible: boolean;
   enabled: boolean;
   actionMode: FrontendActionMode;

@@ -124,3 +124,136 @@ Public copy must avoid unsupported claims such as Ministry approval, KNEC
 certification, full KICD compliance, national adoption counts, Cambridge
 alignment while pending, or statements implying Scholaroscope is an official
 government system.
+
+## Shared scheme presentation
+
+Scheme cards show subject/level, term/year, lifecycle and planned lesson count.
+`SchemeCard` and `SchemeClassList` reuse existing UI primitives. A native
+expansion button reveals one link per active authorized class, preserving the
+actual application ID and list return URL. Detail opens this list expanded with
+the selected class marked. Sharing opens the existing detail picker; downloads
+and independent copies use More. Stored titles and class names are unchanged.
+
+The verified gap was presentation: raw concatenated class text, broken
+separators and competing actions. This change adds no requests, dependencies,
+progress calculations or backend contracts. Class filters retain active
+secondary-class matching. Revert the presentation commit to roll back.
+
+Validation: 53 focused tests, TypeScript and scoped lint passed. Expansion state
+and native button semantics are tested with react-test-renderer; actual browser
+keyboard activation and desktop/mobile visual layouts were not verified because
+no browser runner was available. Architecture checks stopped at existing
+error-copy violations/expired October 2026 baselines. The production build was
+attempted once and blocked by Turbopack rejecting linked node_modules outside
+its filesystem root. No performance or production capacity claim is made.
+
+### Compact scheme card actions
+
+The card header previously stretched its action row to the metadata height,
+while More retained its smaller default height. The card now aligns both
+containers at the start and uses content-sized, wrapping 44px controls:
+View plan (BookOpen), Add class (Plus), and More (accessible name
+"More scheme actions"). Existing callbacks, destinations, edit restrictions
+and supervision labels are preserved. SchemeDetailPage uses a separate,
+already start-aligned header and is unchanged. No requests, backend work,
+dependencies or shared Button changes were added. Revert this scoped commit
+to roll back.
+
+Validation: three focused scheme presentation/page tests, TypeScript and
+scoped ESLint passed. A temporary Edge browser fixture rendered the actual
+SchemeCard, shared controls and application stylesheet (Next Link replaced
+with an anchor), at 1440, 768 and 390px. Long titles and class names were
+visually inspected with class lists collapsed and expanded. All action heights
+were 44px; widths were approximately 118px, 118px and 92px. No horizontal
+overflow occurred. View plan, disclosure, and overflow download callbacks
+worked at every width. This is isolated component verification, not an
+authenticated application end-to-end check. Architecture validation passed
+boundaries, thin pages and loading, then stopped at existing error-copy
+violations and expired October 2026 baselines. Browser assets and tooling
+remain outside the repository.
+
+## Management teaching dashboard presentation
+
+The instructor dashboard now renders one active section (Today, Learner work,
+Attendance or Support) in a single surface. The existing teaching-action queue
+continues to own ranking. Session ID owns row identity: Today deduplicates its
+input and earlier follow-ups exclude all represented IDs. The recommendation
+is emphasized within its row and included in the four-row preview. Earlier
+unfinished work starts collapsed; all task stages retain their canonical links.
+
+The page and document title remain Teaching Today through section changes and
+refresh. Workspace/actor/generation changes remount section selection. Refresh
+keeps usable aggregate content mounted. Unavailable data is identified separately
+from an empty workload. Attendance counts distinct learners using the existing
+report; support uses the existing score threshold, groups by assessment class,
+and counts distinct learners. These populations are never summed.
+
+Contract limits: assessment lists and score data are previews, so task/support
+badges explicitly say shown. A complete learner-support projection with reasons
+and priority is not supplied by this endpoint; existing score-based support
+remains available through its owning learner surface. Teaching week is not
+supplied and is explicitly unavailable rather than calculated from term dates.
+No backend contracts or Phase 3 behavior changed.
+
+Work measurement: added HTTP requests = 0; per-row/class requests = 0; wire
+payload delta = 0 bytes (unchanged endpoints, filters and fields). Manual refresh
+retains the existing five owning refresh calls. Aggregate cache keys still carry
+organization, actor and workspace generation, with 30-second freshness and the
+existing visible-window refresh policy. The section consumes the attendance
+items already fetched alongside its counts. Client work is bounded by the
+existing returned lists, using ID maps and sets; no population fetch was added.
+These are request-graph measurements, not a production network/latency benchmark.
+
+Validation: 40 focused dashboard/queue tests, TypeScript, scoped lint and the production build passed.
+Architecture boundaries, thin pages and loading checks passed; the suite stops
+on pre-existing error-copy violations and expired baselines. The teaching-memory
+guard was updated for single-surface composition and stops on the existing CBC
+report-policy navigation capability check. No guard was bypassed. Desktop/mobile
+browser screenshots and authenticated interaction verification remain unperformed:
+no connected browser automation tool or authenticated fixture was available.
+React component interaction tests exercise selection, refresh and workspace reset.
+Rollback is the focused presentation commit; no data migration is required.
+
+## Instructor route integration correction
+
+Verified root cause: commit 939fe594 changed InstructorDashboard, which is
+consumed by AdminDashboard for self-managed management embedding. The actual
+/dashboard/instructor entry renders TeachingTodayPage through DashboardClientShell
+and the root PageTitleProvider. It now mounts the same TeachingTodaySections
+presentation, adapted from useTeachingToday instead of querying the older dashboard.
+The existing hook still owns priorities, calendar contexts and eligibility.
+The separate next-action hero, timeline and incomplete panels are removed from
+normal teaching composition. Setup-blocked and break/exam compositions remain.
+The semantic title hook preserves Teaching Today, Midterm Break and Midterm Exams.
+
+Today deduplicates session IDs, retains the recommendation in a four-row preview,
+and excludes all represented sessions from collapsed earlier work. Learner tasks
+retain backend assignment actions and assessment review links; counts distinguish
+returned task objects from learner submissions. No support population is supplied
+by this aggregate: Support explicitly says unavailable and links to the owning
+learner surface. It does not infer a risk threshold or claim zero workload.
+Attendance reuses the existing authorized report hook and groups returned learners
+by class, independently of support. Workspace generation remounts section state
+and the existing shell fences manual remote state.
+
+Work: unchanged teaching aggregate payload and ranking; one existing attendance
+report read is added on mount and refresh, with no per-class or per-row reads.
+No backend, infrastructure, migration, Phase 3 or deployment changes. Both genuine
+management and instructor consumers share the presentation rather than maintaining
+two copies. Rollback is the focused correction commit.
+
+Validation: 72 focused tests pass, including tests importing the actual route,
+section interaction, recommendation visibility, duplicate exclusion, overdue copy,
+canonical title provider, workspace generation reset and break/exam/setup states.
+Scoped ESLint and production build pass. TypeScript passes after build regenerates
+stale Next route declarations (the initial run reported three stale generated
+route-param errors). Architecture passes boundaries, thin pages and loading, then
+stops at existing error-copy violations and expired baselines; teaching-memory
+separately stops at the existing CBC policy navigation capability violation.
+Playwright opened the production-built /dashboard/instructor at localhost:3101:
+tab title was Teaching Today | Scholaroscope, but the existing workspace network
+gate displayed the offline recovery surface, with zero section tabs. Thus desktop,
+narrow-screen, quiet and busy authenticated visual verification remains blocked;
+component/route tests are not claimed as visual evidence. The pre-existing dev
+server at port 3005 instead displayed a client exception. No authenticated session
+or reachable workspace fixture was available for the production browser run.

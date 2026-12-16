@@ -20,7 +20,7 @@ function setReturnToParam(
   }
 }
 
-export interface LearnerAttendanceReportRouteState {
+interface LearnerAttendanceReportRouteState {
   studentId: number;
   termId?: number | null;
   cohortId?: number | null;
@@ -30,7 +30,7 @@ export interface LearnerAttendanceReportRouteState {
   returnTo?: string | null;
 }
 
-export interface SessionLearnerAttendanceRouteState {
+interface SessionLearnerAttendanceRouteState {
   studentId: number;
   sessionId: number;
   termId?: number | null;

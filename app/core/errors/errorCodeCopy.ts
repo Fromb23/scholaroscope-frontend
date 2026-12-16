@@ -1,6 +1,6 @@
 import type { AppErrorKind, AppErrorSeverity } from './appError';
 
-export interface ErrorCodeCopyEntry {
+interface ErrorCodeCopyEntry {
   kind: AppErrorKind;
   title: string;
   message: string;
@@ -9,7 +9,7 @@ export interface ErrorCodeCopyEntry {
   severity?: AppErrorSeverity;
 }
 
-export const ERROR_CODE_COPY: Record<string, ErrorCodeCopyEntry> = {
+const ERROR_CODE_COPY: Record<string, ErrorCodeCopyEntry> = {
   scheme_application_required: {
     kind: 'validation', title: 'Choose a class application',
     message: 'Select an active class application before downloading. For retained teaching history, choose an explicit historical context.',
@@ -25,6 +25,14 @@ export const ERROR_CODE_COPY: Record<string, ErrorCodeCopyEntry> = {
   scheme_delete_blocked: {
     kind: 'validation', title: 'Shared plan must be retained',
     message: 'This shared plan still has class applications or protected teaching history. Review the deletion reason on the plan before continuing.',
+  },
+  scheme_application_exists: {
+    kind: 'conflict',
+    title: 'Scheme already exists',
+    message: 'A scheme already exists for this class subject and term.',
+    actionLabel: 'Open existing scheme',
+    retryable: false,
+    severity: 'info',
   },
   attendance_revision_conflict: {
     kind: 'conflict',

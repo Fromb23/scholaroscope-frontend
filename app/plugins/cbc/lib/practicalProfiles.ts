@@ -1,16 +1,15 @@
 import type {
-    PracticalProfileFamily,
-    PracticalProfileKey,
-    Session,
+PracticalProfileFamily,
+PracticalProfileKey,
+Session,
 } from '@/app/core/types/session';
 import {
-    buildFineArtsPracticalWorkflowHref,
-    isCbcFineArtsPracticalSession,
+isCbcFineArtsPracticalSession
 } from './fineArtsPracticals';
 import { isCbcMusicPracticalSession } from './musicPracticals';
 import { parseAppDestination } from '@/app/core/auth/navigation';
 
-export interface PracticalProfileDefinition {
+interface PracticalProfileDefinition {
     key: PracticalProfileKey;
     family: PracticalProfileFamily;
     label: string;
@@ -35,15 +34,9 @@ const PRACTICAL_PROFILES: PracticalProfileDefinition[] = [
     },
 ];
 
-export function getPracticalProfiles(): PracticalProfileDefinition[] {
-    return PRACTICAL_PROFILES;
-}
 
-export function getPracticalProfileByKey(
-    key: PracticalProfileKey | null | undefined,
-): PracticalProfileDefinition | null {
-    return PRACTICAL_PROFILES.find((profile) => profile.key === key) ?? null;
-}
+
+
 
 export function resolvePracticalProfileFromSession(
     session: Pick<Session, 'curriculum_type' | 'session_type' | 'subject_code' | 'subject_name'> | null | undefined,
@@ -71,5 +64,3 @@ export function buildPracticalWorkflowHref(
 
     return `/cbc/teaching/sessions/${sessionId}/practical?${searchParams.toString()}`;
 }
-
-export { buildFineArtsPracticalWorkflowHref };

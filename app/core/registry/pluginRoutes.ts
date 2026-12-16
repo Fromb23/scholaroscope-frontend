@@ -1,6 +1,6 @@
 import type { Session } from '@/app/core/types/session';
 
-export type SessionTeachingSession = Pick<
+type SessionTeachingSession = Pick<
     Session,
     | 'id'
     | 'curriculum_name'
@@ -14,7 +14,7 @@ export type SessionTeachingSession = Pick<
     | 'session_type'
 >;
 
-export interface SessionTeachingWorkflow {
+interface SessionTeachingWorkflow {
     pluginKey: string;
     href: string;
     title: string;
@@ -28,7 +28,7 @@ interface SessionTeachingWorkflowResolver {
     resolve: (session: SessionTeachingSession) => SessionTeachingWorkflow | null;
 }
 
-export interface SessionClosureEvidenceWorkflowContext {
+interface SessionClosureEvidenceWorkflowContext {
     requiredOutcomeIds: number[];
     returnTo: string;
     session: SessionTeachingSession;
@@ -74,11 +74,7 @@ export function getSessionTeachingWorkflow(
     return null;
 }
 
-export function getSessionTeachingRoute(
-    session: SessionTeachingSession | null | undefined
-): string | null {
-    return getSessionTeachingWorkflow(session)?.href ?? null;
-}
+
 
 export function getSessionClosureEvidenceWorkflowHref(
     context: SessionClosureEvidenceWorkflowContext

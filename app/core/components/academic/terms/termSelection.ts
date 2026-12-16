@@ -9,7 +9,7 @@ interface TermCalendarAccessContext {
     term: Term | null;
 }
 
-export interface WorkTermSelectionInput {
+interface WorkTermSelectionInput {
     requestedTermId?: number | null;
     terms: Term[];
 }

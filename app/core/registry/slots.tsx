@@ -6,6 +6,10 @@ type SlotMap = Record<string, React.ReactNode>;
 
 const SlotContext = createContext<SlotMap>({});
 
+export function RegistrySlot({ name }: { name: string }) {
+    return useContext(SlotContext)[name] ?? null;
+}
+
 // Imperative registry — plugins call registerSlotContent() as a side effect.
 // Core never imports plugins; plugins import core to register themselves.
 const _registry: SlotMap = {};
@@ -25,23 +29,3 @@ export function RegistrySlotProvider({ children }: { children: React.ReactNode }
 }
 
 // Explicit provider for cases where the caller owns the slot map directly.
-export function SlotProvider({
-    slots,
-    children,
-}: {
-    slots: SlotMap;
-    children: React.ReactNode;
-}) {
-    return <SlotContext.Provider value={slots}>{children}</SlotContext.Provider>;
-}
-
-export function Slot({
-    name,
-    children,
-}: {
-    name: string;
-    children?: React.ReactNode;
-}) {
-    const slots = useContext(SlotContext);
-    return <>{slots[name] ?? children ?? null}</>;
-}

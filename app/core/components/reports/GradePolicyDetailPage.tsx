@@ -1,5 +1,6 @@
 'use client';
 
+import { useAcademicOptionScope } from '@/app/core/hooks/useAcademicOptionScope';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -49,7 +50,7 @@ export function GradePolicyDetailPage() {
 
     const { curricula } = useCurricula();
     const { terms } = useTerms();
-    const { cohorts } = useCohorts();
+    const { cohorts } = useCohorts(useAcademicOptionScope('setup'));
     const cohortIds = useMemo(() => cohorts.map((cohort) => cohort.id), [cohorts]);
     const { subjects: allCohortSubjects } = useCohortSubjectsByCohorts(cohortIds);
     const { subjects: scopedSubjects } = useCohortSubjects(selectedCohort ?? undefined);

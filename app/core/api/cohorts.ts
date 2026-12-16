@@ -74,6 +74,7 @@ export const cohortsAPI = {
     level?: string;
     is_active?: boolean;
     search?: string;
+    scope?: 'current' | 'historical' | 'upcoming' | 'all';
   }) => {
     const { data } = await apiClient.get<{
       count: number;

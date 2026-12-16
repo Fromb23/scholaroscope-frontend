@@ -12,7 +12,7 @@ interface Props {
 export function OutcomeFilterToggle({ filter, onChange, total, needsEvidence, covered }: Props) {
     const tabs: { key: OutcomeFilter; label: string; count: number }[] = [
         { key: 'all', label: 'All', count: total },
-        { key: 'needs_evidence', label: 'Not yet observed', count: needsEvidence },
+        { key: 'needs_evidence', label: 'No observation records', count: needsEvidence },
         { key: 'covered', label: 'Taught', count: covered },
     ];
 
@@ -21,6 +21,7 @@ export function OutcomeFilterToggle({ filter, onChange, total, needsEvidence, co
             {tabs.map(tab => (
                 <button
                     key={tab.key}
+                    aria-pressed={filter === tab.key}
                     onClick={() => onChange(tab.key)}
                     className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${filter === tab.key
                         ? 'bg-blue-600 text-white'

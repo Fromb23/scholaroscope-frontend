@@ -12,7 +12,7 @@ const ASSIGNMENT_PROGRESS_STAGES = [
     'Stored',
 ] as const;
 
-export type AssignmentProgressStageLabel = typeof ASSIGNMENT_PROGRESS_STAGES[number];
+type AssignmentProgressStageLabel = typeof ASSIGNMENT_PROGRESS_STAGES[number];
 
 export function getAssignmentCurrentProgressStage(
     lifecycleState: AssignmentLifecycleState,

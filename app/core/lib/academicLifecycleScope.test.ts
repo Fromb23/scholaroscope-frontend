@@ -31,7 +31,7 @@ describe('frontend academic lifecycle scoping contract', () => {
   });
 
   it('keeps explicit term aliases server-visible for historical selections', () => {
-    expect(sessionHookSource).toContain("['session__term']");
+    expect(sessionHookSource).toContain('withOperationalScope');
     expect(assessmentHookSource).toContain("['assessment__term']");
     expect(assignmentHookSource).toContain('term: filters?.term');
   });

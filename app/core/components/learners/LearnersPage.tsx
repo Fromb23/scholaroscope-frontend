@@ -1,5 +1,6 @@
 'use client';
 
+import { useAcademicOptionScope } from '@/app/core/hooks/useAcademicOptionScope';
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
@@ -180,10 +181,11 @@ function LearnersPageInner() {
     const { stats } = useStudentStats();
 
     const { curricula } = useCurricula();
+    const optionScope = useAcademicOptionScope('browse');
     const { cohorts } = useCohorts(
         managementSurface && filters.curriculum
-            ? { curriculum: filters.curriculum }
-            : undefined,
+            ? { ...optionScope, curriculum: filters.curriculum }
+            : optionScope,
         { enabled: managementSurface && Boolean(filters.curriculum) }
     );
     const { cohortSubjects } = useCohortSubjects(

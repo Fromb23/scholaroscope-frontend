@@ -2,7 +2,7 @@ import type { Term, TermCalendarEvent, TermCalendarEventType } from '@/app/core/
 import type { SchemeSubjectStrandOption, SchemeWeekType } from '@/app/core/types/schemes';
 import { parseAppDestination } from '@/app/core/auth/navigation';
 
-export interface FlattenedSubStrandOption {
+interface FlattenedSubStrandOption {
     strandId: number;
     strandName: string;
     subStrandId: number;
@@ -10,7 +10,7 @@ export interface FlattenedSubStrandOption {
     order: number;
 }
 
-export interface DerivedSchemeWeek {
+interface DerivedSchemeWeek {
     week_number: number;
     week_type: SchemeWeekType;
     affects_learning: boolean;
@@ -22,9 +22,9 @@ export interface DerivedSchemeWeek {
 
 export type CreateSchemeStep = 1 | 2 | 3 | 4;
 
-export type SchemeTermCalendarStateKind = 'INCOMPLETE' | 'READY' | 'HISTORICAL';
+type SchemeTermCalendarStateKind = 'INCOMPLETE' | 'READY' | 'HISTORICAL';
 
-export interface SchemeTermCalendarState {
+interface SchemeTermCalendarState {
     state: SchemeTermCalendarStateKind;
     canManage: boolean;
     showConfigurationAction: boolean;
@@ -38,6 +38,7 @@ export type CreateSchemeValidationTarget =
     | 'subject'
     | 'level'
     | 'cohort-subject'
+    | 'streams'
     | 'term-status'
     | 'title'
     | 'term-calendar'
@@ -72,6 +73,10 @@ export interface CreateSchemeStepValidationInput {
     hasSelectedSubject: boolean;
     hasSelectedLevel: boolean;
     hasSelectedCohortSubject: boolean;
+    participationLoading?: boolean;
+    participationError?: string | null;
+    hasEligibleStreams?: boolean;
+    hasSelectedStreams?: boolean;
     hasSelectedTerm: boolean;
     hasTitle: boolean;
     noActiveTermMessage?: string | null;
@@ -82,6 +87,7 @@ export interface CreateSchemeStepValidationInput {
     weeklyTeachingLoadConfirmed: boolean;
     lessonDurationMinutesValue: number | null;
     strandsError?: string | null;
+    hasContentSequence?: boolean;
     flattenedSubStrandCount: number;
     rangeError?: string | null;
     hasStartStrand: boolean;
@@ -91,7 +97,7 @@ export interface CreateSchemeStepValidationInput {
     hasCurriculumRange: boolean;
 }
 
-export interface DefaultSchemeTitleInput {
+interface DefaultSchemeTitleInput {
     subjectName?: string | null;
     levelLabel?: string | null;
     termName?: string | null;
@@ -323,6 +329,10 @@ export function validateCreateSchemeStep(input: CreateSchemeStepValidationInput)
                 input.noActiveTermMessage || 'There is no active teaching term for this class subject.',
             );
         }
+        if (input.participationLoading) return validationFailure(1, 'streams', 'Checking stream eligibility. Please wait.');
+        if (input.participationError) return validationFailure(1, 'streams', 'Stream eligibility could not be loaded. Retry eligibility.');
+        if (input.hasEligibleStreams === false) return validationFailure(1, 'streams', 'No eligible participating streams are available. Review the stream reasons.');
+        if (input.hasSelectedStreams === false) return validationFailure(1, 'streams', 'Choose at least one eligible participating stream.');
         if (!input.hasTitle) {
             return validationFailure(1, 'title', 'Enter a scheme title.');
         }
@@ -374,6 +384,9 @@ export function validateCreateSchemeStep(input: CreateSchemeStepValidationInput)
     if (input.step === 3) {
         if (input.strandsError) {
             return validationFailure(3, 'strand-range-status', input.strandsError);
+        }
+        if (input.hasContentSequence) {
+            return input.rangeError ? validationFailure(3, 'strand-range-status', input.rangeError) : { valid: true };
         }
         if (input.flattenedSubStrandCount === 0) {
             return validationFailure(
@@ -449,77 +462,7 @@ export function buildSchemeWeeksFromTermCalendar(
     }));
 }
 
-export function parseWeekInput(
-    rawValue: string,
-    maxWeekCount: number,
-): { weeks: number[]; error: string | null } {
-    const trimmed = rawValue.trim();
-    if (!trimmed) {
-        return { weeks: [], error: null };
-    }
 
-    const weeks = new Set<number>();
-
-    for (const part of trimmed.split(',')) {
-        const token = part.trim();
-        if (!token) {
-            continue;
-        }
-
-        if (token.includes('-')) {
-            const [startRaw, endRaw] = token.split('-', 2).map((value) => value.trim());
-            const start = Number(startRaw);
-            const end = Number(endRaw);
-
-            if (!Number.isInteger(start) || !Number.isInteger(end)) {
-                return {
-                    weeks: [],
-                    error: `Week range "${token}" is not valid.`,
-                };
-            }
-
-            if (start > end) {
-                return {
-                    weeks: [],
-                    error: `Week range "${token}" must go from lower to higher.`,
-                };
-            }
-
-            for (let value = start; value <= end; value += 1) {
-                if (value < 1 || value > maxWeekCount) {
-                    return {
-                        weeks: [],
-                        error: `Week ${value} is outside the selected term.`,
-                    };
-                }
-                weeks.add(value);
-            }
-            continue;
-        }
-
-        const weekNumber = Number(token);
-        if (!Number.isInteger(weekNumber)) {
-            return {
-                weeks: [],
-                error: `Week value "${token}" is not valid.`,
-            };
-        }
-
-        if (weekNumber < 1 || weekNumber > maxWeekCount) {
-            return {
-                weeks: [],
-                error: `Week ${weekNumber} is outside the selected term.`,
-            };
-        }
-
-        weeks.add(weekNumber);
-    }
-
-    return {
-        weeks: Array.from(weeks).sort((left, right) => left - right),
-        error: null,
-    };
-}
 
 export function summarizeSchemeWeeks(
     weeks: Array<Pick<DerivedSchemeWeek, 'week_type' | 'affects_learning'>>,

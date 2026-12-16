@@ -201,14 +201,7 @@ export function getAssignmentParticipatingCohortCount(
     return 0;
 }
 
-export function hasSessionParticipationMetadata(
-    context: AssignmentCurriculumContext | null | undefined
-): boolean {
-    return (
-        typeof context?.source_session_id === 'number'
-        || getAssignmentParticipatingCohortCount(context) > 0
-    );
-}
+
 
 export function usesExpandedSessionScope(assignment: Pick<Assignment, 'created_from_session' | 'curriculum_context'>): boolean {
     return (

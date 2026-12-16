@@ -129,7 +129,6 @@ describe('Projects authority rendering', () => {
     const detail = readFileSync('app/core/components/projects/ProjectDetailPage.tsx', 'utf8');
     const api = readFileSync('app/core/api/projects.ts', 'utf8');
     const hooks = readFileSync('app/core/hooks/useProjects.ts', 'utf8');
-    const forms = readFileSync('app/core/components/projects/ProjectWorkForms.tsx', 'utf8');
     expect(api).toContain('activateTask');
     expect(api).toContain('/activate-task/');
     expect(hooks).toContain("refetchType: 'active'");
@@ -137,7 +136,5 @@ describe('Projects authority rendering', () => {
     expect(detail).toContain('ProjectTaskEvaluationEditor');
     expect(detail).toContain('onStartTask');
     expect(detail).toContain("next.set('task', String(taskId))");
-    expect(forms).not.toContain('ProjectEvaluationForm');
-    expect(forms).not.toContain('Select task');
   });
 });

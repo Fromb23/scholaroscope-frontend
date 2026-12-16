@@ -1,5 +1,6 @@
 'use client';
 
+import { useAcademicOptionScope } from '@/app/core/hooks/useAcademicOptionScope';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo } from 'react';
 import { useParams, usePathname, useRouter, useSearchParams } from 'next/navigation';
@@ -91,7 +92,7 @@ export function AttendanceReportPage() {
   const backLabel = source === 'midterm' ? 'Back to Midterm Break' : 'Back';
   const { currentTerm, loading: currentTermLoading } = useCurrentTerm();
   const { terms, loading: termsLoading } = useTerms();
-  const { cohorts, loading: cohortsLoading } = useCohorts();
+  const { cohorts, loading: cohortsLoading } = useCohorts(useAcademicOptionScope('browse'));
   const { subjects, loading: subjectsLoading } = useSubjects();
   const {
     scopes: learnerReportScopes,

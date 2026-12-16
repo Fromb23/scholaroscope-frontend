@@ -1,6 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { captureWorkspaceAuthority, isWorkspaceAuthorityCurrent } from '@/app/core/runtime/workspaceGeneration';
 import { useAuth } from '@/app/context/AuthContext';
 import { lessonPlanAPI } from '@/app/core/api/lessonPlans';
 import { useProtectedCommand } from '@/app/core/hooks/useProtectedCommand';
@@ -156,6 +158,8 @@ export const useLessonPlans = (
 ) => {
     const enabled = options.enabled ?? true;
     const [lessonPlans, setLessonPlans] = useState<LessonPlan[]>([]);
+    const { activeOrg, user, workspaceGeneration } = useAuth();
+    const requestSequence = useRef(0);
     const [loading, setLoading] = useState(enabled);
     const [error, setError] = useState<string | null>(null);
     const [errorStatus, setErrorStatus] = useState<number | null>(null);
@@ -190,6 +194,9 @@ export const useLessonPlans = (
     );
 
     const fetchLessonPlans = useCallback(async () => {
+        const sequence = ++requestSequence.current;
+        const authority = captureWorkspaceAuthority(activeOrg?.id);
+        const current = () => isWorkspaceAuthorityCurrent(authority) && sequence === requestSequence.current;
         if (!enabled) {
             setLessonPlans([]);
             setLoading(false);
@@ -201,22 +208,25 @@ export const useLessonPlans = (
         try {
             setLoading(true);
             const data = await lessonPlanAPI.getAll(requestFilters);
+            if (!current()) return;
             setLessonPlans(unwrapList(data));
             setError(null);
             setErrorStatus(null);
         } catch (err) {
+            if (!current()) return;
             const apiError = err as ApiError;
             setLessonPlans([]);
             setError(getLessonPlanListMessage(apiError));
             setErrorStatus(getStatusCode(apiError));
         } finally {
-            setLoading(false);
+            if (current()) setLoading(false);
         }
-    }, [enabled, requestFilters]);
+    }, [enabled, requestFilters, activeOrg?.id]);
 
     useEffect(() => {
+        setLessonPlans([]);
         void fetchLessonPlans();
-    }, [fetchLessonPlans]);
+    }, [fetchLessonPlans, user?.id, workspaceGeneration]);
 
     useEffect(() => {
         return subscribeToLessonPlanDataChanged(() => {
@@ -253,9 +263,9 @@ export const useLessonPlans = (
         }
     };
 
-    const deleteLessonPlan = async (id: number): Promise<void> => {
+    const deleteLessonPlan = async (id: number, payload: { operation_id: string; expected_revision: number }): Promise<void> => {
         try {
-            await lessonPlanAPI.delete(id);
+            await lessonPlanAPI.delete(id, payload);
             setLessonPlans((prev) => prev.filter((item) => item.id !== id));
         } catch (err) {
             throw new Error(getLessonPlanDetailMessage(err as ApiError));
@@ -360,10 +370,9 @@ export const useLessonPlanDetail = (
     lessonPlanId: number | null,
     options?: { authorityMode?: 'teaching' | 'supervision' | null },
 ) => {
-    const { workspaceGeneration } = useAuth();
-    const generationRef = useRef(workspaceGeneration);
-    generationRef.current = workspaceGeneration;
     const [lessonPlan, setLessonPlan] = useState<LessonPlan | null>(null);
+    const { activeOrg, user, workspaceGeneration } = useAuth();
+    const requestSequence = useRef(0);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [errorStatus, setErrorStatus] = useState<number | null>(null);
@@ -376,7 +385,9 @@ export const useLessonPlanDetail = (
     });
 
     const fetchLessonPlan = useCallback(async () => {
-        const requestedGeneration = workspaceGeneration;
+        const sequence = ++requestSequence.current;
+        const authority = captureWorkspaceAuthority(activeOrg?.id);
+        const current = () => isWorkspaceAuthorityCurrent(authority) && sequence === requestSequence.current;
         if (!lessonPlanId) {
             setLessonPlan(null);
             setLoading(false);
@@ -388,25 +399,27 @@ export const useLessonPlanDetail = (
             const data = await lessonPlanAPI.getById(lessonPlanId, {
                 authority_mode: options?.authorityMode ?? null,
             });
-            if (generationRef.current !== requestedGeneration) return;
+            if (!current()) return;
             setLessonPlan(data);
             setError(null);
             setErrorStatus(null);
         } catch (err) {
-            if (generationRef.current !== requestedGeneration) return;
+            if (!current()) return;
             const apiError = err as ApiError;
             setLessonPlan(null);
             setError(getLessonPlanDetailMessage(apiError));
             setErrorStatus(getStatusCode(apiError));
         } finally {
-            if (generationRef.current === requestedGeneration) setLoading(false);
+            if (current()) setLoading(false);
         }
-    }, [lessonPlanId, options?.authorityMode, workspaceGeneration]);
+    }, [lessonPlanId, options?.authorityMode, activeOrg?.id]);
 
     useEffect(() => {
         setLessonPlan(null);
         void fetchLessonPlan();
-    }, [fetchLessonPlan]);
+    }, [fetchLessonPlan, user?.id, workspaceGeneration]);
+
+    useEffect(() => subscribeToLessonPlanDataChanged(() => { void fetchLessonPlan(); }), [fetchLessonPlan]);
 
     const updateLessonPlan = async (payload: LessonPlanUpdatePayload): Promise<LessonPlan> => {
         if (!lessonPlanId) {
@@ -421,19 +434,20 @@ export const useLessonPlanDetail = (
             }));
             if (updated.mutation?.response_is_current) setLessonPlan(updated);
             else await fetchLessonPlan();
+            emitLessonPlanDataChanged();
             return updated;
         } catch (err) {
             throw new Error(getLessonPlanDetailMessage(err as ApiError));
         }
     };
 
-    const deleteLessonPlan = async (): Promise<void> => {
+    const deleteLessonPlan = async (payload: { operation_id: string; expected_revision: number }): Promise<void> => {
         if (!lessonPlanId) {
             throw new Error('This lesson plan could not be found.');
         }
 
         try {
-            await lessonPlanAPI.delete(lessonPlanId);
+            await lessonPlanAPI.delete(lessonPlanId, payload);
             setLessonPlan(null);
         } catch (err) {
             throw new Error(getLessonPlanDetailMessage(err as ApiError));
@@ -648,7 +662,7 @@ export const useCreateLessonPlan = () => {
             );
             setError(message);
             setErrorStatus(getStatusCode(apiError));
-            throw new Error(message);
+            throw err;
         } finally {
             setSubmitting(false);
         }
@@ -667,55 +681,21 @@ export const useLessonPlanCurriculumContext = (
     cohortSubjectId: number | null,
     termId?: number | null,
 ) => {
-    const [curriculumContext, setCurriculumContext] = useState<LessonPlanCurriculumContext | null>(null);
-    const [loading, setLoading] = useState(false);
-    const [error, setError] = useState<string | null>(null);
-    const [errorStatus, setErrorStatus] = useState<number | null>(null);
+    const { user, activeOrg, activeOperatingContext, workspaceGeneration } = useAuth();
+    const query = useQuery<LessonPlanCurriculumContext, ApiError>({
+        queryKey: ['lesson-preparation-context', activeOrg?.id, user?.id, activeOperatingContext,
+            workspaceGeneration, cohortSubjectId, termId],
+        queryFn: () => lessonPlanAPI.getCurriculumContext(cohortSubjectId!, termId),
+        enabled: Boolean(activeOrg?.id && user?.id && cohortSubjectId && termId),
+        staleTime: 0,
+        refetchOnMount: 'always',
+    });
+    return { curriculumContext: query.isError ? null : query.data ?? null,
+        loading: query.isFetching || Boolean(cohortSubjectId && termId && query.isPending),
+        error: query.error ? resolveErrorMessage(query.error, 'We could not check the scheme application. Retry before preparing this lesson.') : null,
+        errorStatus: query.error ? getStatusCode(query.error) : null,
+        refetch: query.refetch };
 
-    const fetchCurriculumContext = useCallback(async () => {
-        if (!cohortSubjectId) {
-            setCurriculumContext(null);
-            setLoading(false);
-            setError(null);
-            setErrorStatus(null);
-            return null;
-        }
-
-        try {
-            setLoading(true);
-            setCurriculumContext(null);
-            setError(null);
-            setErrorStatus(null);
-            const data = await lessonPlanAPI.getCurriculumContext(cohortSubjectId, termId);
-            setCurriculumContext(data);
-            return data;
-        } catch (err) {
-            const apiError = err as ApiError;
-            setCurriculumContext(null);
-            setError(
-                resolveErrorMessage(
-                    apiError,
-                    'We could not load lesson planning for this class subject.'
-                )
-            );
-            setErrorStatus(getStatusCode(apiError));
-            return null;
-        } finally {
-            setLoading(false);
-        }
-    }, [cohortSubjectId, termId]);
-
-    useEffect(() => {
-        void fetchCurriculumContext();
-    }, [fetchCurriculumContext]);
-
-    return {
-        curriculumContext,
-        loading,
-        error,
-        errorStatus,
-        refetch: fetchCurriculumContext,
-    };
 };
 
 export const useAvailableLessonPlanParticipatingCohortSubjects = (

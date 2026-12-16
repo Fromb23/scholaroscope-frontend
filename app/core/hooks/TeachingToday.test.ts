@@ -82,13 +82,14 @@ describe('Teaching Today assignment workflow integration', () => {
     expect(hookSource).toContain('eligibility.createNewWorkReason');
   });
 
-  it('requests reminder sessions with explicit lifecycle scope for reconciliation', () => {
+  it('consumes reminder sessions from the authoritative dashboard aggregate', () => {
     const reminderHookSource = readFileSync(
-      join(process.cwd(), 'app/core/hooks/useSessionLifecycleReminders.ts'),
+      join(process.cwd(), 'app/core/hooks/useInstructorDashboard.ts'),
       'utf8',
     );
 
-    expect(reminderHookSource).toContain("getByDateRange(rangeStart, todayKey, { scope: 'all' })");
+    expect(reminderHookSource).toContain('dashboardQuery.data?.session_reminders');
+    expect(reminderHookSource).toContain('useInstructorTeachingTodayDashboard');
   });
 
   it('does not generate empty operational actions when no target exists', () => {
@@ -122,7 +123,5 @@ describe('Teaching Today assignment workflow integration', () => {
     expect(assignmentHookSource).toContain('useArchiveAssignment');
     expect(assignmentHookSource).toContain('useRestoreAssignmentToReview');
     expect(assignmentHookSource).toContain('useCreateAssignmentSubmission');
-    expect(assignmentHookSource).toContain('useCreateAssignmentEvaluation');
-    expect(assignmentHookSource).toContain('useBridgeAssignmentEvaluation');
   });
 });

@@ -47,7 +47,7 @@ check(
 
 check(
   'Teaching Today must use the assignment workflow source',
-  teachingTodayHook.includes('useAssignmentTeachingToday')
+  teachingTodayHook.includes('useInstructorTeachingTodayDashboard')
     && teachingTodayHook.includes('assignmentWork'),
   'Teaching Today must fetch assignment lifecycle work instead of inferring it from local page state.',
 );

@@ -5,45 +5,39 @@
 // No API calls outside this file. No any. No business logic in pages.
 // ============================================================================
 
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useState,useEffect,useCallback,useMemo,useRef } from 'react';
 import {
-  sessionAPI,
-  attendanceAPI,
-  sessionCohortAPI,
-  SessionQueryParams,
-  AttendanceQueryParams,
-  SessionReadAuthorityMode,
-  SupervisionHierarchyQuery,
+sessionAPI,
+attendanceAPI,
+sessionCohortAPI,
+SessionQueryParams,SessionReadAuthorityMode,
+SupervisionHierarchyQuery
 } from '@/app/core/api/sessions';
 import { useProtectedCommand } from '@/app/core/hooks/useProtectedCommand';
 import type { RecordLessonReflectionPayload } from '@/app/core/types/session';
-import { cohortAPI, cohortSubjectAPI } from '@/app/core/api/academic';
 import {
-  emitSessionDataChanged,
-  subscribeToSessionDataChanged,
+emitSessionDataChanged,
+subscribeToSessionDataChanged,
 } from '@/app/core/lib/sessionEvents';
 import { withOperationalScope } from '@/app/core/lib/academicScope';
 import {
-  AvailableSessionCohortSubject,
-  AvailableSessionCohortSubjectsResponse,
-  Session,
-  SessionDetail,
-  AttendanceRecord,
-  BulkAttendanceData,
-  BulkAttendanceResponse,
-  ConfirmTaughtOutcomesPayload,
-  SessionClosureState,
-  SessionAssignmentDraftResponse,
-  SessionCohort,
-  SessionFormData,
-  PaginationState,
-  RescheduleSessionPayload,
-  StudentAttendanceHistory,
-  CohortAttendanceSummary,
-  CohortSubjectOption,
+AvailableSessionCohortSubject,
+AvailableSessionCohortSubjectsResponse,
+Session,
+SessionDetail,
+AttendanceRecord,
+BulkAttendanceData,
+BulkAttendanceResponse,
+ConfirmTaughtOutcomesPayload,
+SessionClosureState,
+SessionAssignmentDraftResponse,
+SessionCohort,
+SessionFormData,
+PaginationState,
+RescheduleSessionPayload,
+StudentAttendanceHistory
 } from '@/app/core/types/session';
-import { CohortSubject } from '@/app/core/types/academic';
-import { ApiError, resolveErrorMessage } from '@/app/core/types/errors';
+import { ApiError,resolveErrorMessage } from '@/app/core/types/errors';
 import { useQueryClient } from '@tanstack/react-query';
 import { dashboardKeys } from '@/app/core/lib/queryKeys';
 
@@ -53,9 +47,6 @@ export type { SupervisionHierarchyQuery };
 
 // ── Helper — unwrap paginated or flat response ────────────────────────────
 
-function unwrapList<T>(data: T[] | { results?: T[] }): T[] {
-  return Array.isArray(data) ? data : data?.results ?? [];
-}
 
 function mergeUniqueSessionCohorts(...collections: SessionCohort[][]): SessionCohort[] {
   const cohorts = new Map<number, SessionCohort>();
@@ -234,6 +225,7 @@ export const useTodaySessions = (options: { enabled?: boolean } = {}) => {
 export const useSessionDetail = (
   sessionId: number | null,
   options?: {
+    workspaceScope?: string;
     includeOperationalData?: boolean;
     authorityMode?: SessionReadAuthorityMode;
   },
@@ -250,7 +242,21 @@ export const useSessionDetail = (
   const [errorStatus, setErrorStatus] = useState<number | null>(null);
   const authorityMode = options?.authorityMode;
 
+  const workspaceScope = options?.workspaceScope ?? '';
+  const remoteStateKey = `${workspaceScope}:${sessionId}:${authorityMode}`;
+  const remoteStateKeyRef = useRef(remoteStateKey);
+  remoteStateKeyRef.current = remoteStateKey;
+  useEffect(() => {
+    setSession(null);
+    setAttendanceRecords([]);
+    setClosureState(null);
+    setError(null);
+    setErrorStatus(null);
+    setLoading(true);
+  }, [remoteStateKey]);
+
   const applySessionDetail = useCallback((data: SessionDetail) => {
+    if (remoteStateKeyRef.current !== remoteStateKey) return;
     const records = data.attendance_records ?? [];
     setSession(data);
     setAttendanceRecords(records);
@@ -261,11 +267,12 @@ export const useSessionDetail = (
       totalItems: records.length,
       totalPages: 1,
     });
-  }, []);
+  }, [remoteStateKey]);
 
   const fetchSession = useCallback(async (): Promise<SessionDetail | null> => {
     if (!sessionId) { setLoading(false); return null; }
 
+    const requestKey = remoteStateKey;
     try {
       setLoading(true);
 
@@ -293,11 +300,13 @@ export const useSessionDetail = (
           ? sessionData.closure_state
           : null,
       } as SessionDetail;
+      if (remoteStateKeyRef.current !== requestKey) return null;
       applySessionDetail(normalized);
       setError(null);
       setErrorStatus(null);
       return normalized;
     } catch (err) {
+      if (remoteStateKeyRef.current !== requestKey) return null;
       const apiError = err as ApiError;
       setSession(null);
       setAttendanceRecords([]);
@@ -306,9 +315,9 @@ export const useSessionDetail = (
       setErrorStatus(typeof apiError.response?.status === 'number' ? apiError.response.status : null);
       return null;
     } finally {
-      setLoading(false);
+      if (remoteStateKeyRef.current === requestKey) setLoading(false);
     }
-  }, [applySessionDetail, authorityMode, sessionId]);
+  }, [applySessionDetail, authorityMode, sessionId, remoteStateKey]);
 
   useEffect(() => { fetchSession(); }, [fetchSession]);
 
@@ -407,9 +416,14 @@ export const useSessionDetail = (
 
   const recordDelivery = async (data: import('@/app/core/types/session').RecordSessionDeliveryPayload): Promise<SessionDetail | null> => {
     if (!sessionId) return null;
-    const updated = await sessionAPI.recordDelivery(sessionId, data);
+    const requestKey = remoteStateKey;
+    const updated = await sessionAPI.recordDelivery(sessionId, data).catch((error: unknown) => {
+      if (remoteStateKeyRef.current !== requestKey) return null;
+      throw error;
+    });
+    if (!updated || remoteStateKeyRef.current !== requestKey) return null;
     applySessionDetail(updated);
-    emitSessionDataChanged({ reason: 'session_completed', sessionId });
+    emitSessionDataChanged({ reason: 'delivery_recorded', sessionId });
     await queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
     return updated;
   };
@@ -441,148 +455,17 @@ export const useSessionDetail = (
 
 // ── useCohortSessions ─────────────────────────────────────────────────────
 
-export const useCohortSessions = (
-  cohortId: number | null,
-  startDate?: string,
-  endDate?: string
-) => {
-  const [sessions, setSessions] = useState<Session[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
 
-  const fetchSessions = useCallback(async () => {
-    if (!cohortId) { setLoading(false); return; }
-    try {
-      setLoading(true);
-      const data = await sessionAPI.getByCohort(cohortId, startDate, endDate);
-      setSessions(data);
-      setError(null);
-    } catch (err) {
-      setError(resolveErrorMessage(err as ApiError, 'Failed to fetch cohort sessions'));
-    } finally {
-      setLoading(false);
-    }
-  }, [cohortId, endDate, startDate]);
-
-  useEffect(() => { fetchSessions(); }, [fetchSessions]);
-
-  return { sessions, loading, error, refetch: fetchSessions };
-};
 
 // ── useCohortSubjects ─────────────────────────────────────────────────────
 
-export const useCohortSubjects = (cohortId: number | null) => {
-  const [cohortSubjects, setCohortSubjects] = useState<CohortSubject[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
 
-  const fetchCohortSubjects = useCallback(async () => {
-    if (!cohortId) { setCohortSubjects([]); setLoading(false); return; }
-    try {
-      setLoading(true);
-      const data = await cohortSubjectAPI.getByCohort(cohortId);
-      setCohortSubjects(unwrapList(data));
-      setError(null);
-    } catch (err) {
-      setError(resolveErrorMessage(err as ApiError, 'Failed to fetch cohort subjects'));
-    } finally {
-      setLoading(false);
-    }
-  }, [cohortId]);
 
-  useEffect(() => { fetchCohortSubjects(); }, [fetchCohortSubjects]);
 
-  return { cohortSubjects, loading, error, refetch: fetchCohortSubjects };
-};
-
-export const useCohortSubjectOptions = (cohortId: number | null) => {
-  const [subjectOptions, setSubjectOptions] = useState<CohortSubjectOption[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const fetchSubjectOptions = useCallback(async () => {
-    if (!cohortId) {
-      setSubjectOptions([]);
-      setLoading(false);
-      return;
-    }
-    try {
-      setLoading(true);
-      const data = await cohortAPI.getSubjectOptions(cohortId);
-      setSubjectOptions(data);
-      setError(null);
-    } catch (err) {
-      setError(resolveErrorMessage(err as ApiError, 'Failed to fetch cohort subject options'));
-    } finally {
-      setLoading(false);
-    }
-  }, [cohortId]);
-
-  useEffect(() => {
-    fetchSubjectOptions();
-  }, [fetchSubjectOptions]);
-
-  return { subjectOptions, loading, error, refetch: fetchSubjectOptions };
-};
 
 // ── useAttendance ─────────────────────────────────────────────────────────
 
-export const useAttendance = (params?: AttendanceQueryParams) => {
-  const [records, setRecords] = useState<AttendanceRecord[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const attendanceFilters = useMemo(
-    () => withOperationalScope({
-      scope: params?.scope,
-      term: params?.term,
-      session: params?.session,
-      student: params?.student,
-      status: params?.status,
-      session__term: params?.session__term,
-      session__cohort_subject: params?.session__cohort_subject,
-      session__cohort_subject__cohort: params?.session__cohort_subject__cohort,
-      session__cohort_subject__subject: params?.session__cohort_subject__subject,
-      session__session_date: params?.session__session_date,
-      page: params?.page,
-      page_size: params?.page_size,
-      search: params?.search,
-    }, ['session__term']),
-    [
-      params?.scope,
-      params?.term,
-      params?.session,
-      params?.student,
-      params?.status,
-      params?.session__term,
-      params?.session__cohort_subject,
-      params?.session__cohort_subject__cohort,
-      params?.session__cohort_subject__subject,
-      params?.session__session_date,
-      params?.page,
-      params?.page_size,
-      params?.search,
-    ],
-  );
 
-  const fetchRecords = useCallback(async () => {
-    try {
-      setLoading(true);
-      const data = await attendanceAPI.getAll(attendanceFilters);
-      setRecords(unwrapList(data));
-      setError(null);
-    } catch (err) {
-      setError(resolveErrorMessage(err as ApiError, 'Failed to fetch attendance records'));
-    } finally {
-      setLoading(false);
-    }
-  }, [attendanceFilters]);
-
-  useEffect(() => {
-    fetchRecords();
-  }, [fetchRecords]);
-
-  return { records, loading, error, refetch: fetchRecords };
-};
 
 // ── useStudentAttendanceHistory ───────────────────────────────────────────
 
@@ -623,38 +506,7 @@ export const useStudentAttendanceHistory = (
 };
 
 // ── useCohortAttendanceSummary ───────────────────────────────────────────
-export const useCohortAttendanceSummary = (
-  cohortId: number | null,
-  cohortSubjectId: number,
-  startDate?: string,
-  endDate?: string
-) => {
-  const [data, setData] = useState<CohortAttendanceSummary | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
 
-  const fetchSummary = useCallback(async () => {
-    if (!cohortId || !cohortSubjectId) { setLoading(false); return; }
-    try {
-      setLoading(true);
-      const result = await attendanceAPI.getCohortSummary(cohortId, {
-        cohort_subject_id: cohortSubjectId,
-        start_date: startDate,
-        end_date: endDate,
-      });
-      setData(result as CohortAttendanceSummary);
-      setError(null);
-    } catch (err) {
-      setError(resolveErrorMessage(err as ApiError, 'Failed to fetch cohort attendance summary'));
-    } finally {
-      setLoading(false);
-    }
-  }, [cohortId, cohortSubjectId, endDate, startDate]);
-
-  useEffect(() => { fetchSummary(); }, [fetchSummary]);
-
-  return { data, loading, error, refetch: fetchSummary };
-};
 
 // ── useSessionCohorts ─────────────────────────────────────────────────────
 

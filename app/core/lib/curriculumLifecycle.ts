@@ -18,7 +18,7 @@ export type CurriculumRouteIntent =
 
 export type CurriculumLifecycleSurface = 'MANAGEMENT' | 'TEACHING';
 
-export interface CurriculumRouteAccessDecision {
+interface CurriculumRouteAccessDecision {
   allowed: boolean;
   readOnly: boolean;
   label: string;
@@ -51,7 +51,7 @@ function normalizeCurriculumType(curriculumType?: string | null): string {
   return normalized;
 }
 
-export function curriculumMatchesType(
+function curriculumMatchesType(
   curriculum: Pick<Curriculum, 'curriculum_type'> | null | undefined,
   curriculumType?: string | null,
 ): boolean {
@@ -144,7 +144,7 @@ export function getCurriculumStatusMessage(
   }
 }
 
-export function isCurriculumReadOnly(
+function isCurriculumReadOnly(
   curriculum?: Pick<Curriculum, 'is_active' | 'offering_status'> | null,
 ): boolean {
   if (!curriculum) {
@@ -253,21 +253,8 @@ export function getCurriculumActionBlockReason(
   return getCurriculumStatusMessage(curriculum.offering_status, surface);
 }
 
-const CURRICULUM_PLUGIN_KEY_BY_TYPE: Record<string, string> = {
-  CBE: 'cbc',
-  CAMBRIDGE: 'cambridge',
-};
 
-export function resolveCurriculumPluginKey(
-  curriculum?: Pick<Curriculum, 'curriculum_type'> | null,
-): string | null {
-  if (!curriculum) {
-    return null;
-  }
 
-  const normalizedType = normalizeCurriculumType(curriculum.curriculum_type);
-  return CURRICULUM_PLUGIN_KEY_BY_TYPE[normalizedType] ?? null;
-}
 
 export function canManageCurriculumPlugin({
   pluginActive,

@@ -1,28 +1,16 @@
 import Link from 'next/link';
-import { Eye, Rocket, School } from 'lucide-react';
+import { Eye,Rocket,School } from 'lucide-react';
 import { Badge } from '@/app/components/ui/Badge';
 import { Button } from '@/app/components/ui/Button';
 import { Card } from '@/app/components/ui/Card';
-import type { ProjectCatalogueAction, ProjectDefinitionVersion } from '@/app/core/types/projects';
+import type { ProjectDefinitionVersion } from '@/app/core/types/projects';
 import { buildProjectDefinitionHref } from './projectNavigation';
 
 export function eligibleTargetLabel(count: number): string {
   return `${count} eligible teaching ${count === 1 ? 'target' : 'targets'}`;
 }
 
-export function primaryCatalogueAction(
-  definition: ProjectDefinitionVersion,
-): ProjectCatalogueAction | null {
-  return (
-    definition.available_actions.find(
-      (action) =>
-        action === 'REGISTER' ||
-        action === 'DEPLOY' ||
-        action === 'VIEW_PROJECT' ||
-        action === 'VIEW_DEPLOYMENT',
-    ) ?? null
-  );
-}
+
 
 export function ProjectCatalogueCard({
   definition,

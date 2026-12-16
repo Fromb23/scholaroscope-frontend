@@ -21,13 +21,9 @@ describe('explicit Scholaroscope theme modes', () => {
   });
 
   it('renders real Default and Dark choice buttons while hiding custom by default', () => {
-    const source = readFileSync(join(process.cwd(), 'app/components/theme/ThemeModeSelector.tsx'), 'utf8');
+    const source = readFileSync(join(process.cwd(), 'app/components/theme/PublicThemeToggle.tsx'), 'utf8');
+    expect(source).toContain("isDark ? 'DEFAULT' : 'DARK'");
+    expect(source).toContain('setThemeMode(nextMode)');
 
-    expect(source).toContain('THEME_OPTIONS');
-    expect(source).toContain("label: 'Default Scholaroscope'");
-    expect(source).toContain("label: 'Scholaroscope Dark'");
-    expect(source).toContain("allowCustom = false");
-    expect(source).toContain("option.value !== 'CUSTOM' || allowCustom");
-    expect(source).not.toContain('Dark mode follows your device settings.');
   });
 });

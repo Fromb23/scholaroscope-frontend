@@ -19,7 +19,7 @@ export function buildAssignmentDetailHref(
   return withReturnTo(`/academic/cohorts/${cohortId}/assignments/${assignmentId}`, returnTo);
 }
 
-export type OperationalAuthorityMode = 'teaching' | 'supervision';
+type OperationalAuthorityMode = 'teaching' | 'supervision';
 
 export function buildSessionDetailHref(
   sessionId: number,

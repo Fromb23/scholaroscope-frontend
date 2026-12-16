@@ -80,7 +80,7 @@ export interface CBCInstructorSubjectSelection {
     assignments?: CBCTeachingAssignment[];
 }
 
-export function resolveCBCVisibleProfiles(
+function resolveCBCVisibleProfiles(
     catalog: CBCCatalog | null | undefined,
     cohortSubjects: Array<Pick<CohortSubject, 'subject_name' | 'subject_code' | 'cohort_level'>>
 ): CBCVisibleProfile[] {
@@ -187,7 +187,7 @@ export function resolveCBCVisibleProfilesFromAssignments(
   return sortVisibleProfiles(Array.from(deduped.values()));
 }
 
-export function matchesCBCVisibleProfile(
+function matchesCBCVisibleProfile(
     cohortSubject: Pick<CohortSubject, 'subject_name' | 'subject_code' | 'cohort_level'>,
     profile: Pick<CBCVisibleProfile, 'subject_name' | 'subject_code' | 'level'>
 ) {
@@ -210,7 +210,7 @@ export function matchesCBCVisibleProfile(
     return Boolean(profileNameKey && subjectNameMatch && profileNameKey === subjectNameMatch);
 }
 
-export function matchesCBCSubjectIdentity(
+function matchesCBCSubjectIdentity(
     leftName: string | null | undefined,
     leftLevel: string | null | undefined,
     rightName: string | null | undefined,
@@ -222,137 +222,14 @@ export function matchesCBCSubjectIdentity(
     return Boolean(leftKey && rightKey && leftKey === rightKey);
 }
 
-export function matchesCBCStrandToCohortSubject(
-    strand: Pick<Strand, 'subject' | 'subject_org_id' | 'subject_name' | 'subject_level'>,
-    cohortSubject: Pick<CohortSubject, 'subject' | 'subject_name' | 'cohort_level'>
-) {
-    if (
-        typeof cohortSubject.subject === 'number' &&
-        (strand.subject === cohortSubject.subject || strand.subject_org_id === cohortSubject.subject)
-    ) {
-        return true;
-    }
 
-    return matchesCBCSubjectIdentity(
-        strand.subject_name,
-        strand.subject_level,
-        cohortSubject.subject_name,
-        cohortSubject.cohort_level
-    );
-}
 
-export function isCBCStrandVisibleForAssignedCohortSubjects(
-    strand: Pick<Strand, 'is_assigned' | 'subject' | 'subject_org_id' | 'subject_name' | 'subject_level'>,
-    cohortSubjects: Array<Pick<CohortSubject, 'subject' | 'subject_name' | 'cohort_level'>>
-) {
-    if (strand.is_assigned) return true;
 
-    return cohortSubjects.some(cohortSubject => matchesCBCStrandToCohortSubject(strand, cohortSubject));
-}
 
-export function buildCBCSubjectOptionsFromProfiles(
-    profiles: CBCVisibleProfile[],
-    curriculumId: number | null,
-    curriculumName = 'CBC'
-): Subject[] {
-    return profiles.map(profile => ({
-        id: profile.subject_profile_id,
-        curriculum: curriculumId ?? 0,
-        curriculum_name: curriculumName,
-        curriculum_type: 'CBE',
-        code: profile.subject_code,
-        name: profile.subject_name,
-        level: profile.level,
-        description: '',
-        created_at: '',
-    }));
-}
 
-export function getCBCVisibleSubjectId(
-    strand: Pick<Strand, 'subject_profile_id' | 'subject_org_id' | 'subject'>,
-    isAdmin: boolean
-) {
-    return isAdmin ? strand.subject_org_id : (strand.subject_profile_id ?? strand.subject);
-}
 
-export function buildCBCInstructorSubjectSelections(
-    cohortSubjects: Array<Pick<CohortSubject, 'subject' | 'subject_name' | 'subject_code' | 'cohort_level'>>,
-    strands: Array<Pick<Strand, 'subject' | 'subject_org_id' | 'subject_name' | 'subject_level'>>,
-    curriculumId: number | null,
-    curriculumName = 'CBC'
-): CBCInstructorSubjectSelection[] {
-    const matchedSelections = new Map<string, CBCInstructorSubjectSelection>();
 
-    cohortSubjects.forEach(cohortSubject => {
-        if (!strands.some(strand => matchesCBCStrandToCohortSubject(strand, cohortSubject))) {
-            return;
-        }
 
-        const key = `${cohortSubject.subject}::${normalizeLevel(cohortSubject.cohort_level)}::${normalizeSubjectName(cohortSubject.subject_name)}`;
-        const filterId = hashKey(`cohort:${key}`);
-
-        matchedSelections.set(key, {
-            filter_id: filterId,
-            subject: {
-                id: filterId,
-                curriculum: curriculumId ?? 0,
-                curriculum_name: curriculumName,
-                curriculum_type: 'CBE',
-                code: cohortSubject.subject_code,
-                name: cohortSubject.subject_name,
-                level: cohortSubject.cohort_level,
-                description: '',
-                created_at: '',
-            },
-            subject_ids: [cohortSubject.subject],
-            subject_name: cohortSubject.subject_name,
-            level: cohortSubject.cohort_level,
-        });
-    });
-
-    if (matchedSelections.size > 0) {
-        return Array.from(matchedSelections.values()).sort((left, right) => (
-            left.subject.name.localeCompare(right.subject.name) ||
-            left.subject.level.localeCompare(right.subject.level)
-        ));
-    }
-
-    const fallbackSelections = new Map<string, CBCInstructorSubjectSelection>();
-
-    strands.forEach(strand => {
-        if (!strand.subject_name) return;
-
-        const subjectIds = [strand.subject_org_id, strand.subject]
-            .filter((value): value is number => typeof value === 'number');
-        const key = `${subjectIds.join(',')}::${normalizeLevel(strand.subject_level)}::${normalizeSubjectName(strand.subject_name)}`;
-        const filterId = hashKey(`strand:${key}`);
-
-        if (fallbackSelections.has(key)) return;
-
-        fallbackSelections.set(key, {
-            filter_id: filterId,
-            subject: {
-                id: filterId,
-                curriculum: curriculumId ?? 0,
-                curriculum_name: curriculumName,
-                curriculum_type: 'CBE',
-                code: '',
-                name: strand.subject_name,
-                level: strand.subject_level ?? '',
-                description: '',
-                created_at: '',
-            },
-            subject_ids: subjectIds,
-            subject_name: strand.subject_name,
-            level: strand.subject_level,
-        });
-    });
-
-    return Array.from(fallbackSelections.values()).sort((left, right) => (
-        left.subject.name.localeCompare(right.subject.name) ||
-        left.subject.level.localeCompare(right.subject.level)
-    ));
-}
 
 export function buildCBCInstructorAssignmentSelections(
     assignments: CBCTeachingAssignment[],

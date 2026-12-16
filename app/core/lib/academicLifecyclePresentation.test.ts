@@ -16,6 +16,19 @@ function context(overrides: Partial<AcademicLifecycleContext>): AcademicLifecycl
 }
 
 describe('academic lifecycle presentation', () => {
+  it('shows destination setup blockers even when the calendar term is active', () => {
+    const setup = context({ mode: 'ACTIVE_TERM', readiness: {
+      academic_year_id: 9, state: 'PREPARING', operationally_ready: false,
+      message: 'Academic year setup in progress',
+      blockers: [{ code: 'destination_subject_setup_pending', message: 'Complete pending subject setup.', action: 'COMPLETE_PENDING_SUBJECT_SETUP' }],
+    } });
+    expect(resolveAcademicLifecyclePresentation(setup, 'admin')).toMatchObject({
+      shouldRender: true, title: 'Academic year setup in progress',
+      actionHref: '/academic/years?academicYear=9',
+      disabledTeachingReason: 'Complete pending subject setup.',
+    });
+    expect(resolveAcademicLifecyclePresentation(setup, 'instructor').actionHref).toBeNull();
+  });
   it('gives admins a direct create-next-term action when a live year has no successor term', () => {
     const presentation = resolveAcademicLifecyclePresentation(context({
       transition: {

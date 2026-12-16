@@ -32,7 +32,7 @@ import type {
     ScheduleLessonResponse,
 } from '@/app/core/types/lessonPlans';
 
-export const LESSON_PLANS_BASE_PATH = '/lesson-plans';
+const LESSON_PLANS_BASE_PATH = '/lesson-plans';
 
 export const lessonPlanAPI = {
     getAll: async (params?: LessonPlanQueryParams): Promise<LessonPlan[] | PaginatedResponse<LessonPlan>> => {
@@ -144,8 +144,8 @@ export const lessonPlanAPI = {
         return response.data;
     },
 
-    delete: async (id: number): Promise<void> => {
-        await apiClient.delete(`${LESSON_PLANS_BASE_PATH}/${id}/`);
+    delete: async (id: number, payload: { operation_id: string; expected_revision: number }): Promise<void> => {
+        await apiClient.delete(`${LESSON_PLANS_BASE_PATH}/${id}/`, { data: payload });
     },
 
     generate: async (

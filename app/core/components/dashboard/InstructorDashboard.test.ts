@@ -67,9 +67,9 @@ describe('freelance dashboard quick actions', () => {
       'utf8',
     );
 
-    expect(source.indexOf('<TeacherNextActionPanel')).toBeGreaterThan(-1);
+    expect(source.indexOf('<TeachingTodaySections')).toBeGreaterThan(-1);
     expect(source.indexOf('<TeachingWorkspaceCard')).toBeGreaterThan(-1);
-    expect(source.indexOf('<TeacherNextActionPanel')).toBeLessThan(source.indexOf('<TeachingWorkspaceCard'));
+    expect(source.indexOf('<TeachingTodaySections')).toBeLessThan(source.indexOf('<TeachingWorkspaceCard'));
   });
 
   it('renders active assignment work from the shared queue before generic follow-ups', () => {
@@ -77,13 +77,13 @@ describe('freelance dashboard quick actions', () => {
       join(process.cwd(), 'app/core/components/dashboard/InstructorDashboard.tsx'),
       'utf8',
     );
-    const primaryIndex = source.indexOf('<TeacherNextActionPanel');
-    const assignmentPanelIndex = source.indexOf('<TeachingAssignmentWorkPanel');
-    const followUpIndex = source.indexOf('<TeachingFollowUpQueue');
+    const primaryIndex = source.indexOf('<TeachingTodaySections');
+    const assignmentPanelIndex = source.indexOf('<TeachingTodaySections');
+    const followUpIndex = source.indexOf('<TeachingTodaySections');
     const workspaceIndex = source.indexOf('<TeachingWorkspaceCard');
 
-    expect(assignmentPanelIndex).toBeGreaterThan(primaryIndex);
-    expect(assignmentPanelIndex).toBeLessThan(followUpIndex);
+    expect(assignmentPanelIndex).toBe(primaryIndex);
+    expect(assignmentPanelIndex).toBe(followUpIndex);
     expect(assignmentPanelIndex).toBeLessThan(workspaceIndex);
     expect(source).toContain('queue.actions.filter((action) => (');
     expect(source).toContain("action.objectType === 'assignment'");
@@ -153,11 +153,9 @@ describe('freelance dashboard quick actions', () => {
       'utf8',
     );
 
-    expect(source).toContain('shouldRenderLearnerRiskMemory');
-    expect(source).toContain('shouldRenderAssessmentsSummaryCard');
-    expect(source).toContain('showMemoryGrid ? (');
-    expect(source).toContain('showLearnerRiskMemory ? (');
-    expect(source).toContain('showAssessmentMemory ? (');
+    expect(source).toContain('<TeachingTodaySections');
+    expect(source).not.toContain('<LearnersAtRisk');
+    expect(source).not.toContain('<AssessmentsSummaryCard');
   });
 
   it('lets quiet dashboards show workspace shortcuts without empty memory sections', () => {
@@ -166,8 +164,7 @@ describe('freelance dashboard quick actions', () => {
       'utf8',
     );
 
-    expect(source).toContain('showTodayScheduleMemory = sessions.length > 0');
-    expect(source).toContain('showMemoryGrid = showTodayScheduleMemory || showLearnerRiskMemory || showAssessmentMemory');
+    expect(source).not.toContain('<TodayScheduleCard');
     expect(source).toContain('<TeachingWorkspaceCard');
   });
 

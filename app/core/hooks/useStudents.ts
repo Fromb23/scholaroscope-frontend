@@ -392,27 +392,3 @@ export function useStudentsByCohort(cohortId?: number) {
 }
 
 // ── useMultiCohortStudents ────────────────────────────────────────────────
-
-export function useMultiCohortStudents() {
-  const [students, setStudents] = useState<Student[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const loadStudents = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const data = await learnersAPI.getMultiCohortStudents();
-      setStudents(data);
-    } catch (err) {
-      setError(resolveErrorMessage(err as ApiError, 'Failed to load students'));
-      setStudents([]);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => { loadStudents(); }, []);
-
-  return { students, loading, error, reload: loadStudents };
-}

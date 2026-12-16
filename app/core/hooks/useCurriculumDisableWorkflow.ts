@@ -1,18 +1,16 @@
 'use client';
 
 import { useMemo } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { curriculumAPI, curriculumDisableRequestAPI } from '@/app/core/api/academic';
+import { useMutation,useQuery,useQueryClient } from '@tanstack/react-query';
+import { curriculumAPI,curriculumDisableRequestAPI } from '@/app/core/api/academic';
 import { isActiveDisableRequestStatus } from '@/app/core/lib/curriculumDisableLifecycle';
 import { academicKeys } from '@/app/core/lib/queryKeys';
 import type {
-  CurriculumDisableImpactResponse,
-  CurriculumDisableRequest,
-  CurriculumDisableRequestStatus,
-  CurriculumDisableRequestTransitionPayload,
-  RequestCurriculumDisablePayload,
+CurriculumDisableImpactResponse,
+CurriculumDisableRequest,
+CurriculumDisableRequestStatus,RequestCurriculumDisablePayload
 } from '@/app/core/types/academic';
-import { resolveErrorMessage, type ApiError } from '@/app/core/types/errors';
+import { resolveErrorMessage,type ApiError } from '@/app/core/types/errors';
 import { useOrganizationContext } from '@/app/context/OrganizationContext';
 
 function shouldPoll(status?: CurriculumDisableRequestStatus | null): boolean {
@@ -135,28 +133,7 @@ export function useRequestCurriculumDisable(curriculumId: number) {
   });
 }
 
-export function useConfirmCurriculumDisableRequest(requestId: number, curriculumId?: number | null) {
-  const queryClient = useQueryClient();
-  const { organizationId } = useOrganizationContext();
 
-  return useMutation({
-    mutationFn: async (payload?: CurriculumDisableRequestTransitionPayload) => {
-      try {
-        return await curriculumDisableRequestAPI.confirm(requestId, payload);
-      } catch (error) {
-        throw toError(error, 'Failed to confirm curriculum disable request.');
-      }
-    },
-    onSuccess: (response) => {
-      invalidateCurriculumDisableQueries(
-        queryClient,
-        organizationId,
-        curriculumId ?? response.curriculum,
-        response.id,
-      );
-    },
-  });
-}
 
 export function useCancelCurriculumDisableRequest(requestId: number, curriculumId?: number | null) {
   const queryClient = useQueryClient();
@@ -181,28 +158,7 @@ export function useCancelCurriculumDisableRequest(requestId: number, curriculumI
   });
 }
 
-export function useRetryCurriculumDisableRequest(requestId: number, curriculumId?: number | null) {
-  const queryClient = useQueryClient();
-  const { organizationId } = useOrganizationContext();
 
-  return useMutation({
-    mutationFn: async () => {
-      try {
-        return await curriculumDisableRequestAPI.retry(requestId);
-      } catch (error) {
-        throw toError(error, 'Failed to retry curriculum disable request.');
-      }
-    },
-    onSuccess: (response) => {
-      invalidateCurriculumDisableQueries(
-        queryClient,
-        organizationId,
-        curriculumId ?? response.curriculum,
-        response.id,
-      );
-    },
-  });
-}
 
 export function useReactivateCurriculum(curriculumId: number) {
   const queryClient = useQueryClient();

@@ -1,5 +1,6 @@
 'use client';
 
+import { useAcademicOptionScope } from '@/app/core/hooks/useAcademicOptionScope';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { AlertCircle } from 'lucide-react';
@@ -22,7 +23,7 @@ import { resolveErrorMessage } from '@/app/core/types/errors';
 import type { ApiError } from '@/app/core/types/errors';
 import type { Cohort, CohortSubject, Subject } from '@/app/core/types/academic';
 
-export type AssignableSubjectTarget = Pick<
+type AssignableSubjectTarget = Pick<
     Subject,
     'id' | 'name' | 'code' | 'level' | 'curriculum' | 'curriculum_name' | 'curriculum_type'
 >;
@@ -99,10 +100,11 @@ export function AssignSubjectToCohortModal({
     const [cohortTargets, setCohortTargets] = useState<CohortAssignmentTarget[]>([]);
     const [checkingTargets, setCheckingTargets] = useState(false);
 
+    const academicScope = useAcademicOptionScope('setup');
     const isCbcSeniorSubject = isCbcSeniorSchoolEntity(subject);
     const cbcPathwayApi = getRegisteredCbcPathwayApi();
     const { cohorts, loading: cohortsLoading } = useCohorts(
-        subject ? { curriculum: subject.curriculum } : undefined,
+        subject ? { ...academicScope, curriculum: subject.curriculum } : academicScope,
         { enabled: isOpen && Boolean(subject) }
     );
 

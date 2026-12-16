@@ -139,7 +139,7 @@ export interface TeachingAcademicContext {
     hasTeacherAssignments: boolean;
 }
 
-export interface UseTeachingTodayResult {
+interface UseTeachingTodayResult {
     context: TeachingTodayContext;
     loading: boolean;
     error: string | null;

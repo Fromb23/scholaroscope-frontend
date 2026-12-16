@@ -1,44 +1,43 @@
 import { apiClient } from './client';
-import { downloadBlob, getDownloadFileName, normalizeBlobError } from '@/app/core/api/downloads';
+import { downloadBlob,getDownloadFileName,normalizeBlobError } from '@/app/core/api/downloads';
 import { unwrapPaginated } from '@/app/core/api/unwrap';
 import {
-  AcademicYear,
-  Term,
-  TermCalendarEvent,
-  Curriculum,
-  CurriculumDisableImpactResponse,
-  CurriculumDisableRequest,
-  CurriculumDisableRequestTransitionPayload,
-  Subject,
-  Cohort,
-  CohortRolloverRequest,
-  CohortRolloverPreview,
-  CohortRolloverResponse,
-  CohortSubject,
-  CohortSubjectLearnerListResponse,
-  BulkSubjectEnrollResponse,
-  BulkSubjectUnenrollResponse,
-  RequestCurriculumDisablePayload,
-  RequestCurriculumDisableResponse,
-  SubjectDetail,
-  ListQueryParams,
-  CohortDetail,
-  TermQueryParams,
-  AcademicSetupStatus,
-  AcademicLifecycleContext,
-  AcademicTodayMode,
-  AcademicSetupDeletionImpact,
-  AcademicYearTransitionPreview,
-  AcademicYearTransitionLearnerReview,
-  AcademicYearTransitionRequest,
-  AcademicYearTransitionResult,
-  AcademicYearTransitionResultList,
-  PendingSubjectSetupPreview,
-  SubjectCatalogItem,
-  CurriculumImportRequestPayload,
-  CurriculumImportRequestResponse,
-  SubjectOfferingMutationPayload,
-  LearnerSubjectOptionsResponse,
+AcademicYear,
+Term,
+TermCalendarEvent,
+Curriculum,
+CurriculumDisableImpactResponse,
+CurriculumDisableRequest,
+CurriculumDisableRequestTransitionPayload,
+Subject,
+Cohort,
+CohortRolloverRequest,
+CohortRolloverPreview,
+CohortRolloverResponse,
+CohortSubject,
+CohortSubjectLearnerListResponse,
+BulkSubjectEnrollResponse,
+BulkSubjectUnenrollResponse,
+RequestCurriculumDisablePayload,
+RequestCurriculumDisableResponse,
+SubjectDetail,
+ListQueryParams,
+CohortDetail,
+TermQueryParams,
+AcademicSetupStatus,
+AcademicLifecycleContext,
+AcademicTodayMode,
+AcademicSetupDeletionImpact,
+AcademicYearTransitionPreview,
+AcademicYearTransitionLearnerReview,
+AcademicYearTransitionRequest,
+AcademicYearTransitionResult,
+AcademicYearTransitionResultList,
+PendingSubjectSetupPreview,
+SubjectCatalogItem,
+CurriculumImportRequestPayload,
+CurriculumImportRequestResponse,
+SubjectOfferingMutationPayload
 } from '@/app/core/types/academic';
 import { CohortSubjectOption } from '@/app/core/types/session';
 import { PaginatedResponse } from './sessions';
@@ -78,14 +77,7 @@ export const academicLifecycleAPI = {
   },
 };
 
-export const learnerSubjectOptionsAPI = {
-  getAll: async (learnerId: number): Promise<LearnerSubjectOptionsResponse> => {
-    const response = await apiClient.get<LearnerSubjectOptionsResponse>(
-      `/academic/learners/${learnerId}/subject-options/`,
-    );
-    return response.data;
-  },
-};
+
 
 export async function listCohortSubjects(cohortId: number): Promise<CohortSubject[]> {
   const response = await apiClient.get<CohortSubject[] | PaginatedResponse<CohortSubject>>(
@@ -553,6 +545,8 @@ export const subjectOfferingAPI = {
 
 // Cohorts
 export interface CohortQueryParams extends ListQueryParams {
+  scope?: 'current' | 'historical' | 'upcoming' | 'all';
+  term?: number;
   academic_year?: number;
   curriculum?: number;
   curriculum_type?: string;
@@ -664,6 +658,7 @@ export const cohortSubjectAPI = {
     cohort?: number | string;
     subject?: number | string;
     academic_year?: number | string;
+    scope?: 'current' | 'historical' | 'upcoming' | 'all';
   }) => {
     const response = await apiClient.get<CohortSubject[] | PaginatedResponse<CohortSubject>>(
       `${KERNEL_COHORT_SUBJECTS_BASE}/`,

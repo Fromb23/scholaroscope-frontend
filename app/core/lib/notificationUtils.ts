@@ -4,7 +4,7 @@ function normalize(value?: string | null): string {
     return value?.trim().toUpperCase() ?? '';
 }
 
-export function getNotificationRevision(notification: Notification): string {
+function getNotificationRevision(notification: Notification): string {
     return notification.updated_at ?? notification.created_at;
 }
 

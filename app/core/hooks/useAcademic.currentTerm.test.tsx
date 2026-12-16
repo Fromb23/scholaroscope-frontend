@@ -25,6 +25,8 @@ vi.mock('@/app/context/OrganizationContext', () => ({
   useOrganizationContext: () => ({ organizationId: 7 }),
 }));
 
+vi.mock('@/app/context/AuthContext', () => ({ useAuth: () => ({ user: { id: 11 }, activeOperatingContext: 'MY_TEACHING', workspaceGeneration: 1 }) }));
+
 vi.mock('@/app/core/hooks/useInstructorCohortAccess', () => ({
   useInstructorCohortAccess: () => ({
     hasTeachingProjection: false,

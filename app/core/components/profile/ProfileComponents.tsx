@@ -27,14 +27,14 @@ import { useConfirmAction } from '@/app/core/hooks/useConfirmAction';
 
 // ── Helpers ───────────────────────────────────────────────────────────────
 
-export function formatDate(iso: string | null): string {
+function formatDate(iso: string | null): string {
     if (!iso) return '—';
     return new Date(iso).toLocaleDateString('en-GB', {
         day: '2-digit', month: 'short', year: 'numeric',
     });
 }
 
-export function formatDateTime(iso: string | null): string {
+function formatDateTime(iso: string | null): string {
     if (!iso) return 'Never';
     return new Date(iso).toLocaleString('en-GB', {
         day: '2-digit', month: 'short', year: 'numeric',
@@ -42,7 +42,7 @@ export function formatDateTime(iso: string | null): string {
     });
 }
 
-export const ROLE_BADGE: Record<string, 'purple' | 'info' | 'default'> = {
+const ROLE_BADGE: Record<string, 'purple' | 'info' | 'default'> = {
     SUPERADMIN: 'purple',
     ADMIN: 'info',
     INSTRUCTOR: 'default',
@@ -89,7 +89,7 @@ interface ProfileFieldProps {
     value: string;
 }
 
-export function ProfileField({ icon: Icon, label, value }: ProfileFieldProps) {
+function ProfileField({ icon: Icon, label, value }: ProfileFieldProps) {
     return (
         <div className="flex items-start gap-3 py-3">
             <div className="h-8 w-8 rounded-lg bg-gray-100 flex items-center justify-center shrink-0">

@@ -1,5 +1,6 @@
 'use client';
 
+import { useAcademicOptionScope } from '@/app/core/hooks/useAcademicOptionScope';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
@@ -49,7 +50,7 @@ export function ProjectsPage() {
     else next.delete(key);
     router.replace(next.size ? `${pathname}?${next}` : pathname, { scroll: false });
   };
-  const query = useProjectWorkspaces();
+  const query = useProjectWorkspaces(useAcademicOptionScope('browse'));
   const rows = useMemo(() => query.data ?? [], [query.data]);
   const subjects = useMemo(
     () => Array.from(new Map(rows.map((row) => [row.subject.id, row.subject])).values()),

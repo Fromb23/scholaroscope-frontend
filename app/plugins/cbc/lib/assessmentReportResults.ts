@@ -24,7 +24,7 @@ export const CBC_ASSESSMENT_RESULT_STATUS_HELPER_TEXT: Record<CbcAssessmentResul
     INCOMPLETE: 'No contributing result is available yet.',
 };
 
-export const CBC_LEVEL_LABELS: Record<CbcLevel, string> = {
+const CBC_LEVEL_LABELS: Record<CbcLevel, string> = {
     BE: 'Below Expectation',
     AE: 'Approaching Expectation',
     ME: 'Meeting Expectation',

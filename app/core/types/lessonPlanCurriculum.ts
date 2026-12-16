@@ -13,6 +13,11 @@ export interface LessonPlanReferenceLanguage {
 }
 
 export interface SchemeRequirementStatus {
+    capability?: 'SUPPORTED' | 'NOT_SUPPORTED' | 'UNKNOWN';
+    can_create_scheme?: boolean;
+    state?: string;
+    application_id?: number | null;
+    reusable_schemes?: { id: number; title: string }[];
     applies: boolean;
     organization_enabled: boolean;
     assignment_enabled: boolean;
@@ -25,6 +30,8 @@ export interface SchemeRequirementStatus {
 }
 
 export interface LessonPlanCurriculumContext {
+    content_source_notices?: string[];
+    operational_subject_profile_ids?: number[];
     cohort_subject: number;
     curriculum_type: string | null;
     provider: string;
@@ -42,6 +49,7 @@ export interface LessonPlanCurriculumContext {
 export interface LessonPlanOutcomeSelectorProps {
     cohortSubjectId: number;
     context: LessonPlanCurriculumContext;
+    entryConstraint?: { outcomes: PlannedOutcome[] };
     value: PlannedOutcome[];
     onChange: (outcomes: PlannedOutcome[]) => void;
 }

@@ -1,5 +1,6 @@
 'use client';
 
+import { useAcademicOptionScope } from '@/app/core/hooks/useAcademicOptionScope';
 import { useEffect, useMemo, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -85,7 +86,7 @@ export function EditAssessmentPage() {
         allowWhenNoCurriculum: true,
     });
     const { terms } = useTerms();
-    const { cohorts } = useCohorts();
+    const { cohorts } = useCohorts(useAcademicOptionScope('browse'));
     const { subjects } = useCohortSubjects(selectedCohortId || undefined);
 
     const assignedSubjectOptions = useMemo<InstructorSubjectOption[]>(() => {

@@ -1,7 +1,7 @@
 import { authAPI } from '@/app/core/api/auth';
 import { markExplicitLogout } from '@/app/core/auth/explicitLogout';
 
-export const LOGOUT_REVOKE_TIMEOUT_MS = 2500;
+const LOGOUT_REVOKE_TIMEOUT_MS = 2500;
 
 type LocalFirstLogoutOptions = {
   markLogoutStarted?: () => void;

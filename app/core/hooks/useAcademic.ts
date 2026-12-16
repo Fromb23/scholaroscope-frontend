@@ -1,47 +1,46 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState,useEffect,useCallback,useMemo,useRef } from 'react';
+import { useMutation,useQuery,useQueryClient } from '@tanstack/react-query';
 import {
-  academicYearAPI,
-  academicLifecycleAPI,
-  termAPI,
-  termCalendarEventAPI,
-  curriculumAPI,
-  subjectAPI,
-  cohortAPI,
-  cohortSubjectAPI,
-  learnerSubjectOptionsAPI,
+academicYearAPI,
+academicLifecycleAPI,
+termAPI,
+termCalendarEventAPI,
+curriculumAPI,
+subjectAPI,
+cohortAPI,
+cohortSubjectAPI
 } from '@/app/core/api/academic';
 import {
-  AcademicYear,
-  AcademicLifecycleContext,
-  Term,
-  TermCalendarEvent,
-  Curriculum,
-  Subject,
-  SubjectDetail,
-  Cohort,
-  CohortDetail,
-  CohortSubject,
-  LearnerSubjectOption,
-  AcademicYearTransitionRequest,
-  AcademicYearTransitionResult,
+AcademicYear,
+AcademicLifecycleContext,
+Term,
+TermCalendarEvent,
+Curriculum,
+Subject,
+SubjectDetail,
+Cohort,
+CohortDetail,
+CohortSubject,AcademicYearTransitionRequest,
+AcademicYearTransitionResult
 } from '@/app/core/types/academic';
 import { useOrganizationContext } from '@/app/context/OrganizationContext';
 import { useInstructorCohortAccess } from '@/app/core/hooks/useInstructorCohortAccess';
 import {
-  ApiError,
-  ApiErrorWithCode,
-  extractErrorCode,
-  resolveErrorMessage,
+ApiError,
+ApiErrorWithCode,
+extractErrorCode,
+resolveErrorMessage,
 } from '@/app/core/types/errors';
-import { academicKeys, dashboardKeys } from '@/app/core/lib/queryKeys';
+import { academicKeys,dashboardKeys } from '@/app/core/lib/queryKeys';
 import { filterByTeachingProjection } from '@/app/core/lib/teachingProjectionBoundary';
 import { useAuth } from '@/app/context/AuthContext';
 
 const STABLE_REFERENCE_STALE_TIME = 5 * 60_000;
 const CURRENT_CONTEXT_STALE_TIME = 60_000;
 
-export interface CohortFilters {
+interface CohortFilters {
+  term?: number;
+  scope?: 'current' | 'historical' | 'upcoming' | 'all';
   academic_year?: number;
   curriculum?: number;
   curriculum_type?: string;
@@ -89,11 +88,15 @@ export function useAcademicLifecycleContext(
   } = {},
 ) {
   const { organizationId } = useOrganizationContext();
+  const { user, activeOperatingContext, workspaceGeneration } = useAuth();
   const enabled = options.enabled ?? true;
 
   return useQuery<AcademicLifecycleContext, Error>({
     queryKey: [
       ...academicKeys.currentContext.detail(organizationId),
+      user?.id ?? null,
+      activeOperatingContext,
+      workspaceGeneration,
       options.curriculumId ?? null,
       options.cohortId ?? null,
       options.cohortSubjectId ?? null,
@@ -215,32 +218,49 @@ export const useAcademicYearTransition = (
   options: { includePendingSubjectSetups?: boolean } = {},
 ) => {
   const { organizationId } = useOrganizationContext();
+  const { user, workspaceGeneration } = useAuth();
   const qc = useQueryClient();
+  const observedProgress = useRef(new Map<number, number>());
+  useEffect(() => {
+    observedProgress.current.clear();
+  }, [organizationId, user?.id, workspaceGeneration]);
   const transitionResultsKey = [
     'academic-year-transition-results',
     organizationId,
+    user?.id,
+    workspaceGeneration,
     destinationYearId,
   ] as const;
   const pendingSubjectSetupsKey = [
     'academic-year-transition-pending-subjects',
     organizationId,
+    user?.id,
+    workspaceGeneration,
     destinationYearId,
   ] as const;
   const existingQuery = useQuery({
     queryKey: transitionResultsKey,
     queryFn: () => academicYearAPI.getTransitionResults(destinationYearId),
-    enabled: destinationYearId > 0,
+    enabled: Boolean(organizationId && user) && destinationYearId > 0,
     staleTime: 0,
   });
   const pendingSubjectSetupsQuery = useQuery({
     queryKey: pendingSubjectSetupsKey,
     queryFn: () => academicYearAPI.getPendingSubjectSetups(destinationYearId),
-    enabled: destinationYearId > 0 && Boolean(options.includePendingSubjectSetups),
+    enabled:
+      Boolean(organizationId && user) &&
+      destinationYearId > 0 &&
+      Boolean(options.includePendingSubjectSetups),
     staleTime: 0,
   });
 
   const refreshAffectedData = useCallback(async () => {
     await Promise.all([
+      qc.invalidateQueries({ queryKey: academicKeys.currentContext.detail(organizationId) }),
+      qc.invalidateQueries({ queryKey: academicKeys.currentTerm.detail(organizationId) }),
+      qc.invalidateQueries({ queryKey: academicKeys.terms.all }),
+      qc.invalidateQueries({ queryKey: ['my-teaching-load'] }),
+      qc.invalidateQueries({ queryKey: ['cbc', 'my-teaching-load'] }),
       qc.invalidateQueries({ queryKey: academicKeys.academicYears.list(organizationId) }),
       qc.invalidateQueries({ queryKey: academicKeys.cohorts.all }),
       qc.invalidateQueries({ queryKey: academicKeys.cohortSubjects.all }),
@@ -248,6 +268,16 @@ export const useAcademicYearTransition = (
       qc.invalidateQueries({ queryKey: dashboardKeys.all }),
     ]);
   }, [organizationId, qc]);
+
+  useEffect(() => {
+    let changed = false;
+    for (const row of existingQuery.data?.results ?? []) {
+      const previous = observedProgress.current.get(row.id);
+      if (previous !== undefined && row.summary.COMPLETED > previous) changed = true;
+      observedProgress.current.set(row.id, row.summary.COMPLETED);
+    }
+    if (changed) void refreshAffectedData();
+  }, [existingQuery.data, refreshAffectedData]);
 
   const previewMutation = useMutation({
     mutationFn: (request: AcademicYearTransitionRequest) =>
@@ -271,17 +301,19 @@ export const useAcademicYearTransition = (
   const executeMutation = useMutation({
     mutationFn: (request: AcademicYearTransitionRequest) =>
       academicYearAPI.executeTransition(destinationYearId, request),
-    onSuccess: async () => {
+    onSuccess: async (result) => {
+      observedProgress.current.set(result.id, result.summary.COMPLETED);
       await qc.invalidateQueries({ queryKey: transitionResultsKey });
-      await refreshAffectedData();
+      if (result.status === 'COMPLETED') await refreshAffectedData();
     },
   });
   const resumeMutation = useMutation({
     mutationFn: (transitionId: number) =>
       academicYearAPI.resumeTransition(destinationYearId, transitionId),
-    onSuccess: async () => {
+    onSuccess: async (result) => {
+      observedProgress.current.set(result.id, result.summary.COMPLETED);
       await qc.invalidateQueries({ queryKey: transitionResultsKey });
-      await refreshAffectedData();
+      if (result.status === 'COMPLETED') await refreshAffectedData();
     },
   });
   const previewPendingMutation = useMutation({
@@ -307,6 +339,7 @@ export const useAcademicYearTransition = (
         qc.invalidateQueries({ queryKey: transitionResultsKey }),
         qc.invalidateQueries({ queryKey: pendingSubjectSetupsKey }),
       ]);
+      await refreshAffectedData();
     },
   });
 
@@ -380,8 +413,9 @@ export const useAcademicYearTransition = (
 
 export const useCurrentAcademicYear = () => {
   const { organizationId } = useOrganizationContext();
+  const { user, activeOperatingContext, workspaceGeneration } = useAuth();
   const query = useQuery<AcademicYear, ApiError>({
-    queryKey: academicKeys.academicYears.current(organizationId),
+    queryKey: [...academicKeys.academicYears.current(organizationId), user?.id, activeOperatingContext, workspaceGeneration],
     queryFn: async () => {
       const params: { organization?: number } = {};
       if (organizationId) params.organization = organizationId;
@@ -405,8 +439,9 @@ export const useCurrentAcademicYear = () => {
 
 export const useCurrentTerm = () => {
   const { organizationId } = useOrganizationContext();
+  const { user, activeOperatingContext, workspaceGeneration } = useAuth();
   const query = useQuery<Term, ApiError>({
-    queryKey: academicKeys.currentTerm.detail(organizationId),
+    queryKey: [...academicKeys.currentTerm.detail(organizationId), user?.id, activeOperatingContext, workspaceGeneration],
     queryFn: async () => {
       const params: { organization?: number } = {};
       if (organizationId) params.organization = organizationId;
@@ -435,8 +470,9 @@ export const useCurrentTerm = () => {
 
 export const useTerms = (academicYearId?: number) => {
   const { organizationId } = useOrganizationContext();
+  const { user, activeOperatingContext, workspaceGeneration } = useAuth();
   const qc = useQueryClient();
-  const queryKey = academicKeys.terms.list(organizationId, academicYearId ?? null);
+  const queryKey = [...academicKeys.terms.list(organizationId, academicYearId ?? null), user?.id, activeOperatingContext, workspaceGeneration];
 
   const query = useQuery<Term[], Error>({
     queryKey,
@@ -846,46 +882,7 @@ export const useSubjects = (curriculumId?: number, options?: { enabled?: boolean
   };
 };
 
-export const useLearnerSubjectOptions = (
-  learnerId: number | null | undefined,
-  options?: { enabled?: boolean },
-) => {
-  const enabled = Boolean(learnerId) && (options?.enabled ?? true);
-  const [subjectOptions, setSubjectOptions] = useState<LearnerSubjectOption[]>([]);
-  const [loading, setLoading] = useState(enabled);
-  const [error, setError] = useState<string | null>(null);
 
-  const fetchSubjectOptions = useCallback(async () => {
-    if (!enabled || !learnerId) {
-      setSubjectOptions([]);
-      setLoading(false);
-      setError(null);
-      return;
-    }
-    try {
-      setLoading(true);
-      const data = await learnerSubjectOptionsAPI.getAll(learnerId);
-      setSubjectOptions(data.results ?? []);
-      setError(null);
-    } catch (err) {
-      setSubjectOptions([]);
-      setError(resolveErrorMessage(err as ApiError, 'Failed to fetch learner subject options'));
-    } finally {
-      setLoading(false);
-    }
-  }, [enabled, learnerId]);
-
-  useEffect(() => {
-    void fetchSubjectOptions();
-  }, [fetchSubjectOptions]);
-
-  return {
-    subjectOptions,
-    loading,
-    error,
-    refetch: fetchSubjectOptions,
-  };
-};
 
 export const useSubjectDetail = (subjectId: number | null) => {
   const [subject, setSubject] = useState<SubjectDetail | null>(null);
@@ -922,9 +919,10 @@ export const useSubjectDetail = (subjectId: number | null) => {
 // ── useCohortSubjects ─────────────────────────────────────────────────────
 
 export const useCohortSubjects = (cohortId?: number) => {
+  const { activeOrg, user, activeOperatingContext, workspaceGeneration } = useAuth();
   const enabled = typeof cohortId === 'number' && cohortId > 0;
   const query = useQuery<CohortSubject[], Error>({
-    queryKey: academicKeys.cohorts.subjects(cohortId ?? null),
+    queryKey: [...academicKeys.cohorts.subjects(cohortId ?? null), activeOrg?.id, user?.id, activeOperatingContext, workspaceGeneration],
     queryFn: async () => {
       const data = await cohortSubjectAPI.getAll({ cohort: String(cohortId) });
       return Array.isArray(data) ? data : ((data as { results?: CohortSubject[] })?.results ?? []);
@@ -944,65 +942,40 @@ export const useCohortSubjects = (cohortId?: number) => {
 // ── useCohorts ────────────────────────────────────────────────────────────
 
 export const useCohorts = (filters?: CohortFilters, options?: { enabled?: boolean }) => {
-  const [cohorts, setCohorts] = useState<Cohort[]>([]);
-  const [loading, setLoading] = useState(Boolean(options?.enabled ?? true));
-  const [error, setError] = useState<string | null>(null);
   const { organizationId } = useOrganizationContext();
+  const { user, activeOperatingContext, workspaceGeneration } = useAuth();
+  const qc = useQueryClient();
   const enabled = options?.enabled ?? true;
   const instructorAccess = useInstructorCohortAccess({ enabled });
-  const cohortTeachingProjectionBoundary = useMemo(
-    () => ({
-      hasTeachingProjection: instructorAccess.hasTeachingProjection,
-      hasManagementProjection: instructorAccess.hasManagementProjection,
-    }),
-    [instructorAccess.hasManagementProjection, instructorAccess.hasTeachingProjection],
-  );
-  const cohortIdsKey = instructorAccess.cohortIdsKey;
-  const allowedCohortIds = useMemo(() => toIdSet(cohortIdsKey), [cohortIdsKey]);
-  const academicYear = filters?.academic_year;
-  const curriculum = filters?.curriculum;
-  const curriculumType = filters?.curriculum_type;
-  const level = filters?.level;
-
-  const resolvedFilters = useMemo(() => {
-    const nextFilters: CohortFilters = {};
-
-    if (academicYear) nextFilters.academic_year = academicYear;
-    if (curriculum) nextFilters.curriculum = curriculum;
-    if (curriculumType) nextFilters.curriculum_type = curriculumType;
-    if (organizationId) nextFilters.organization = organizationId;
-    if (level) nextFilters.level = level;
-
-    return nextFilters;
-  }, [academicYear, curriculum, curriculumType, level, organizationId]);
-
-  const fetchCohorts = useCallback(async () => {
-    if (!enabled) {
-      setCohorts([]);
-      setLoading(false);
-      setError(null);
-      return;
-    }
-    try {
-      setLoading(true);
+  const resolvedFilters = { ...filters };
+  const queryKey = [
+    ...academicKeys.cohorts.all, 'list', organizationId, user?.id ?? null,
+    activeOperatingContext, workspaceGeneration, resolvedFilters,
+    instructorAccess.cohortIdsKey, instructorAccess.hasManagementProjection,
+  ];
+  const query = useQuery<Cohort[], Error>({
+    queryKey,
+    enabled: enabled && Boolean(organizationId) && (!instructorAccess.isLoading || instructorAccess.hasManagementProjection),
+    queryFn: async () => {
       const data = await cohortAPI.getAll(resolvedFilters);
-      const allCohorts = Array.isArray(data)
-        ? data
-        : ((data as { results?: Cohort[] })?.results ?? []);
-      setCohorts(
-        filterByTeachingProjection(allCohorts, allowedCohortIds, cohortTeachingProjectionBoundary),
-      );
-      setError(null);
-    } catch (err) {
-      setError(resolveErrorMessage(err as ApiError, 'Failed to fetch cohorts'));
-    } finally {
-      setLoading(false);
-    }
-  }, [allowedCohortIds, cohortTeachingProjectionBoundary, enabled, resolvedFilters]);
-
-  useEffect(() => {
-    fetchCohorts();
-  }, [fetchCohorts]);
+      const allCohorts = Array.isArray(data) ? data : (data as { results?: Cohort[] }).results ?? [];
+      const allowedCohortIds = toIdSet(instructorAccess.cohortIdsKey);
+      const cohortTeachingProjectionBoundary = {
+        hasTeachingProjection: instructorAccess.hasTeachingProjection,
+        hasManagementProjection: instructorAccess.hasManagementProjection,
+      };
+      return filterByTeachingProjection(allCohorts, allowedCohortIds, cohortTeachingProjectionBoundary);
+    },
+    staleTime: 30_000,
+  });
+  const setCohorts = (update: (previous: Cohort[]) => Cohort[]) => {
+    qc.setQueryData<Cohort[]>(queryKey, (previous = []) => update(previous));
+    void qc.invalidateQueries({ queryKey: academicKeys.cohorts.all });
+  };
+  const cohorts = query.data ?? [];
+  const loading = query.isLoading || (enabled && instructorAccess.isLoading && !instructorAccess.hasManagementProjection);
+  const error = query.error?.message ?? null;
+  const fetchCohorts = async () => { await query.refetch(); };
 
   const createCohort = async (data: {
     curriculum: number;
@@ -1101,33 +1074,3 @@ export const useCohortDetail = (cohortId: number | null) => {
 };
 
 // ── useAcademic (composite) ───────────────────────────────────────────────
-
-export const useAcademic = () => {
-  const curriculaState = useCurricula();
-  const subjectsState = useSubjects();
-  const academicYearsState = useAcademicYears();
-  const currentYearState = useCurrentAcademicYear();
-  const currentTermState = useCurrentTerm();
-
-  return {
-    curricula: curriculaState.curricula,
-    subjects: subjectsState.subjects,
-    academicYears: academicYearsState.academicYears,
-    currentYear: currentYearState.currentYear,
-    currentTerm: currentTermState.currentTerm,
-    grades: [],
-    loading:
-      curriculaState.loading ||
-      subjectsState.loading ||
-      academicYearsState.loading ||
-      currentYearState.loading ||
-      currentTermState.loading,
-    errors: {
-      curricula: curriculaState.error,
-      subjects: subjectsState.error,
-      academicYears: academicYearsState.error,
-      currentYear: currentYearState.error,
-      currentTerm: currentTermState.error,
-    },
-  };
-};

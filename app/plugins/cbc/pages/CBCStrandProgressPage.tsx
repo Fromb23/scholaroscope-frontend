@@ -1,5 +1,6 @@
 'use client';
 
+import { useAcademicOptionScope } from '@/app/core/hooks/useAcademicOptionScope';
 import { useMemo, useState } from 'react';
 import { useParams, useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -257,7 +258,7 @@ export default function StrandCompetencyOverviewPage() {
 
   const { data: strand, isLoading: strandLoading } = useStrandDetail(strandId);
   const { cohorts = [] } = useCohorts(
-    isAdmin ? { curriculum: selectedCurriculumId ?? undefined } : undefined,
+    { ...useAcademicOptionScope('browse'), curriculum: selectedCurriculumId ?? undefined },
     { enabled: isAdmin },
   );
   const instructorContext = useResolvedCBCInstructorContext({

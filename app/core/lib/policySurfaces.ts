@@ -32,7 +32,7 @@ const GENERIC_POLICY_CURRICULUM_TYPES = new Set<string>([
 
 const CAMBRIDGE_PLUGIN_POLICY_ROUTE: string | null = null;
 
-export const POLICY_SURFACE_DEFINITIONS: Record<PolicySurfaceKey, PolicySurfaceDefinition> = {
+const POLICY_SURFACE_DEFINITIONS: Record<PolicySurfaceKey, PolicySurfaceDefinition> = {
     generic: {
         key: 'generic',
         label: 'Generic Grade Policies',
@@ -78,7 +78,7 @@ function hasActivePlugin(installedPlugins: PluginLike[] | undefined, pluginKey: 
     });
 }
 
-export function isCbcCurriculumType(curriculumType?: string | null): boolean {
+function isCbcCurriculumType(curriculumType?: string | null): boolean {
     return CBC_CURRICULUM_TYPES.has(normalizeCurriculumType(curriculumType));
 }
 
@@ -97,7 +97,7 @@ export function isGenericPolicyCurriculum(curriculum?: CurriculumLike | null): b
     return GENERIC_POLICY_CURRICULUM_TYPES.has(normalizeCurriculumType(curriculum.curriculum_type));
 }
 
-export function getPolicySurfaceForCurriculum(
+function getPolicySurfaceForCurriculum(
     curriculum?: CurriculumLike | null,
     installedPlugins?: PluginLike[],
 ): PolicySurfaceDefinition | null {

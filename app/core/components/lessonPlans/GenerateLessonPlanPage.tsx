@@ -1,7 +1,13 @@
 'use client';
+import { entrySelectionIsValid, initialEntrySelection } from '@/app/core/lib/lessonPreparationScope';
 
+import { extractFieldErrors } from '@/app/core/errors/fieldErrors';
+import { useAuth } from '@/app/context/AuthContext';
+import { useSchemePreparation, useCreateSchemePreparation, usePreparationEntries, usePreparationTerms } from '@/app/core/hooks/useSchemePreparation';
+import { useLessonPreparationDraft, type PreparationDraft } from '@/app/core/hooks/useLessonPreparationDraft';
+import { teachingContextLabel } from '@/app/core/lib/academicScope';
 import type { FormEvent } from 'react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { parseAppDestination } from '@/app/core/auth/navigation';
@@ -36,6 +42,7 @@ import {
     validateReferencePages,
 } from '@/app/core/lib/lessonPlanReferences';
 import { getLessonGenerationSource } from '@/app/core/lib/lessonPlanGeneration';
+import { emitLessonPlanDataChanged } from '@/app/core/lib/lessonPlanEvents';
 import { pollGenerationJob } from '@/app/core/lib/pollGenerationJob';
 import { LessonPlanOutcomeProviderSlot } from '@/app/core/components/lessonPlans/LessonPlanOutcomeProviderSlot';
 import {
@@ -68,13 +75,19 @@ import type {
 export function GenerateLessonPlanPage() {
     const router = useRouter();
     const searchParams = useSearchParams();
+    const entryId = Number(searchParams.get('scheme_entry')) || null;
+    const applicationId = Number(searchParams.get('scheme_application')) || null;
+    const entryContext = useSchemePreparation(entryId, applicationId);
+    const [preparationWeek, setPreparationWeek] = useState<number | null>(null);
+    const [reconciliationEntry, setReconciliationEntry] = useState<number | null>(null);
+    const [reconciliationChoices, setReconciliationChoices] = useState<Array<{ id: number; label: string }>>([]);
     const { curricula } = useCurricula();
     const {
         assignments,
         isSelfManagedTeachingAdmin,
         isLoading: assignmentsLoading,
         error: assignmentsError,
-    } = useInstructorCohortAccess();
+    } = useInstructorCohortAccess({ scope: 'current' });
     const {
         createLessonPlan,
         submitting: creatingLessonPlan,
@@ -89,6 +102,7 @@ export function GenerateLessonPlanPage() {
     } = useGenerateLessonPlan();
 
     const [cohortSubjectId, setCohortSubjectId] = useState('');
+    const [requestedTermId, setRequestedTermId] = useState<number | null>(null);
     const [title, setTitle] = useState('');
     const [theme, setTheme] = useState('');
     const [plannedOutcomes, setPlannedOutcomes] = useState<PlannedOutcome[]>([]);
@@ -110,7 +124,7 @@ export function GenerateLessonPlanPage() {
         termId: number;
         contentRevision: number;
     } | null>(null);
-    const requestedCohortSubjectId = searchParams.get('cohort_subject');
+    const requestedCohortSubjectId = entryId ? (entryContext.data ? String(entryContext.data.cohort_subject) : null) : searchParams.get('cohort_subject');
     const safeReturnTo = useMemo(() => {
         const value = searchParams.get('returnTo');
         return parseAppDestination(value);
@@ -126,12 +140,57 @@ export function GenerateLessonPlanPage() {
         enabled: Boolean(selectedCohortSubjectId),
     });
     const selectedContextTerm = academicContext?.term ?? academicContext?.active_term ?? academicContext?.current_term ?? null;
-    const selectedTermId = selectedContextTerm?.id ?? null;
+    const planningTerms = usePreparationTerms(selectedCohortSubjectId);
+    const selectedTermId = entryId ? entryContext.data?.term ?? null : requestedTermId ?? selectedContextTerm?.id ?? null;
     const {
         curriculumContext,
         loading: curriculumLoading,
         error: curriculumError,
+        refetch: refetchCurriculumContext,
     } = useLessonPlanCurriculumContext(selectedCohortSubjectId, selectedTermId);
+
+    const { workspaceGeneration, user, activeOrg } = useAuth();
+    const preparationIdentity = `${user?.id}:${activeOrg?.id}:${workspaceGeneration}:${entryId}:${applicationId}:${selectedCohortSubjectId}:${selectedTermId}`;
+    const currentPreparation = useRef(preparationIdentity);
+    currentPreparation.current = preparationIdentity;
+    useEffect(() => {
+        setDraftLessonPlan(null);
+        setAsyncGenerating(false);
+        setSubmittingError(null);
+        setGenerationStatus(null);
+        return () => generationControllerRef.current?.abort();
+    }, [preparationIdentity]);
+    const restorePreparation = useCallback((draft: PreparationDraft) => {
+        setTitle(draft.title);
+        setTheme(draft.theme);
+        setReferencePages(draft.references);
+        setPlannedOutcomes(draft.outcomes);
+    }, []);
+    const preparationDraft = useLessonPreparationDraft(selectedCohortSubjectId, selectedTermId, restorePreparation,
+        entryId ? `${entryId}:${applicationId}` : '');
+    const [scopeNotice, setScopeNotice] = useState(false);
+    const entryOutcomes = entryContext.data?.planned_outcomes;
+    const flexibleEntry = Boolean(entryContext.data?.curriculum_metadata?.flexible);
+    const scopeValid = !entryId || (flexibleEntry ? plannedOutcomes.length > 0 : entrySelectionIsValid(plannedOutcomes, entryOutcomes ?? []));
+    const incompatibleReferences = Boolean(entryId && referencePages.some((ref) => (ref.outcome_id && !plannedOutcomes.some((item) => item.outcome_id === ref.outcome_id)) || (ref.strand_id && ref.strand_id !== plannedOutcomes[0]?.strand_id) || (ref.sub_strand_id && ref.sub_strand_id !== plannedOutcomes[0]?.sub_strand_id)));
+    const savePreparationDraft = useRef(preparationDraft.save);
+    savePreparationDraft.current = preparationDraft.save;
+    useEffect(() => {
+        if (!preparationDraft.ready || !scopeValid || !entryContext.data || !entryId || !selectedCohortSubjectId || !selectedTermId || preparationDraft.storageState === 'loading') return;
+        const timer = setTimeout(() => {
+            void savePreparationDraft.current({ title, theme, references: referencePages, outcomes: plannedOutcomes })
+                .catch(() => { if (currentPreparation.current === preparationIdentity) setSubmittingError('Your preparation draft could not be saved on this device. Keep this page open and retry.'); });
+        }, 500);
+        return () => clearTimeout(timer);
+    }, [preparationDraft.ready, scopeValid, entryContext.data, entryId, selectedCohortSubjectId, selectedTermId, preparationDraft.storageState, title, theme, referencePages, plannedOutcomes, preparationIdentity]);
+    const leaveForScheme = async (href: string) => {
+        try {
+            await preparationDraft.save({ title, theme, references: referencePages, outcomes: plannedOutcomes });
+            router.push(href);
+        } catch {
+            setSubmittingError('Your preparation draft could not be saved on this device. Keep this page open and retry.');
+        }
+    };
 
     const assignmentOptions = useMemo(
         () =>
@@ -139,10 +198,12 @@ export function GenerateLessonPlanPage() {
                 .filter((assignment) => (
                     assignment.cohort_subject_id
                     && assignment.subject_offering_status !== 'DROPPED_HISTORICAL'
+                    && assignment.is_current_year
+                    && assignment.year_readiness?.operationally_ready !== false
                 ))
                 .map((assignment) => ({
                     value: String(assignment.cohort_subject_id),
-                    label: `${assignment.cohort_name} • ${assignment.subject_name}`,
+                    label: teachingContextLabel(assignment),
                     curriculumId: assignment.curriculum_id ?? null,
                     curriculumType: assignment.curriculum_type ?? null,
                     cohortId: assignment.cohort_id,
@@ -215,7 +276,11 @@ export function GenerateLessonPlanPage() {
         ? null
         : curriculumContext?.ai_generation_available ?? null;
     const aiGenerationAvailable = aiGenerationAvailability === true;
-    const schemeRequirement = curriculumContext?.scheme_requirement ?? null;
+    const schemeRequirement = !curriculumLoading && !curriculumError ? curriculumContext?.scheme_requirement ?? null : null;
+    const entryCommand = useCreateSchemePreparation(entryId, applicationId ?? schemeRequirement?.application_id ?? null);
+    useEffect(() => { setReconciliationEntry(null); setReconciliationChoices([]); setPreparationWeek(null); }, [selectedCohortSubjectId, selectedTermId, workspaceGeneration]);
+    const preparationEntries = usePreparationEntries(!entryId ? schemeRequirement?.scheme_id ?? null : null,
+        !entryId ? schemeRequirement?.application_id ?? null : null);
     const schemeFirstBlocked = Boolean(
         selectedCohortSubjectId
         && selectedTermId
@@ -223,7 +288,7 @@ export function GenerateLessonPlanPage() {
         && !schemeRequirement.scheme_exists
     );
     const schemeGenerationHref = selectedCohortSubjectId
-        ? `/schemes/new?cohort_subject=${selectedCohortSubjectId}`
+        ? `/schemes/new?${new URLSearchParams({ cohort_subject: String(selectedCohortSubjectId), term: String(selectedTermId ?? ''), returnTo: `/lesson-plans/new?cohort_subject=${selectedCohortSubjectId}` })}`
         : '/schemes/new';
     const activeErrorMessage = submittingError || createError || generateError || null;
     const errorContainerRef = useScrollIntoViewOnMessage(activeErrorMessage);
@@ -278,10 +343,64 @@ export function GenerateLessonPlanPage() {
     ];
 
     useEffect(() => {
-        setPlannedOutcomes([]);
-        setReferencePages([]);
+        if (!entryId) { setPlannedOutcomes([]); setReferencePages([]); }
         setSelectedFollowUpIds([]);
-    }, [cohortSubjectId]);
+    }, [cohortSubjectId, workspaceGeneration, entryId]);
+
+    const entryPrefillIdentity = useRef<string | null>(null);
+    useEffect(() => {
+        if (!preparationDraft.ready || !entryContext.data || preparationDraft.storageState === 'loading' || asyncGenerating) return;
+        if (entryContext.data.lesson_plan) {
+            const existing = entryContext.data.lesson_plan;
+            if (existing.preparation?.next_action === 'REVIEW' || existing.preparation?.next_action === 'OPEN') {
+                router.replace(`/lesson-plans/${existing.id}?returnTo=${encodeURIComponent(safeReturnTo ?? '/schemes')}`);
+                return;
+            }
+            setDraftLessonPlan({ id: existing.id, cohortSubjectId: existing.cohort_subject!, termId: existing.term!, contentRevision: existing.content_revision });
+            if (existing.preparation?.next_action === 'RETRY') setSubmittingError(resolveErrorMessage(new Error(String(existing.preparation.error?.detail ?? 'Generation failed. Retry generation.')), 'Generation failed. Retry generation.'));
+            if (entryPrefillIdentity.current !== preparationIdentity && !preparationDraft.hasDraft) {
+                setTitle(existing.title);
+                setTheme(existing.theme ?? '');
+                setReferencePages(existing.selected_references.map((ref) => ({ ...ref, resource_title: ref.resource_title, page_start: ref.page_start, page_end: ref.page_end })));
+
+            }
+        }
+        if (entryContext.data.cohort_subject === selectedCohortSubjectId && (!scopeValid || entryPrefillIdentity.current !== preparationIdentity)) {
+            entryPrefillIdentity.current = preparationIdentity;
+            if (!scopeValid && entryContext.data.planned_outcomes.length) {
+                if (preparationDraft.hasDraft) setScopeNotice(true);
+                setPlannedOutcomes(initialEntrySelection(entryContext.data.planned_outcomes));
+            }
+        }
+    }, [preparationDraft.ready, scopeValid, plannedOutcomes, entryContext.data, preparationDraft.storageState, preparationDraft.hasDraft, selectedCohortSubjectId, preparationIdentity, router, safeReturnTo, asyncGenerating]);
+
+    const { refetch: refetchEntryPreparation } = entryContext;
+    const resumeJobId = entryContext.data?.lesson_plan?.preparation?.next_action === 'PROGRESS'
+        ? entryContext.data.lesson_plan.preparation.job_id : null;
+    useEffect(() => {
+        if (!resumeJobId || entryCommand.hasPendingOperation) return;
+        const captured = preparationIdentity;
+        const controller = new AbortController();
+        generationControllerRef.current?.abort();
+        generationControllerRef.current = controller;
+        setAsyncGenerating(true);
+        void lessonPlanAPI.getGenerationJob(resumeJobId, controller.signal).then((initial) => pollGenerationJob({
+            initial, signal: controller.signal, maxPolls: 60,
+            getJob: (signal) => lessonPlanAPI.getGenerationJob(resumeJobId, signal),
+            onUpdate: (job) => { if (currentPreparation.current === captured) setGenerationStatus(job.label); },
+        })).then((job) => {
+            if (currentPreparation.current !== captured || controller.signal.aborted) return;
+            if (job.status !== 'COMPLETED' || !job.result_payload.lesson_plan) throw new Error(String(job.error_payload.detail ?? 'Generation failed. Retry generation.'));
+            router.push(`/lesson-plans/${job.result_payload.lesson_plan.id}?returnTo=${encodeURIComponent(safeReturnTo ?? '/lesson-plans')}`);
+        }).catch((error) => {
+            if (currentPreparation.current === captured && !controller.signal.aborted) {
+                setSubmittingError(resolveErrorMessage(error, 'Generation could not be confirmed. Retry to reconnect.'));
+                setAsyncGenerating(false);
+                void refetchEntryPreparation();
+            }
+        }).finally(() => { if (currentPreparation.current === captured && !controller.signal.aborted) setAsyncGenerating(false); });
+        return () => controller.abort();
+    }, [resumeJobId, preparationIdentity, router, safeReturnTo, entryCommand.hasPendingOperation, refetchEntryPreparation]);
 
     useEffect(() => {
         const relevantIds = new Set(gapSuggestions.flatMap((suggestion) => suggestion.follow_up_ids));
@@ -289,10 +408,10 @@ export function GenerateLessonPlanPage() {
     }, [gapSuggestions]);
 
     useEffect(() => {
-        if (cohortSubjectId && !availableAssignmentOptions.some((assignment) => assignment.value === cohortSubjectId)) {
+        if (!entryId && cohortSubjectId && !availableAssignmentOptions.some((assignment) => assignment.value === cohortSubjectId)) {
             setCohortSubjectId('');
         }
-    }, [availableAssignmentOptions, cohortSubjectId]);
+    }, [availableAssignmentOptions, cohortSubjectId, entryId]);
 
     useEffect(() => {
         setSubmittingError(null);
@@ -308,9 +427,12 @@ export function GenerateLessonPlanPage() {
         setUseAi(aiGenerationAvailability);
     }, [aiGenerationAvailability]);
 
-    const submitButtonDisabled = submitting
+    const submitButtonDisabled = submitting || Boolean(entryId && !preparationDraft.ready) || !scopeValid || incompatibleReferences
+        || Boolean(entryId && (entryContext.data?.scheme_application !== applicationId || entryContext.data?.cohort_subject !== selectedCohortSubjectId || entryContext.data?.term !== selectedTermId))
+        || Boolean(entryId && (!applicationId || entryContext.isPending || entryContext.isFetching || entryContext.error || !entryContext.data))
         || followUpSelection.hasPendingOperation
         || curriculumLoading
+        || Boolean(selectedCohortSubjectId && (!curriculumContext || curriculumError))
         || academicContextLoading
         || Boolean(selectedCohortSubjectId && (!selectedTermId || academicContext?.allows_new_teaching === false))
         || schemeFirstBlocked
@@ -341,6 +463,8 @@ export function GenerateLessonPlanPage() {
             && draftLessonPlan.cohortSubjectId === payload.cohort_subject
             && draftLessonPlan.termId === payload.term
         ) {
+            const existing = await lessonPlanAPI.getById(draftLessonPlan.id);
+            if (existing.preparation?.next_action !== 'CONTINUE') return existing;
             try {
                 const updatePayload: LessonPlanUpdatePayload = {
                     operation_id: crypto.randomUUID(),
@@ -356,16 +480,22 @@ export function GenerateLessonPlanPage() {
                     ? { ...current, contentRevision: updated.content_revision } : current);
                 return updated;
             } catch (err) {
-                throw new Error(
-                    resolveErrorMessage(
-                        err as ApiError,
-                        'Failed to update the draft lesson plan.'
-                    )
-                );
+                throw err;
             }
         }
 
-        const lessonPlan = await createLessonPlan(payload);
+        const lessonPlan = entryId && entryContext.data
+            ? await entryCommand.submit((operation_id) => ({ ...payload, operation_id,
+                expected_revision: entryContext.data.scheme_revision, scheme_entry: entryId,
+                scheme_application: entryContext.data.scheme_application, scheme_revision: entryContext.data.scheme_revision }))
+             : schemeRequirement?.applies && preparationEntries.data && schemeRequirement.application_id
+                ? await entryCommand.submit((operation_id) => ({ ...payload, operation_id,
+                    expected_revision: preparationEntries.data!.revision,
+                    scheme_application: schemeRequirement.application_id!,
+                    scheme_revision: preparationEntries.data!.revision,
+                    ...(preparationWeek ? { scheme_week: preparationWeek } : {}),
+                    ...(reconciliationEntry ? { scheme_entry: reconciliationEntry } : {}) }))
+                : await createLessonPlan(payload);
         setDraftLessonPlan({
             id: lessonPlan.id,
             cohortSubjectId: payload.cohort_subject,
@@ -391,6 +521,19 @@ export function GenerateLessonPlanPage() {
     };
 
     const submitGeneration = async (requestedUseAi: boolean) => {
+        const capturedPreparation = preparationIdentity;
+        const assertPreparationCurrent = () => {
+            if (currentPreparation.current !== capturedPreparation) throw new DOMException('Preparation context changed', 'AbortError');
+        };
+        if (entryId && (!applicationId || entryContext.isPending || entryContext.isFetching || entryContext.error || !entryContext.data
+            || entryContext.data.scheme_application !== applicationId || entryContext.data.scheme_entry !== entryId || entryContext.data.cohort_subject !== selectedCohortSubjectId || entryContext.data.term !== selectedTermId)) {
+            setSubmittingError('Return to the scheme and select the class application before preparing this lesson.');
+            return;
+        }
+        if (!scopeValid || incompatibleReferences) {
+            const errors = { curriculum_scope: incompatibleReferences ? 'Review references linked to a different topic before continuing.' : 'Choose a scope from this scheme entry.' };
+            setFieldErrors(errors); focusFirstError(errors); return;
+        }
         if (followUpSelection.hasPendingOperation) return;
         setSubmittingError(null);
         setGenerationStatus(null);
@@ -419,11 +562,16 @@ export function GenerateLessonPlanPage() {
         }
 
         if (schemeFirstBlocked) {
-            router.push(schemeGenerationHref);
+            void leaveForScheme(schemeGenerationHref);
             return;
         }
 
-        if (!curriculumContext || !curriculumContext.supports_outcome_selection) {
+        if (schemeRequirement?.applies && !entryId && (!preparationEntries.data || preparationEntries.isFetching)) {
+            setSubmittingError('Wait for the class scheme to load before continuing.');
+            return;
+        }
+
+        if (curriculumLoading || curriculumError || !curriculumContext || !curriculumContext.supports_outcome_selection) {
             setSubmittingError('Lesson planning is not configured for this curriculum yet.');
             return;
         }
@@ -448,6 +596,7 @@ export function GenerateLessonPlanPage() {
             return;
         }
 
+        let creationComplete = false;
         try {
             setAsyncGenerating(true);
             const lessonPlan = await upsertDraftLessonPlan({
@@ -465,6 +614,12 @@ export function GenerateLessonPlanPage() {
                 },
                 reference_pages: validatedReferences.payload,
             });
+            creationComplete = true;
+            assertPreparationCurrent();
+            if (lessonPlan.preparation?.next_action === 'REVIEW' || lessonPlan.preparation?.next_action === 'OPEN') {
+                router.push(`/lesson-plans/${lessonPlan.id}?returnTo=${encodeURIComponent(safeReturnTo ?? '/lesson-plans')}`);
+                return;
+            }
 
             if (selectedFollowUpIds.length > 0 || lessonPlan.follow_up_selections?.length > 0) {
                 const revisions = Object.assign(
@@ -482,9 +637,12 @@ export function GenerateLessonPlanPage() {
             }
 
             generationControllerRef.current?.abort();
+            assertPreparationCurrent();
             const generationController = new AbortController();
             generationControllerRef.current = generationController;
-            const queued = await generateLessonPlan(lessonPlan.id, {
+            const queued = lessonPlan.preparation?.job_id && lessonPlan.preparation.next_action === 'PROGRESS'
+                ? await lessonPlanAPI.getGenerationJob(lessonPlan.preparation.job_id, generationController.signal)
+                : await generateLessonPlan(lessonPlan.id, {
                 force_regenerate: false,
                 use_ai: requestedUseAi,
             });
@@ -495,7 +653,7 @@ export function GenerateLessonPlanPage() {
                 maxPolls: 60,
                 signal: generationController.signal,
                 getJob: (signal) => lessonPlanAPI.getGenerationJob(queued.job_id, signal),
-                onUpdate: (job) => setGenerationStatus(
+                onUpdate: (job) => currentPreparation.current === capturedPreparation && setGenerationStatus(
                     job.status === 'PROCESSING'
                         ? 'Generating...'
                         : job.status === 'QUEUED'
@@ -512,6 +670,8 @@ export function GenerateLessonPlanPage() {
             }
 
             const completedPlan = generated.result_payload.lesson_plan;
+            assertPreparationCurrent();
+            emitLessonPlanDataChanged();
             const generationMode = getLessonGenerationSource(completedPlan);
 
             router.push(
@@ -523,19 +683,33 @@ export function GenerateLessonPlanPage() {
                 }).toString()}`
             );
         } catch (submitError) {
+            if (currentPreparation.current !== capturedPreparation) return;
             if (submitError instanceof Error && submitError.name === 'AbortError') return;
-            if ((submitError as ApiError)?.response?.status === 409) reloadGapSuggestions();
-            const message = submitError instanceof Error
-                ? submitError.message
-                : 'We could not generate the lesson plan.';
-            if (message.includes('Generate a scheme of work for this class subject and term before preparing lesson plans.')) {
-                router.push(schemeGenerationHref);
+            if (entryId) void entryContext.refetch();
+            if ((submitError as ApiError)?.response?.status === 409) { reloadGapSuggestions(); if (!entryId) void preparationEntries.refetch(); }
+            const choiceContext = (submitError as { response?: { data?: { error?: { code?: string; context?: { entries?: Array<{ id: number; label: string }>; lesson_plan_id?: number } } } } }).response?.data?.error;
+            if (choiceContext?.code === 'scheme_preparation_exists' && Number.isInteger(choiceContext.context?.lesson_plan_id)) {
+                router.push(`/lesson-plans/${choiceContext.context!.lesson_plan_id}?${new URLSearchParams({ returnTo: safeReturnTo ?? '/lesson-plans' })}`);
                 return;
             }
+            if (choiceContext?.code === 'scheme_preparation_choice') {
+                setReconciliationChoices(choiceContext.context?.entries ?? []);
+                setSubmittingError('Choose the planned lesson below, then continue preparation.');
+                return;
+            }
+            const safeFields = extractFieldErrors((submitError as ApiError)?.response?.data);
+            if (safeFields.curriculum_scope) {
+                const errors = { curriculum_scope: safeFields.curriculum_scope.join(' ') };
+                clearCreateError(); clearGenerateError();
+                setFieldErrors(errors); focusFirstError(errors); setGenerationStatus(null); return;
+            }
+            const message = resolveErrorMessage(submitError as ApiError, creationComplete ? 'We could not generate the lesson plan.' : 'The lesson draft could not be saved. Review your preparation and retry.');
+            // A write-time rejection may mean the application changed after preflight.
+            void refetchCurriculumContext();
             setSubmittingError(message);
             setGenerationStatus(null);
         } finally {
-            setAsyncGenerating(false);
+            if (currentPreparation.current === capturedPreparation) setAsyncGenerating(false);
         }
     };
 
@@ -544,6 +718,24 @@ export function GenerateLessonPlanPage() {
         await submitGeneration(useAi && aiGenerationAvailable);
     };
 
+    if (entryCommand.hasPendingOperation && !asyncGenerating) {
+        return <Card><p>Confirm the pending lesson preparation before starting another.</p>
+            <Button type="button" onClick={() => void entryCommand.resolvePendingOperation().then((plan) => {
+                if (plan) {
+                    setDraftLessonPlan({ id: plan.id, cohortSubjectId: plan.cohort_subject!, termId: plan.term!, contentRevision: plan.content_revision });
+                    if (entryId) void entryContext.refetch(); else void preparationEntries.refetch();
+                }
+            }).catch((error) => { setSubmittingError(resolveErrorMessage(error, 'Preparation could not be confirmed.')); if (entryId) void entryContext.refetch(); else void preparationEntries.refetch(); })}>Confirm preparation</Button>
+            {submittingError ? <p role="alert">{submittingError}</p> : null}
+        </Card>;
+    }
+    if (entryId && (entryContext.isPending || entryContext.error || !applicationId)) {
+        return <Card>{entryContext.isPending && applicationId ? <LoadingSpinner message="Checking scheme preparation..." fullScreen={false} />
+            : <><p role="alert">{resolveErrorMessage(entryContext.error ?? {}, 'Return to the scheme and select a class to prepare this lesson.')}</p>
+                <Button type="button" onClick={() => void entryContext.refetch()}>Retry</Button>
+                <Link href={safeReturnTo ?? '/schemes'}>Back to scheme</Link></>}
+        </Card>;
+    }
     if (followUpSelection.hasPendingOperation) {
         return (
             <Card>
@@ -733,13 +925,26 @@ export function GenerateLessonPlanPage() {
                         <div className="grid gap-4">
                             <Select
                                 label="Class subject"
+                                disabled={Boolean(entryId)}
                                 value={cohortSubjectId}
-                                onChange={(event) => setCohortSubjectId(event.target.value)}
+                                onChange={(event) => { setRequestedTermId(null); setCohortSubjectId(event.target.value); }}
                                 options={[
                                     { value: '', label: 'Choose class subject' },
                                     ...availableAssignmentOptions,
                                 ]}
                             />
+                            {!entryId && planningTerms.data ? <Select label="Term" value={String(selectedTermId ?? '')}
+                                onChange={(event) => setRequestedTermId(Number(event.target.value) || null)}
+                                options={planningTerms.data.map((term) => ({ value: String(term.id), label: term.name }))} /> : null}
+                            {!entryId && preparationEntries.data ? <Select label="Preparation week" value={preparationWeek ? String(preparationWeek) : ''}
+                                onChange={event => { setPreparationWeek(Number(event.target.value) || null); setReconciliationEntry(null); setReconciliationChoices([]); }}
+                                options={[{ value: '', label: 'Current teaching week (calendar)' }, ...(preparationEntries.data.calendar_weeks ?? []).filter(week => week.can_prepare).map(week => ({ value: String(week.id), label: `${week.start_date} - ${week.end_date}` }))]} /> : null}
+                            {!entryId && reconciliationChoices.length > 0 ? <Select
+                                label="Which planned lesson are you preparing?"
+                                value={String(reconciliationEntry ?? '')}
+                                onChange={(event) => setReconciliationEntry(Number(event.target.value) || null)}
+                                options={[{ value: '', label: 'Choose a planned lesson' }, ...reconciliationChoices.map((row) => ({ value: String(row.id), label: row.label }))]} /> : null}
+                            {!entryId && preparationEntries.error ? <Button type="button" onClick={() => void preparationEntries.refetch()}>Retry loading class scheme</Button> : null}
 
                         </div>
 
@@ -772,13 +977,18 @@ export function GenerateLessonPlanPage() {
                                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                                     <div className="space-y-1">
                                         <p className="font-medium">First document required: Scheme of Work</p>
-                                        <p>{schemeRequirement?.message || 'Generate a scheme before preparing lesson plans for this class subject and term.'}</p>
+                                        <p>{schemeRequirement?.message || 'This class subject needs a scheme of work before you prepare a lesson.'}</p>
                                     </div>
-                                    <Link href={schemeGenerationHref}>
+                                    {schemeRequirement?.reusable_schemes?.map((scheme) => (
+                                        <Link key={scheme.id} onClick={(event) => { event.preventDefault(); void leaveForScheme(event.currentTarget.getAttribute('href')!); }} href={`/schemes/${scheme.id}?${new URLSearchParams({ share: '1', cohort_subject: String(selectedCohortSubjectId), term: String(selectedTermId), returnTo: `/lesson-plans/new?cohort_subject=${selectedCohortSubjectId}` })}`}>
+                                            Use an existing scheme: {scheme.title}
+                                        </Link>
+                                    ))}
+                                    {schemeRequirement?.can_create_scheme !== false ? <Link href={schemeGenerationHref} onClick={(event) => { event.preventDefault(); void leaveForScheme(schemeGenerationHref); }}>
                                         <Button type="button" variant="secondary">
-                                            Generate Scheme
+                                            Create a scheme
                                         </Button>
-                                    </Link>
+                                    </Link> : null}
                                 </div>
                             </div>
                         ) : null}
@@ -793,16 +1003,23 @@ export function GenerateLessonPlanPage() {
                     ) : curriculumError ? (
                         <Card className="theme-danger-surface">
                             <p className="text-sm theme-text">{curriculumError}</p>
+                            <Button type="button" onClick={() => void refetchCurriculumContext()}>Retry scheme check</Button>
                         </Card>
                     ) : curriculumContext ? (
+                        <div ref={setFieldRef('curriculum_scope')} tabIndex={-1}>
+                        {entryId && (entryContext.data?.cohort_subject !== selectedCohortSubjectId || entryContext.data?.term !== selectedTermId || entryContext.data?.scheme_application !== applicationId) ? <p role="alert">The teaching context does not match this scheme application. Return to the scheme and reopen preparation for the selected class.</p> : null}
+                        {scopeNotice ? <p role="status">Saved curriculum selection was corrected to this scheme entry. Your text and references were preserved.</p> : null}
+                        {incompatibleReferences ? <p role="alert">Review references linked to a different topic. Their original alignment has been preserved.</p> : null}
+                        {fieldErrors.curriculum_scope ? <p role="alert">{getFormFieldErrorMessage(fieldErrors.curriculum_scope)}</p> : null}
                         <LessonPlanOutcomeProviderSlot
+                            entryConstraint={entryId && !flexibleEntry ? { outcomes: entryOutcomes ?? [] } : undefined}
                             cohortSubjectId={selectedCohortSubjectId}
                             context={curriculumContext}
                             plannedOutcomes={plannedOutcomes}
                             onPlannedOutcomesChange={setPlannedOutcomes}
                             referencePages={referencePages}
                             onReferencePagesChange={setReferencePages}
-                        />
+                        /></div>
                     ) : null
                 ) : null}
 
@@ -905,6 +1122,7 @@ export function GenerateLessonPlanPage() {
                                     disabled={
                                         !selectedCohortSubjectId
                                         || curriculumLoading
+                                        || Boolean(selectedCohortSubjectId && (!curriculumContext || curriculumError))
                                         || !aiGenerationAvailable
                                     }
                                     className="theme-checkbox theme-border mt-1 h-4 w-4 rounded"
@@ -932,7 +1150,7 @@ export function GenerateLessonPlanPage() {
                 {!schemeFirstBlocked ? (
                     <div className="hidden justify-end md:flex">
                         <Button type="submit" disabled={submitButtonDisabled}>
-                            {submitting ? (generationStatus ?? 'Queueing...') : 'Generate lesson plan'}
+                            {submitting ? (generationStatus ?? 'Queueing...') : entryContext.data?.lesson_plan?.preparation?.next_action === 'RETRY' ? 'Retry generation' : 'Generate lesson plan'}
                         </Button>
                     </div>
                 ) : null}
@@ -947,7 +1165,7 @@ export function GenerateLessonPlanPage() {
                             className="w-full"
                             disabled={submitButtonDisabled}
                         >
-                            {submitting ? (generationStatus ?? 'Queueing...') : 'Generate lesson plan'}
+                            {submitting ? (generationStatus ?? 'Queueing...') : entryContext.data?.lesson_plan?.preparation?.next_action === 'RETRY' ? 'Retry generation' : 'Generate lesson plan'}
                         </Button>
                     </div>
                 </div>

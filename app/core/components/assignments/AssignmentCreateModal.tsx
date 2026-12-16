@@ -27,6 +27,7 @@ import { useCreateAssignment, useUpdateAssignment } from '@/app/core/hooks/useAs
 import { useProtectedCommand } from '@/app/core/hooks/useProtectedCommand';
 import { useRubricScales } from '@/app/core/hooks/useAssessments';
 import { useTerms } from '@/app/core/hooks/useAcademic';
+import { getAssessmentObjectiveProvider } from '@/app/core/registry/assessmentObjectiveProviders';
 import { assignmentsAPI } from '@/app/core/api/assignments';
 import { useAuth } from '@/app/context/AuthContext';
 import {
@@ -72,6 +73,7 @@ interface AssignmentCreateModalProps {
 }
 
 interface OutcomeDraft {
+    curriculum_context?: Record<string, unknown>;
     outcome_key: string;
     outcome_label: string;
     plugin: string;
@@ -138,6 +140,7 @@ function buildInitialOutcomes(assignment?: Assignment | null): OutcomeDraft[] {
         outcome_label: outcome.outcome_label,
         plugin: outcome.plugin ?? '',
         weight: String(outcome.weight),
+        curriculum_context: outcome.curriculum_context,
     }));
 }
 
@@ -199,7 +202,7 @@ export function AssignmentCreateModal({
     const { rubricScales, loading: rubricScalesLoading } = useRubricScales(
         cohortCurriculumId ?? undefined
     );
-    const { terms } = useTerms();
+    const { terms } = useTerms(cohortSubjects[0]?.academic_year_id);
     const learnersQuery = useCohortEnrolledStudents(cohortId);
     const isEditMode = Boolean(assignment);
     const resolvedLinkedSessionId = isEditMode
@@ -334,6 +337,9 @@ export function AssignmentCreateModal({
     const selectedSubject = useMemo(() => (
         sortedSubjects.find((subject) => String(subject.id) === cohortSubjectId) ?? null
     ), [cohortSubjectId, sortedSubjects]);
+    const ContentSelector = selectedSubject?.subject_source
+        ? getAssessmentObjectiveProvider(selectedSubject.subject_source)?.ObjectiveSelector ?? null
+        : null;
     const taskTypeOptions = useMemo(() => {
         if (!policyGuidance) {
             return BASE_TASK_TYPE_OPTIONS;
@@ -504,6 +510,7 @@ export function AssignmentCreateModal({
                 outcome_label: outcome.outcome_label.trim(),
                 plugin: outcome.plugin.trim(),
                 weight: outcome.weight.trim(),
+                curriculum_context: outcome.curriculum_context,
             }))
             .filter((outcome) => (
                 outcome.outcome_key
@@ -529,6 +536,7 @@ export function AssignmentCreateModal({
             outcome_label: outcome.outcome_label,
             plugin: outcome.plugin || null,
             weight: outcome.weight ? Number(outcome.weight) : 1,
+            curriculum_context: outcome.curriculum_context,
         }));
     };
 
@@ -1160,6 +1168,19 @@ export function AssignmentCreateModal({
                         </Button>
                     </div>
 
+                    {ContentSelector && cohortSubjectId ? (
+                        <ContentSelector cohortSubjectId={Number(cohortSubjectId)}
+                            value={{ source: null, provider: null, referenceId: null, text: '' }}
+                            onChange={(selected) => {
+                                if (!selected.referenceId || !selected.provider) return;
+                                const key = `${selected.provider}:${selected.referenceId}`;
+                                setOutcomes(previous => previous.some(outcome => outcome.outcome_key === key) ? previous : [...previous, {
+                                    outcome_key: key, outcome_label: selected.text,
+                                    plugin: selected.provider!, weight: '1',
+                                    curriculum_context: { outcome_reference_id: selected.referenceId },
+                                }]);
+                            }} />
+                    ) : null}
                     {outcomes.length === 0 ? (
                         <p className="text-sm text-gray-500">No outcomes added yet.</p>
                     ) : (

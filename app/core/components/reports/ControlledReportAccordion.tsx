@@ -5,7 +5,7 @@ import { ChevronDown, ChevronRight } from 'lucide-react';
 
 import { Card } from '@/app/components/ui/Card';
 
-export interface ControlledReportAccordionItem<T> {
+interface ControlledReportAccordionItem<T> {
   key: string;
   value: T;
   heading: ReactNode;

@@ -5,7 +5,7 @@ import { resolveLessonPlanLifecycleActions } from './lessonPlanLifecycleActions'
 describe('resolveLessonPlanLifecycleActions', () => {
   it('makes review the only primary lifecycle action for generated plans', () => {
     const actions = resolveLessonPlanLifecycleActions({
-      status: 'GENERATED',
+      status: 'GENERATED', preparation: { can_review: true },
       canCreateTeachingRecords: true,
     });
 
@@ -18,7 +18,7 @@ describe('resolveLessonPlanLifecycleActions', () => {
 
   it('gives manually authored, restored, and legacy drafts an explicit review path', () => {
     const actions = resolveLessonPlanLifecycleActions({
-      status: 'DRAFT',
+      status: 'DRAFT', preparation: { can_review: true },
       canCreateTeachingRecords: true,
     });
 
@@ -74,4 +74,10 @@ describe('resolveLessonPlanLifecycleActions', () => {
     expect(actions.canPrepareLearnerTask).toBe(false);
     expect(actions.primaryAction).toBeNull();
   });
+});
+
+it('denies review for an unfinished or failed preparation', () => {
+  for (const preparation of [undefined, { can_review: false }]) {
+    expect(resolveLessonPlanLifecycleActions({ status: 'DRAFT', preparation, canCreateTeachingRecords: true }).canReview).toBe(false);
+  }
 });

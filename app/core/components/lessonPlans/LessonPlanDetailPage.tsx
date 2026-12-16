@@ -5,6 +5,7 @@ import { resolveErrorMessage } from '@/app/core/errors';
 import type { FormEvent, ReactNode } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useSemanticPageTitle } from '@/app/core/pageIdentity/PageTitleProvider';
 import { useParams, usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
     AlertTriangle,
@@ -20,6 +21,9 @@ import {
     RotateCcw,
     Users,
 } from 'lucide-react';
+import { useLessonPlanDeletion } from '@/app/core/hooks/useLessonPlanDeletion';
+import { DeleteLessonPlanDialog } from '@/app/core/components/lessonPlans/DeleteLessonPlanDialog';
+import { LinkedLessonAction } from './LinkedLessonAction';
 import { ActionMenu } from '@/app/components/ui/ActionMenu';
 import { Badge } from '@/app/components/ui/Badge';
 import { Button } from '@/app/components/ui/Button';
@@ -338,6 +342,7 @@ export function LessonPlanDetailPage() {
         () => exportPdf(),
         'lesson plan PDF',
     );
+    const deletion = useLessonPlanDeletion(lessonPlan, () => router.push('/lesson-plans'));
     const prepareAssignmentMutation = usePrepareAssignmentFromLessonPlan();
     const {
         assignments: preparedAssignments,
@@ -553,6 +558,7 @@ export function LessonPlanDetailPage() {
         () => lessonPlan
             ? resolveLessonPlanLifecycleActions({
                 status: lessonPlan.status,
+                preparation: lessonPlan.preparation,
                 canCreateTeachingRecords,
                 hasScheduledSession: Boolean(lessonPlan.session),
             })
@@ -1044,8 +1050,10 @@ export function LessonPlanDetailPage() {
 
     useAssistantPageContext(assistantContext);
 
+    useSemanticPageTitle(lessonPlan?.title || 'Loading lesson plan...');
+
     if (loading && !lessonPlan) {
-        return <LoadingSpinner message="Loading lesson plan..." fullScreen={false} />;
+        return <div className="space-y-4"><h1 className="text-2xl font-semibold">Loading lesson plan...</h1><LoadingSpinner message="Loading lesson plan..." fullScreen={false} /></div>;
     }
 
     if (error) {
@@ -1130,14 +1138,24 @@ export function LessonPlanDetailPage() {
             variant: 'secondary',
         }
         : null;
+    const preparationAction = lessonPlan.preparation?.next_action;
+    const source = lessonPlan.generated_context?.scheme_source as { entry_id?: number; application_id?: number } | undefined;
+    const preparationLabel = preparationAction === 'RETRY' ? 'Retry generation' : preparationAction === 'PROGRESS' ? 'View generation progress' : 'Continue preparation';
+    const continuePreparation = canCreateTeachingRecords && ['CONTINUE', 'PROGRESS', 'RETRY'].includes(preparationAction ?? '') ? {
+        key: 'continue-preparation', label: preparationLabel, icon: <Edit className="mr-1.5 h-4 w-4" />, variant: 'primary' as const,
+        onClick: () => router.push(source?.entry_id && source?.application_id
+            ? `/lesson-plans/new?scheme_entry=${source.entry_id}&scheme_application=${source.application_id}&returnTo=${encodeURIComponent(safeReturnTo ?? '/lesson-plans')}`
+            : `/lesson-plans/${lessonPlan.id}/edit`),
+    } : null;
     const nextStepActions: NextActionButton[] = [
+        ...(continuePreparation ? [continuePreparation] : []),
         ...(reviewAction ? [reviewAction] : []),
         ...(scheduleAction ? [scheduleAction] : []),
         ...(learnerTaskAction ? [learnerTaskAction] : []),
     ];
     const workflowActionBlocked = !canCreateTeachingRecords
         && ['DRAFT', 'GENERATED', 'REVIEWED'].includes(lessonPlan.status);
-    const nextStepHeading = reviewAction
+    const nextStepHeading = continuePreparation ? preparationLabel : reviewAction
         ? 'Next step: review this lesson'
         : scheduleAction
         ? canShowScheduleLessonAction
@@ -1150,8 +1168,8 @@ export function LessonPlanDetailPage() {
             : lessonPlan.status === 'USED'
                 ? 'Post-lesson follow-up'
                 : 'Lesson preparation is ready';
-    const nextStepDescription = reviewAction
-        ? 'Inspect the generated lesson plan and explicitly accept it. Editing is optional and becomes available after review.'
+    const nextStepDescription = continuePreparation ? 'Finish preparation before reviewing and scheduling this lesson.' : reviewAction
+        ? 'Inspect the lesson preparation and explicitly accept it. Editing is optional and becomes available after review.'
         : scheduleAction
         ? canShowScheduleLessonAction
             ? learnerTaskAction
@@ -1167,7 +1185,7 @@ export function LessonPlanDetailPage() {
             : workflowActionBlocked
                 ? 'Your current workspace permissions do not allow review or scheduling. Ask a workspace administrator to check your lesson permissions and teaching assignment.'
             : lessonPlan.status === 'USED'
-                ? 'This lesson preparation has already been used in class. Reopen the lesson or download the plan for follow-up work.'
+                ? 'This lesson preparation has already been used in class. View the lesson or download the plan for follow-up work.'
                 : 'Review the plan, then continue with your next teaching action.';
     const learnerTaskStatus = activePreparedAssignment
         ? activePreparedAssignment.status === 'DRAFT'
@@ -1222,6 +1240,7 @@ export function LessonPlanDetailPage() {
                         <p className="text-sm text-gray-500">
                             {getLinkedLessonLabel(lessonPlan)}
                         </p>
+                        <LinkedLessonAction sessionId={lessonPlan.session} returnTo={currentReturnTo} authorityMode={authorityMode ?? undefined} />
                         {generationBadge.source === 'fallback' ? (
                             <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
                                 <span className="font-medium">Basic draft.</span>{' '}
@@ -1231,6 +1250,7 @@ export function LessonPlanDetailPage() {
                     </div>
 
                     <div className="print:hidden">
+                        <DeleteLessonPlanDialog plan={lessonPlan} deletion={deletion} />
                         <ActionMenu
                             items={[
                                 ...(canEditLessonPlan ? [{
@@ -1276,6 +1296,7 @@ export function LessonPlanDetailPage() {
                                     disabled: pendingActionKey === actionKey(lessonPlan.id, 'restored'),
                                     icon: <RotateCcw className="h-4 w-4" />,
                                 }] : []),
+                                deletion.item,
                             ]}
                         />
                     </div>

@@ -80,7 +80,7 @@ describe('GenerateLessonPlanPage validation and error placement', () => {
   it('preserves scheme-first redirect behavior', () => {
     const pageSource = source();
 
-    expect(pageSource).toContain('router.push(schemeGenerationHref)');
+    expect(pageSource).toContain('leaveForScheme(schemeGenerationHref)');
     expect(pageSource).toContain('First document required: Scheme of Work');
   });
 
@@ -131,5 +131,34 @@ describe('GenerateLessonPlanPage validation and error placement', () => {
     expect(pageSource).toContain('All assigned curricula are currently blocked for new work.');
     expect(pageSource).toContain('title="No active term"');
     expect(pageSource).toContain('isSelfManagedTeachingAdmin');
+  });
+});
+
+
+describe('canonical preparation recovery navigation', () => {
+  it('only opens existing preparation detail when the server projects review or historical workflow', () => {
+    const page = source();
+    expect(page).toContain("existing.preparation?.next_action === 'REVIEW' || existing.preparation?.next_action === 'OPEN'");
+    expect(page).toContain('setDraftLessonPlan({ id: existing.id');
+    expect(page).toContain('if (!resumeJobId || entryCommand.hasPendingOperation) return;');
+    expect(page).toContain('lessonPlanAPI.getGenerationJob(resumeJobId, controller.signal)');
+  });
+
+  it('confirms pending creation without treating persistence as review readiness', () => {
+    const recovery = source().split('entryCommand.resolvePendingOperation()')[1].split('Confirm preparation')[0];
+    expect(recovery).toContain('setDraftLessonPlan({ id: plan.id');
+    expect(recovery).toContain('entryContext.refetch()');
+    expect(recovery).not.toContain('router.push');
+  });
+
+  it('reconciles default preparation through the protected canonical generation workflow', () => {
+    const page = source();
+    expect(page).toContain('scheme_application: schemeRequirement.application_id!');
+    expect(page).toContain('scheme_revision: preparationEntries.data!.revision');
+    expect(page).toContain('scheme_entry: reconciliationEntry');
+    expect(page).toContain('scheme_preparation_choice');
+    expect(page).toContain('scheme_preparation_exists');
+    expect(page).toContain('Which planned lesson are you preparing?');
+    expect(page).not.toContain('Choose a planned scheme entry before continuing.');
   });
 });

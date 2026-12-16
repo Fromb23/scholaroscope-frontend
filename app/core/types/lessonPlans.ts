@@ -200,6 +200,9 @@ export interface StructuredLessonDraft {
 }
 
 export interface LessonPlan {
+    preparation?: { state: string; can_review: boolean; next_action: 'CONTINUE' | 'PROGRESS' | 'RETRY' | 'REVIEW' | 'OPEN'; job_id: string | null; error?: Record<string, unknown> };
+    can_delete?: boolean;
+    delete_blocked_reason?: string | null;
     id: number;
     organization: number | null;
     session: number | null;
@@ -298,6 +301,12 @@ export interface CurriculumScope {
 }
 
 export interface LessonPlanCreatePayload {
+    scheme_entry?: number;
+    scheme_application?: number;
+    scheme_revision?: number;
+    scheme_week?: number;
+    operation_id?: string;
+    expected_revision?: number;
     cohort_subject: number;
     term: number;
     title: string;
@@ -456,17 +465,11 @@ export const LESSON_PLAN_STATUS_OPTIONS: Array<{
     { value: 'ARCHIVED', label: 'Archived' },
 ];
 
-export function canMarkLessonPlanReviewed(status: LessonPlanStatus): boolean {
-    return status === 'DRAFT' || status === 'GENERATED';
-}
 
-export function canScheduleLesson(status: LessonPlanStatus): boolean {
-    return status === 'REVIEWED';
-}
 
-export function canPrepareAssignmentDraft(status: LessonPlanStatus): boolean {
-    return status === 'REVIEWED' || status === 'SCHEDULED';
-}
+
+
+
 
 export function canMarkLessonPlanUsed(status: LessonPlanStatus): boolean {
     switch (status) {
@@ -479,12 +482,4 @@ export function canMarkLessonPlanUsed(status: LessonPlanStatus): boolean {
         default:
             return false;
     }
-}
-
-export function canArchiveLessonPlan(status: LessonPlanStatus): boolean {
-    return status !== 'ARCHIVED';
-}
-
-export function canRestoreLessonPlan(status: LessonPlanStatus): boolean {
-    return status === 'ARCHIVED';
 }

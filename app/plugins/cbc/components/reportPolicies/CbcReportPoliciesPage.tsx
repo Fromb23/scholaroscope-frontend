@@ -1,5 +1,6 @@
 'use client';
 
+import { useAcademicOptionScope } from '@/app/core/hooks/useAcademicOptionScope';
 import { resolveErrorMessage } from '@/app/core/errors';
 
 import { useEffect, useMemo, useState } from 'react';
@@ -127,7 +128,7 @@ export function CbcReportPoliciesPage({
     const [prepareAutoRunKey, setPrepareAutoRunKey] = useState(0);
     const [advancedPolicyListOpen, setAdvancedPolicyListOpen] = useState(false);
 
-    const { cohorts } = useCohorts();
+    const { cohorts } = useCohorts(useAcademicOptionScope('setup'));
     const { curricula } = useCurricula();
     const { plugins } = usePlugins();
     const { terms } = useTerms();

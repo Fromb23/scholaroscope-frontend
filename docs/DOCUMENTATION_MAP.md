@@ -11,9 +11,9 @@ without loading unrelated domain policy.
 | Domain | Frontend starting points | Backend authority |
 | --- | --- | --- |
 | Identity, authentication and workspace authority | `frontend-workspace-state.md`, `platform-boundary.md`, `session-navigation-security.md` | `../../schoolscope/server/docs/PLATFORM_AUTHENTICATION.md`, `../../schoolscope/server/docs/WORKSPACE_AUTHORIZATION.md` |
-| Academic setup and learner lifecycle | `academic-year-transition.md`, `../README.md`, affected academic API/hooks/components | `../../schoolscope/server/docs/term-setup-configuration-lock.md`, `../../schoolscope/server/docs/learner-lifecycle-events.md`, `../../schoolscope/server/docs/mutation-consistency.md` for protected transition acceptance |
+| Academic setup and learner lifecycle | `academic-year-transition.md` for review freshness and subject-policy issues, `../README.md`, affected academic API/hooks/components | `../../schoolscope/server/docs/term-setup-configuration-lock.md`, `../../schoolscope/server/docs/learner-lifecycle-events.md`, `../../schoolscope/server/apps/cbc/data/ROLLOVER_POLICY.md` for CBC policy, `../../schoolscope/server/docs/mutation-consistency.md` for protected transition acceptance |
 | Curriculum extension architecture | `plugin-ui-boundaries.md`, affected plugin registry/surface | `../../schoolscope/server/PLUGIN_PROTOCOL.md`; curriculum-specific docs only when applicable |
-| Lesson preparation and schemes of work | affected lesson/scheme API, hooks and components; `app/plugins/schemes/lib/applicationContext.ts` keeps selected class navigation explicit | `../../schoolscope/server/docs/scheme-application-lifecycle.md`, owning backend services and invariant tests |
+| Lesson preparation and schemes of work | `lesson-scheme-preparation.md`; affected lesson/scheme API, hooks and components; `app/plugins/schemes/lib/applicationContext.ts` | `../../schoolscope/server/docs/scheme-application-lifecycle.md`, owning backend services and invariant tests |
 | Sessions and attendance | `session-navigation-security.md`, `classroom-draft-protection.md`, affected session/attendance hooks | `../../schoolscope/server/docs/mutation-consistency.md`, `../../schoolscope/server/docs/attendance-risk-semantics.md`, `../../schoolscope/server/docs/event-scheduler-consistency.md` |
 | Assignments and assessments | `classroom-draft-protection.md`, affected typed API, hooks, action surfaces and tests | owning backend services and `../../schoolscope/server/docs/mutation-consistency.md`; CBC report policy only when applicable |
 | Projects | `projects-institutional-registration.md`, project API/hooks/types/components | `../../schoolscope/server/docs/projects-architecture.md`, `../../schoolscope/server/docs/projects-reporting-infrastructure.md` |
@@ -28,6 +28,13 @@ complete server-side navigation map. When it is not a sibling checkout, use the
 canonical backend repository link above and preserve the same relative path.
 
 ## Validation baseline
+
+For CBC year-transition subject eligibility, also read the backend
+`server/apps/cbc/data/ROLLOVER_POLICY.md`: it owns policy coverage, conditional
+mathematics, unknown-policy blockers and the backend-first deployment sequence.
+Task validation and known baseline check failures: `cbc-rollover-validation.md`.
+Earlier-grade content policy and backend-first mapping deployment:
+`cbc-standard-content-lineage.md`.
 
 ```text
 npm run typecheck

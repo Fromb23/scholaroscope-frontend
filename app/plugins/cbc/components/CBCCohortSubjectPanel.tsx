@@ -1,6 +1,8 @@
 'use client';
 
 import Link from 'next/link';
+import { useAuth } from '@/app/context/AuthContext';
+import { isSelfManagedTeachingWorkspace } from '@/app/core/lib/workspaces';
 import { useCallback, useEffect, useState } from 'react';
 import { Check, Lock } from 'lucide-react';
 import { Badge } from '@/app/components/ui/Badge';
@@ -98,11 +100,18 @@ function SubjectRow({
     );
 }
 
-export function CBCCohortSubjectPanel({
+export function CBCCohortSubjectPanel(props: CohortSubjectPanelContext) {
+    const { activeOrg, user, workspaceGeneration } = useAuth();
+    return <CohortSubjectPanel key={`${activeOrg?.id}:${user?.id}:${workspaceGeneration}:${props.cohortId}`} {...props} />;
+}
+
+function CohortSubjectPanel({
     cohortId,
     isHistorical,
     onSubjectsChanged,
 }: CohortSubjectPanelContext) {
+    const { activeOrg, capabilities } = useAuth();
+    const selfManaged = isSelfManagedTeachingWorkspace({ orgType: activeOrg?.org_type, capabilities });
     const [snapshot, setSnapshot] = useState<CbcCohortAllowedSubjects | null>(null);
     const [loading, setLoading] = useState(true);
     const [working, setWorking] = useState(false);
@@ -192,7 +201,7 @@ export function CBCCohortSubjectPanel({
 
             <div className="rounded-xl border border-blue-100 bg-blue-50 p-4">
                 <div className="flex flex-wrap items-center gap-2">
-                    <p className="text-sm font-semibold text-gray-900">Class Subject Setup</p>
+                    <p className="text-sm font-semibold text-gray-900">{selfManaged ? 'Your teaching subjects' : 'Class Subject Setup'}</p>
                     <Badge variant={snapshot.summary.status === 'READY' ? 'green' : 'warning'} size="sm">
                         {snapshot.summary.status_label}
                     </Badge>
@@ -203,10 +212,10 @@ export function CBCCohortSubjectPanel({
             <section className="space-y-3">
                 <div className="flex items-center gap-2">
                     <Lock className="h-4 w-4 text-blue-600" />
-                    <h3 className="text-base font-semibold text-gray-900">Required Subjects</h3>
+                    <h3 className="text-base font-semibold text-gray-900">{selfManaged ? 'Common subjects' : 'Required Subjects'}</h3>
                 </div>
                 <p className="text-sm text-gray-600">
-                    These subjects are compulsory for all learners in this class.
+                    {selfManaged ? 'Add the subjects you teach. Other common subjects are not required for your setup.' : 'These subjects are compulsory for all learners in this class.'}
                 </p>
                 {snapshot.core.length === 0 ? (
                     <div className="rounded-lg border border-dashed border-gray-200 bg-gray-50 px-4 py-5 text-sm text-gray-500">
@@ -231,7 +240,7 @@ export function CBCCohortSubjectPanel({
             <section className="space-y-3">
                 <div className="flex items-center gap-2">
                     <Check className="h-4 w-4 text-green-600" />
-                    <h3 className="text-base font-semibold text-gray-900">Subjects This Class Can Offer</h3>
+                    <h3 className="text-base font-semibold text-gray-900">{selfManaged ? 'Your teaching subjects' : 'Subjects This Class Can Offer'}</h3>
                 </div>
                 <p className="text-sm text-gray-600">
                     Choose the subjects available for this class.

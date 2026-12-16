@@ -1,14 +1,11 @@
-import { isSafeNextPath, parseAppDestination } from '@/app/core/auth/navigation';
+import { isSafeNextPath,parseAppDestination } from '@/app/core/auth/navigation';
 import {
-  buildReportIntentHref,
-  buildReportOrigin,
-  parseReportIntent,
-  type ReportIntent,
-  type ReportProjection,
+buildReportIntentHref,
+buildReportOrigin,type ReportProjection
 } from '@/app/core/components/reports/reportIntent';
 import { buildSessionDetailHref } from '@/app/core/lib/operationalDetailNavigation';
 
-export interface ReportNavigationState {
+interface ReportNavigationState {
   projection?: ReportProjection | null;
   term?: number | null;
   tab?: string | null;
@@ -156,8 +153,8 @@ export function buildExactReportReturnTo(
   return parseAppDestination(`${pathname}${query ? `?${query}` : ''}`) ?? pathname;
 }
 
-export { buildReportIntentHref, parseReportIntent };
-export type { ReportIntent };
+
+
 
 export function buildLearnerReportHref(studentId: number, state?: ReportNavigationState): string {
   return withQuery(`/reports/students/${studentId}`, state);
