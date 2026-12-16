@@ -415,6 +415,18 @@ export function SchemeDetailPage() {
     searchParams.get('share') === '1',
   );
   const [applyingClasses, setApplyingClasses] = useState(false);
+  const actionScope = JSON.stringify([activeOrg?.id, user?.id, workspaceGeneration, schemeId]);
+  const previousActionScope = useRef(actionScope);
+  useEffect(() => {
+    if (previousActionScope.current === actionScope) return;
+    previousActionScope.current = actionScope;
+    setActionError(null);
+    setActionSuccess(null);
+    setConflictingScheme(null);
+    setSelectedCompatibleIds([]);
+    setApplicationPickerOpen(false);
+    setApplyingClasses(false);
+  }, [actionScope]);
   const sharing = useSchemeSharing(schemeId, applicationPickerOpen);
   const compatibleClasses = sharing.targets.data ?? [];
   const loadingClasses = sharing.targets.isFetching;
@@ -427,7 +439,12 @@ export function SchemeDetailPage() {
     const authority = captureWorkspaceAuthority(activeOrg?.id);
     try {
       const result = await lifecycleCommand.resolvePendingOperation();
-      if (result && isWorkspaceAuthorityCurrent(authority)) router.push('/schemes');
+      if (result && isWorkspaceAuthorityCurrent(authority)) {
+        if (result.action === 'remove_application' || result.action === 'unarchive') {
+          await refetch();
+          if (isWorkspaceAuthorityCurrent(authority)) router.push(`/schemes/${result.id}`);
+        } else router.push('/schemes');
+      }
     } catch (failure) {
       if (isWorkspaceAuthorityCurrent(authority)) setActionError(resolveErrorMessage(failure, 'The original scheme action could not be confirmed.'));
     }
@@ -701,7 +718,7 @@ export function SchemeDetailPage() {
       setConflictingScheme(conflict?.code === 'scheme_application_exists' ? conflict.context ?? null : null);
       setActionError(resolveErrorMessage(err, 'The scheme could not be applied to those classes.'));
     } finally {
-      setApplyingClasses(false);
+      if (isWorkspaceAuthorityCurrent(authority)) setApplyingClasses(false);
     }
   };
 
@@ -847,7 +864,7 @@ export function SchemeDetailPage() {
                     disabled: !capability?.allowed || lifecycleCommand.hasPendingOperation || (action === 'remove_application' && (historicalContext || !selectedApplication)),
                     onSelect: () => {
                       const message = action === 'remove_application'
-                        ? 'Remove this scheme from the selected class? Preparations, sessions, reflections and evidence remain retained. Other classes keep their scheme.'
+                        ? 'Remove this scheme from the selected class? The shared plan remains available to open and use again where eligible. Preparations, sessions, reflections and evidence remain retained. Other classes keep their scheme.'
                         : action === 'delete'
                           ? 'Remove this unused scheme from active lists? Its planning structure and audit records will be retained.'
                           : action === 'unarchive' ? 'Restore availability of this shared plan? No class applications will be reactivated. Historical terms remain read-only.' : 'Archive this shared scheme for all participating classes? Records remain readable, but new teaching work will be blocked.';

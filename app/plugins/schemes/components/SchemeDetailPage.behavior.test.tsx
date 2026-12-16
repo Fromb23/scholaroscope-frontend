@@ -6,6 +6,9 @@ import type { SchemeGenerationJob } from '@/app/core/types/schemes';
 const state = vi.hoisted(() => ({
   query: new URLSearchParams('application=22&week=7'),
   push: vi.fn(),
+  lifecycle: vi.fn(),
+  apply: vi.fn(),
+  targets: [] as Array<Record<string, unknown>>,
   updateEntry: vi.fn(),
   updateWeek: vi.fn(),
   refetch: vi.fn(),
@@ -56,8 +59,8 @@ vi.mock('@/app/core/hooks/useSchemes', () => ({
     updateEntry: state.updateEntry,
     updateWeek: state.updateWeek,
   }),
-  useSchemeLifecycle: () => ({ hasPendingOperation: false, submit: vi.fn(), resolvePendingOperation: vi.fn() }),
-  useSchemeSharing: () => ({ targets: {} }),
+  useSchemeLifecycle: () => ({ hasPendingOperation: false, submit: state.lifecycle, resolvePendingOperation: vi.fn() }),
+  useSchemeSharing: () => ({ targets: {data: state.targets}, apply: state.apply }),
   useSchemeTeachingDetails: () => state.teaching,
 }));
 vi.mock('@/app/components/ui/Modal', () => ({ default: () => null }));
@@ -79,6 +82,9 @@ beforeEach(() => {
   vi.stubGlobal('document', {
     documentElement: { style: { setProperty: vi.fn(), removeProperty: vi.fn() } },
   });
+  state.lifecycle.mockReset();
+  state.apply.mockReset();
+  state.targets = [];
   state.id = '3';
   state.generation = 1;
   state.loading = false;
@@ -566,4 +572,53 @@ it('shows unallocated time and a canonical Assign content action', async () => {
   expect(JSON.stringify(view.toJSON())).toContain('Unallocated teaching time');
   expect(view.root.findAllByType('a').filter((link) => link.children.join('') === 'Assign content')).toHaveLength(1);
   await act(async () => view.unmount());
+});
+
+it('restores retained availability explicitly and opens shared detail without an application', async () => {
+  state.query = new URLSearchParams();
+  state.scheme.applications = [{id: 22, cohort_subject: 99, cohort_name: 'Class A', status: 'HISTORICAL'}];
+  state.scheme.archived_at = '2026-12-16';
+  state.scheme.can_edit = false;
+  state.scheme.lifecycle = {unarchive: {allowed: true, blocked_reason: null}};
+  state.lifecycle.mockResolvedValue({id: 3, revision: 2});
+  let view!: ReactTestRenderer;
+  await act(async () => { view = create(createElement(SchemeDetailPage)); });
+  const restore = view.root.findAllByType('button').find(row => row.children.join('') === 'Unarchive shared plan')!;
+  await act(async () => {restore.props.onClick();});
+  const command = state.lifecycle.mock.calls[0][0]('restore-id');
+  expect(command).toMatchObject({action: 'unarchive', operation_id: 'restore-id', application: undefined});
+  expect(state.refetch).toHaveBeenCalled();
+  expect(state.push).toHaveBeenCalledWith('/schemes/3');
+  await act(async () => view.unmount());
+});
+it('shows authorized conflict navigation for retained reapplication and clears it on workspace change', async () => {
+  state.query = new URLSearchParams('share=1');
+  state.scheme.applications = [];
+  state.targets = [{id: 99, cohort_name: 'Class A', subject_name: 'Math', eligible: true}];
+  state.apply.mockRejectedValue({response: {data: {error: {code: 'scheme_application_exists', context: {scheme_id: 7, application_id: 70}}}}});
+  let view!: ReactTestRenderer;
+  await act(async () => {view = create(createElement(SchemeDetailPage));});
+  const checkbox = view.root.findAllByType('input').find(row => row.props.type === 'checkbox')!;
+  await act(async () => checkbox.props.onChange({target: {checked: true}}));
+  const apply = view.root.findAllByType('button').find(row => row.children.join('') === 'Apply scheme')!;
+  await act(async () => apply.props.onClick());
+  const current = () => view.root.findAllByType('a').find(row => row.children.join('') === 'Open the current scheme');
+  expect(current()?.props.href).toBe('/schemes/7?application_id=70');
+  state.generation++;
+  await act(async () => view.update(createElement(SchemeDetailPage)));
+  expect(current()).toBeUndefined();
+  await act(async () => view.unmount());
+});
+
+it('keeps explicit detached historical context selected instead of falling back to an active class', async () => {
+ state.query = new URLSearchParams('application=22&application_mode=historical');
+ state.scheme.applications = [
+  {id: 22, cohort_subject: 99, cohort_name: 'Former class', status: 'DETACHED'},
+  {id: 23, cohort_subject: 100, cohort_name: 'Current class', status: 'ACTIVE'},
+ ];
+ let view!: ReactTestRenderer;
+ await act(async () => {view = create(createElement(SchemeDetailPage));});
+ expect(view.root.findAllByType('select').some(row => row.props.value === 'historical:22')).toBe(true);
+ expect(view.root.findAllByType('button').some(row => row.children.join('') === 'Use for another class')).toBe(false);
+ await act(async () => view.unmount());
 });

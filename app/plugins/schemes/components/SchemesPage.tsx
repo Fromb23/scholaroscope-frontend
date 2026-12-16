@@ -720,7 +720,11 @@ export function SchemesPage() {
                 : 'No schemes created yet'}
             </h2>
             <p className="mt-1 text-sm theme-subtle">
-              {viewMode === 'my_teaching'
+              {usageFilter === 'unused'
+                ? 'No unused retained plans match these filters. Choose All permitted terms to find plans from an earlier term; historical plans remain read-only.'
+                : usageFilter === 'archived'
+                  ? 'No archived plans match these filters. Choose All permitted terms to review earlier archives.'
+                : viewMode === 'my_teaching'
                 ? 'No schemes are visible in your My Teaching view yet.'
                 : isInstitutionalAdminSupervisor
                   ? 'Generated schemes will appear here by class, subject, and responsible instructor.'
