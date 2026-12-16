@@ -32,6 +32,7 @@ import {
     validateReferencePages,
 } from '@/app/core/lib/lessonPlanReferences';
 import type { LessonPlanCurriculumContext } from '@/app/core/types/lessonPlanCurriculum';
+import type { DraftFieldChange } from '@/app/core/drafts/classroomDraft';
 import type {
     LessonPlan,
     LessonPlanUpdatePayload,
@@ -40,12 +41,16 @@ import type {
 
 const TEXTAREA_CLASSNAME =
     'w-full rounded-lg border border-gray-300 px-3 py-2 text-sm leading-6 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500 resize-y';
+const EMPTY_DRAFT_FIELDS: Record<string, DraftFieldChange> = {};
 
 interface LessonPlanFormProps {
     lessonPlan: LessonPlan;
     onSubmit: (payload: LessonPlanUpdatePayload) => Promise<LessonPlan>;
     curriculumContext?: LessonPlanCurriculumContext | null;
     curriculumContextError?: string | null;
+    draftFields?: Record<string, DraftFieldChange>;
+    onDraftFieldChange?: (row: string, field: string, base: unknown, local: unknown) => void;
+    onClearDraftField?: (row: string, field: string) => void;
 }
 
 interface LessonPlanFormState {
@@ -175,6 +180,9 @@ export function LessonPlanForm({
     onSubmit,
     curriculumContext = null,
     curriculumContextError = null,
+    draftFields = EMPTY_DRAFT_FIELDS,
+    onDraftFieldChange,
+    onClearDraftField,
 }: LessonPlanFormProps) {
     const router = useRouter();
     const [formData, setFormData] = useState<LessonPlanFormState>(() => buildInitialState(lessonPlan));
@@ -203,21 +211,38 @@ export function LessonPlanForm({
         summaryId: 'lesson-plan-validation-summary',
     });
     const referencesLocked = lessonPlan.status === 'SCHEDULED';
+    const conflictFields = Object.entries(draftFields).filter(([field, change]) => {
+        const current = field === 'reference_pages'
+            ? initialReferencePages
+            : buildInitialState(lessonPlan)[field as keyof LessonPlanFormState];
+        return JSON.stringify(current) !== JSON.stringify(change.base)
+            && JSON.stringify(current) !== JSON.stringify(change.local);
+    });
     const plannedOutcomeMap = useMemo(
         () => new Map(lessonPlan.planned_outcomes.map((outcome) => [outcome.outcome_id, outcome])),
         [lessonPlan.planned_outcomes],
     );
 
     useEffect(() => {
-        setFormData(buildInitialState(lessonPlan));
-        setReferencePages(initialReferencePages);
-        setReferencesDirty(false);
+        const next = buildInitialState(lessonPlan);
+        for (const field of Object.keys(next) as Array<keyof LessonPlanFormState>) {
+            if (draftFields[field]) (next as unknown as Record<string, unknown>)[field] = draftFields[field].local;
+        }
+        setFormData(next);
+        const restoredReferences = draftFields.reference_pages?.local as ReferencePageInput[] | undefined;
+        setReferencePages(restoredReferences ?? initialReferencePages);
+        setReferencesDirty(Boolean(restoredReferences));
         setFieldErrors({});
         setFormError(null);
-    }, [initialReferencePages, lessonPlan]);
+    }, [initialReferencePages, lessonPlan, draftFields]);
+
+    const persistField = (field: keyof LessonPlanFormState, value: string | string[]) => {
+        onDraftFieldChange?.('plan', field, buildInitialState(lessonPlan)[field], value);
+    };
 
     const updateField = (field: keyof LessonPlanFormState, value: string) => {
         setFormData((prev) => ({ ...prev, [field]: value }));
+        persistField(field, value);
         setFieldErrors((current) => {
             if (!(field in current)) return current;
             const next = { ...current };
@@ -232,32 +257,31 @@ export function LessonPlanForm({
         index: number,
         value: string
     ) => {
-        setFormData((prev) => ({
-            ...prev,
-            [field]: prev[field].map((item, itemIndex) => (itemIndex === index ? value : item)),
-        }));
+        const next = formData[field].map((item, itemIndex) => (itemIndex === index ? value : item));
+        setFormData((prev) => ({ ...prev, [field]: next }));
+        persistField(field, next);
         setFormError(null);
     };
 
     const addListItem = (field: 'objectives' | 'learning_resources') => {
-        setFormData((prev) => ({
-            ...prev,
-            [field]: [...prev[field], ''],
-        }));
+        const next = [...formData[field], ''];
+        setFormData((prev) => ({ ...prev, [field]: next }));
+        persistField(field, next);
     };
 
     const removeListItem = (field: 'objectives' | 'learning_resources', index: number) => {
-        setFormData((prev) => {
-            const nextValues = prev[field].filter((_, itemIndex) => itemIndex !== index);
-            return {
-                ...prev,
-                [field]: nextValues.length > 0 ? nextValues : [''],
-            };
-        });
+        const next = formData[field].filter((_, itemIndex) => itemIndex !== index);
+        const values = next.length > 0 ? next : [''];
+        setFormData((prev) => ({ ...prev, [field]: values }));
+        persistField(field, values);
     };
 
     const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
+        if (conflictFields.length) {
+            setFormError('The lesson plan changed. Review the fields below before saving.');
+            return;
+        }
 
         const validationErrors = validateLessonPlanEditForm({ title: formData.title });
         setFieldErrors(validationErrors);
@@ -314,6 +338,26 @@ export function LessonPlanForm({
 
     return (
         <form id="lesson-plan-form" onSubmit={handleSubmit} className="space-y-6 pb-28 md:pb-0">
+            {conflictFields.length > 0 ? (
+                <Card>
+                    <p className="font-medium text-amber-900">Review changes made elsewhere</p>
+                    {conflictFields.map(([field]) => (
+                        <div key={field} className="mt-2 flex items-center justify-between gap-3 text-sm">
+                            <span>{field === 'reference_pages' ? 'Reference pages' : field.replaceAll('_', ' ')}</span>
+                            <Button type="button" size="sm" variant="ghost" onClick={() => {
+                                onClearDraftField?.('plan', field);
+                                if (field === 'reference_pages') {
+                                    setReferencePages(initialReferencePages);
+                                    setReferencesDirty(false);
+                                } else {
+                                    const current = buildInitialState(lessonPlan);
+                                    setFormData((previous) => ({ ...previous, [field]: current[field as keyof LessonPlanFormState] }));
+                                }
+                            }}>Use current value</Button>
+                        </div>
+                    ))}
+                </Card>
+            ) : null}
             <Card>
                 <div className="space-y-3">
                     <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">
@@ -371,6 +415,7 @@ export function LessonPlanForm({
                             referencePages={referencePages}
                             onReferencePagesChange={(nextValue) => {
                                 setReferencePages(nextValue);
+                                onDraftFieldChange?.('plan', 'reference_pages', initialReferencePages, nextValue);
                                 setReferencesDirty(
                                     serializeReferencePages(nextValue) !== initialReferenceSignature
                                 );

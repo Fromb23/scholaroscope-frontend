@@ -2,6 +2,7 @@
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { describe, expect, it, vi } from 'vitest';
 import { SchemeCard } from './SchemeCard';
+import { SchemeClassList } from './SchemeClassList';
 import type { SchemeOfWork } from '@/app/core/types/schemes';
 vi.mock('next/link', () => ({
   default: ({ children, ...props }: import('react').AnchorHTMLAttributes<HTMLAnchorElement>) =>
@@ -25,6 +26,18 @@ vi.mock('@/app/components/ui/ActionMenu', () => ({
 }));
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 describe('shared scheme presentation', () => {
+  it('opens retained applications with explicit historical context', async () => {
+    let view!: ReactTestRenderer;
+    await act(async () => { view = create(createElement(SchemeClassList, {
+      applications: [{ id: 31, status: 'DETACHED', cohort_name: 'East' }] as SchemeOfWork['applications'],
+      pathname: '/schemes/7', selectedId: 31, historical: true,
+    })); });
+    const link = view.root.findByType('a');
+    const query = new URL(link.props.href, 'http://localhost').searchParams;
+    expect(query.get('application')).toBe('31');
+    expect(query.get('application_mode')).toBe('historical');
+    await act(async () => view.unmount());
+  });
   it('renders one card with separate class destinations, native disclosure and occasional actions', async () => {
     const download = vi.fn(),
       open = vi.fn();
@@ -55,7 +68,7 @@ describe('shared scheme presentation', () => {
     });
     expect(view.root.findAllByType('h3')).toHaveLength(1);
     expect(view.root.findByProps({ 'aria-label': 'More scheme actions' })).toBeDefined();
-    const addClass = view.root.findAllByType('a').find((x) => x.children.includes('Add class'))!;
+    const addClass = view.root.findAllByType('a').find((x) => x.children.includes('Use for another class'))!;
     expect(addClass.props.href).toBe('/schemes/7?returnTo=%2Fschemes%3Fcohort%3D2&share=1');
     const disclosure = view.root
       .findAllByType('button')
@@ -95,7 +108,7 @@ describe('shared scheme presentation', () => {
     );
     expect(open).toHaveBeenCalledOnce();
     expect(download).toHaveBeenCalledOnce();
-    expect(JSON.stringify(view.toJSON())).toContain('Create independent copy');
+    expect(JSON.stringify(view.toJSON())).not.toContain('Create independent copy');
     await act(async () => view.unmount());
   });
 });

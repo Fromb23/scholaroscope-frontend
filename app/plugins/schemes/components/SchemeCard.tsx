@@ -52,8 +52,7 @@ export function SchemeCard({
             {scheme.is_historical ? <Badge variant="warning">Historical record</Badge> : null}
             <span className="text-sm theme-subtle">{scheme.entries_count} planned lessons</span>
             <span className="text-sm theme-subtle">
-              {(scheme.applications ?? []).filter((item) => item.status === 'ACTIVE').length}{' '}
-              classes
+              {scheme.usage_state === 'UNUSED' ? 'Not currently used by any class' : scheme.usage_state === 'ACTIVE_NOT_VISIBLE' ? 'No active classes visible to you' : `${scheme.application_count ?? (scheme.applications ?? []).filter((row) => row.status === 'ACTIVE').length} visible classes`}
             </span>
           </div>
         </div>
@@ -68,7 +67,7 @@ export function SchemeCard({
               href={href + '&share=1'}
             >
               <Plus aria-hidden="true" className="h-4 w-4 shrink-0" />
-              Add class
+              Use for another class
             </Link>
           ) : null}
           <ActionMenu
@@ -81,19 +80,6 @@ export function SchemeCard({
                 onSelect: onDownloadDocx,
                 disabled: downloading,
               },
-              ...(scheme.cohort_subject
-                ? [
-                    {
-                      label: 'Create independent copy',
-                      href:
-                        '/schemes/create?' +
-                        new URLSearchParams({
-                          cohort_subject: String(scheme.cohort_subject),
-                          returnTo,
-                        }),
-                    },
-                  ]
-                : []),
             ]}
           />
         </div>
@@ -102,6 +88,7 @@ export function SchemeCard({
         applications={scheme.applications ?? []}
         pathname={'/schemes/' + scheme.id}
         returnTo={returnTo}
+        historical={Boolean(scheme.is_historical || scheme.archived_at || scheme.usage_state === 'UNUSED')}
       />
     </Card>
   );

@@ -8,15 +8,17 @@ export function SchemeClassList({
   pathname,
   returnTo = '/schemes',
   selectedId,
+  historical = false,
 }: {
   applications: SchemeApplication[];
   pathname: string;
   returnTo?: string;
   selectedId?: number;
+  historical?: boolean;
 }) {
   const [expanded, setExpanded] = useState(selectedId !== undefined);
   const id = useId();
-  const classes = applications.filter((item) => item.status === 'ACTIVE');
+  const classes = historical ? applications : applications.filter((item) => item.status === 'ACTIVE');
   return (
     <section className="min-w-0 rounded-xl border theme-border">
       <button
@@ -35,7 +37,7 @@ export function SchemeClassList({
             <li key={item.id}>
               <Link
                 href={
-                  pathname + '?' + new URLSearchParams({ application: String(item.id), returnTo })
+                  pathname + '?' + new URLSearchParams({ application: String(item.id), returnTo, ...(historical ? { application_mode: 'historical' } : {}) })
                 }
                 aria-current={selectedId === item.id ? 'page' : undefined}
                 className="flex min-h-14 flex-col gap-2 rounded-lg p-3 theme-text theme-hover-surface focus-visible:outline-2 focus-visible:outline-blue-500 sm:flex-row sm:items-center sm:justify-between"

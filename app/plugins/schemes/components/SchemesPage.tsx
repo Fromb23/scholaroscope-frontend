@@ -36,6 +36,7 @@ import { isSelfManagedTeachingAdmin } from '@/app/core/lib/workspaces';
 import { getReturnBackLabel } from '@/app/core/lib/workspaceReturn';
 import { matchesSchemeClass } from '../lib/classFilters';
 import { SchemeCard } from './SchemeCard';
+import { selectSchemeApplication } from '@/app/plugins/schemes/lib/applicationContext';
 import { useSemanticPageTitle } from '@/app/core/pageIdentity/PageTitleProvider';
 import { getSchemesPageTitle } from '@/app/plugins/schemes/lib/pageTitle';
 
@@ -201,6 +202,7 @@ export function SchemesPage() {
   const [viewMode, setViewMode] = useState<AdminWorkViewMode>('admin_supervision');
   const [groupingMode, setGroupingMode] = useState<AdminGroupingMode>('class');
   const [search, setSearch] = useState('');
+  const [usageFilter, setUsageFilter] = useState<'active' | 'unused' | 'all'>('active');
   const [termFilter, setTermFilter] = useState(searchParams.get('term') ?? '');
   const [cohortSubjectFilter, setCohortSubjectFilter] = useState('');
   const [subjectFilter, setSubjectFilter] = useState('');
@@ -287,13 +289,14 @@ export function SchemesPage() {
     ).sort((left, right) => left.name.localeCompare(right.name));
   }, [assignedCohortSubjectOptions, cohorts, effectiveMyTeachingMode]);
   const schemeFilters = useMemo(() => ({
+    usage: usageFilter,
     term: selectedTermId ?? undefined,
     cohort_subject: toOptionalNumber(cohortSubjectFilter),
     subject: cohortSubjectFilter ? undefined : toOptionalNumber(subjectFilter),
     teacher: effectiveMyTeachingMode
       ? user?.id
       : selectedInstructorId,
-  }), [cohortSubjectFilter, effectiveMyTeachingMode, selectedInstructorId, selectedTermId, subjectFilter, user?.id]);
+  }), [cohortSubjectFilter, effectiveMyTeachingMode, selectedInstructorId, selectedTermId, subjectFilter, user?.id, usageFilter]);
   const { schemes, loading, error, downloadSchemeDocx } = useSchemes(
     schemeFilters,
     { enabled: !institutionComplianceMode && !termsLoading && selectedTermId !== null },
@@ -487,6 +490,11 @@ export function SchemesPage() {
   );
 
   const handleDownloadDocx = async (schemeId: number) => {
+    const plan = schemes.find((row) => row.id === schemeId);
+    if (!selectSchemeApplication(plan ?? null, null, false)) {
+      router.push(`/schemes/${schemeId}`);
+      return;
+    }
     try {
       setActionError(null);
       setDownloadingId(schemeId);
@@ -628,6 +636,12 @@ export function SchemesPage() {
             label="Search"
           />
           <Select
+              label="Class use"
+              value={usageFilter}
+              onChange={(event) => setUsageFilter(event.target.value as 'active' | 'unused' | 'all')}
+              options={[{ value: 'active', label: 'Active teaching plans' }, { value: 'unused', label: 'Not currently used by any class' }, { value: 'all', label: 'All retained plans' }]}
+            />
+            <Select
             label="Term"
             value={selectedTermId ? String(selectedTermId) : ''}
             onChange={(event) => handleTermFilterChange(event.target.value)}

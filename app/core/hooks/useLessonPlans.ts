@@ -250,7 +250,12 @@ export const useLessonPlans = (
 
     const updateLessonPlan = async (id: number, payload: LessonPlanUpdatePayload): Promise<LessonPlan> => {
         try {
-            const updated = await lessonPlanAPI.update(id, payload);
+            const current = lessonPlans.find((plan) => plan.id === id);
+            if (!current) throw new Error('Refresh this lesson plan before editing it.');
+            const updated = await lessonPlanAPI.update(id, {
+                ...payload, operation_id: crypto.randomUUID(),
+                expected_revision: current.content_revision,
+            });
             setLessonPlans((prev) => replaceLessonPlan(prev, updated));
             return updated;
         } catch (err) {
@@ -371,6 +376,13 @@ export const useLessonPlanDetail = (
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [errorStatus, setErrorStatus] = useState<number | null>(null);
+    const protectedEdit = useProtectedCommand<
+        LessonPlanUpdatePayload & { operation_id: string; expected_revision: number },
+        LessonPlan
+    >({
+        domain: 'lesson-plan-edit', recordId: lessonPlanId,
+        execute: (content) => lessonPlanAPI.update(lessonPlanId!, content),
+    });
 
     const fetchLessonPlan = useCallback(async () => {
         const sequence = ++requestSequence.current;
@@ -415,8 +427,13 @@ export const useLessonPlanDetail = (
         }
 
         try {
-            const updated = await lessonPlanAPI.update(lessonPlanId, payload);
-            setLessonPlan(updated);
+            if (!lessonPlan) throw new Error('Refresh this lesson plan before editing it.');
+            const updated = await protectedEdit.submit((operationId) => ({
+                ...payload, operation_id: operationId,
+                expected_revision: lessonPlan.content_revision,
+            }));
+            if (updated.mutation?.response_is_current) setLessonPlan(updated);
+            else await fetchLessonPlan();
             emitLessonPlanDataChanged();
             return updated;
         } catch (err) {
@@ -550,6 +567,15 @@ export const useLessonPlanDetail = (
         errorStatus,
         refetch: fetchLessonPlan,
         updateLessonPlan,
+        hasPendingEdit: protectedEdit.hasPendingOperation,
+        editDraftRows: protectedEdit.draftRows,
+        setEditDraftField: protectedEdit.setDraftField,
+        clearEditDraftField: protectedEdit.clearDraftField,
+        recoverPendingEdit: async () => {
+            const result = await protectedEdit.resolvePendingOperation();
+            if (result) await fetchLessonPlan();
+            return result;
+        },
         deleteLessonPlan,
         markReviewed,
         markUsed,

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useAuth } from '@/app/context/AuthContext';
 import { institutionalRevenueAPI } from '@/app/core/api/institutionalRevenue';
 import { resolveErrorMessage } from '@/app/core/types/errors';
 import type { ApiError } from '@/app/core/types/errors';
@@ -187,6 +188,7 @@ export function useTeacherContributionStatement(statementId: string | null) {
 }
 
 export function useSchemeEntryOptions(cohortSubject?: number | null, term?: number | null) {
+  const { workspaceGeneration } = useAuth();
   const [options, setOptions] = useState<SchemeEntryOption[]>([]);
   const [loading, setLoading] = useState(false);
 
@@ -197,6 +199,7 @@ export function useSchemeEntryOptions(cohortSubject?: number | null, term?: numb
       return;
     }
     let cancelled = false;
+    setOptions([]);
     setLoading(true);
     institutionalRevenueAPI.listSchemeEntryOptions({ cohort_subject: cohortSubject, term })
       .then((items) => {
@@ -211,7 +214,7 @@ export function useSchemeEntryOptions(cohortSubject?: number | null, term?: numb
     return () => {
       cancelled = true;
     };
-  }, [cohortSubject, term]);
+  }, [cohortSubject, term, workspaceGeneration]);
 
   return { options, loading };
 }

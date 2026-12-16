@@ -77,6 +77,21 @@ describe('scheme application API', () => {
 
     expect(deleteRequest).toHaveBeenCalledWith('/schemes/4/applications/9/');
   });
+
+  it('carries explicit historical application context into the download request', async () => {
+    get.mockResolvedValue({ data: new Blob(['plan']), headers: {} });
+    await schemesAPI.downloadSchemeDocx(4, { application_id: 9, application_mode: 'historical' });
+    expect(get).toHaveBeenCalledWith('/schemes/4/export-docx/', {
+      responseType: 'blob', params: { application_id: 9, application_mode: 'historical' },
+    });
+  });
+
+  it('keeps shared-plan deletion separate from application removal', async () => {
+    deleteRequest.mockResolvedValue({});
+    const payload = { operation_id: 'delete-shared', expected_revision: 0, action: 'delete' as const };
+    await schemesAPI.lifecycle(4, payload);
+    expect(deleteRequest).toHaveBeenCalledWith('/schemes/4/', { data: payload });
+  });
 });
 
 it('sends revision and operation identity with explicit lifecycle scope', async () => {

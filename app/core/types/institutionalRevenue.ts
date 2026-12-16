@@ -161,6 +161,7 @@ export interface TeacherContributionStatement {
 }
 
 export interface SchemeEntryOption {
+  scheme_application?: number | null;
   id: number;
   label: string;
   scheme: number;

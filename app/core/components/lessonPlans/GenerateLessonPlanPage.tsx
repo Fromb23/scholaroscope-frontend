@@ -122,6 +122,7 @@ export function GenerateLessonPlanPage() {
         id: number;
         cohortSubjectId: number;
         termId: number;
+        contentRevision: number;
     } | null>(null);
     const requestedCohortSubjectId = entryId ? (entryContext.data ? String(entryContext.data.cohort_subject) : null) : searchParams.get('cohort_subject');
     const safeReturnTo = useMemo(() => {
@@ -355,7 +356,7 @@ export function GenerateLessonPlanPage() {
                 router.replace(`/lesson-plans/${existing.id}?returnTo=${encodeURIComponent(safeReturnTo ?? '/schemes')}`);
                 return;
             }
-            setDraftLessonPlan({ id: existing.id, cohortSubjectId: existing.cohort_subject!, termId: existing.term! });
+            setDraftLessonPlan({ id: existing.id, cohortSubjectId: existing.cohort_subject!, termId: existing.term!, contentRevision: existing.content_revision });
             if (existing.preparation?.next_action === 'RETRY') setSubmittingError(resolveErrorMessage(new Error(String(existing.preparation.error?.detail ?? 'Generation failed. Retry generation.')), 'Generation failed. Retry generation.'));
             if (entryPrefillIdentity.current !== preparationIdentity && !preparationDraft.hasDraft) {
                 setTitle(existing.title);
@@ -466,13 +467,18 @@ export function GenerateLessonPlanPage() {
             if (existing.preparation?.next_action !== 'CONTINUE') return existing;
             try {
                 const updatePayload: LessonPlanUpdatePayload = {
+                    operation_id: crypto.randomUUID(),
+                    expected_revision: draftLessonPlan.contentRevision,
                     title: payload.title,
                     theme: payload.theme,
                     outcome_capture_mode: payload.outcome_capture_mode,
                     curriculum_scope: payload.curriculum_scope,
                     reference_pages: payload.reference_pages,
                 };
-                return await lessonPlanAPI.update(draftLessonPlan.id, updatePayload);
+                const updated = await lessonPlanAPI.update(draftLessonPlan.id, updatePayload);
+                setDraftLessonPlan((current) => current?.id === updated.id
+                    ? { ...current, contentRevision: updated.content_revision } : current);
+                return updated;
             } catch (err) {
                 throw err;
             }
@@ -494,6 +500,7 @@ export function GenerateLessonPlanPage() {
             id: lessonPlan.id,
             cohortSubjectId: payload.cohort_subject,
             termId: payload.term,
+            contentRevision: lessonPlan.content_revision,
         });
         return lessonPlan;
     };
@@ -715,7 +722,7 @@ export function GenerateLessonPlanPage() {
         return <Card><p>Confirm the pending lesson preparation before starting another.</p>
             <Button type="button" onClick={() => void entryCommand.resolvePendingOperation().then((plan) => {
                 if (plan) {
-                    setDraftLessonPlan({ id: plan.id, cohortSubjectId: plan.cohort_subject!, termId: plan.term! });
+                    setDraftLessonPlan({ id: plan.id, cohortSubjectId: plan.cohort_subject!, termId: plan.term!, contentRevision: plan.content_revision });
                     if (entryId) void entryContext.refetch(); else void preparationEntries.refetch();
                 }
             }).catch((error) => { setSubmittingError(resolveErrorMessage(error, 'Preparation could not be confirmed.')); if (entryId) void entryContext.refetch(); else void preparationEntries.refetch(); })}>Confirm preparation</Button>

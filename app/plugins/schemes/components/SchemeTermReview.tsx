@@ -23,7 +23,7 @@ export function SchemeTermReview({ scheme, application }: { scheme: number; appl
   const search = useSearchParams();
   const state = search.get('review_state') ?? 'all';
   const page = Math.max(1, Number(search.get('review_page')) || 1);
-  const query = useSchemeReviews({ scheme, application, state, page });
+  const query = useSchemeReviews({ scheme, application, state, page, historical: search.get('application_mode') === 'historical' });
   const data = query.data && 'records' in query.data ? query.data : undefined;
   const returnTo = `${path}?${search}`;
   const navigate = (state: string, page: number) => {

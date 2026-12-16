@@ -183,6 +183,7 @@ export interface SchemeWeek {
 }
 
 export interface SchemeOfWork {
+    usage_state?: 'ACTIVE' | 'UNUSED' | 'ACTIVE_NOT_VISIBLE';
     archived_at?: string | null;
     deleted_at?: string | null;
     lifecycle?: Partial<Record<'remove_application' | 'delete' | 'archive', { allowed: boolean; blocked_reason: string | null }>> | null;
@@ -323,6 +324,7 @@ export interface InstructorSchemeDrilldown {
 }
 
 export interface SchemeListQueryParams {
+    usage?: 'active' | 'unused' | 'all';
     scope?: OperationalScope;
     term?: number | string;
     teacher?: number | string;

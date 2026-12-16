@@ -21,6 +21,7 @@ export type ClassroomDraftDomain =
   | 'project-observation'
   | 'lesson-reflection'
   | 'lesson-follow-up-selections'
+  | 'lesson-plan-edit'
   | 'cbc-evidence'
   | 'cbc-practical-upload'
   | 'cbc-follow-up'
@@ -44,7 +45,7 @@ export interface ClassroomDraftScope {
   recordId: number | string;
 }
 
-interface DraftFieldChange {
+export interface DraftFieldChange {
   base: unknown;
   local: unknown;
   server?: unknown;
@@ -154,6 +155,7 @@ function isClassroomDraftScope(value: unknown): value is ClassroomDraftScope {
       || scope.domain === 'project-observation'
       || scope.domain === 'lesson-reflection'
       || scope.domain === 'lesson-follow-up-selections'
+      || scope.domain === 'lesson-plan-edit'
       || scope.domain === 'cbc-evidence'
       || scope.domain === 'cbc-practical-upload'
       || scope.domain === 'cbc-follow-up'

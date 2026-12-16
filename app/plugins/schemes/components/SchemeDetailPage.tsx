@@ -1,6 +1,7 @@
 'use client';
 
 import { selectedSchemeWeek } from '@/app/plugins/schemes/lib/weekNavigation';
+import { selectSchemeApplication } from '@/app/plugins/schemes/lib/applicationContext';
 import { SchemeTermReview } from './SchemeTermReview';
 import { resolveErrorMessage } from '@/app/core/errors';
 
@@ -294,7 +295,7 @@ export function SchemeDetailPage() {
     updateWeek,
     updateEntry,
     downloadSchemeDocx,
-  } = useSchemeDetail(schemeId, searchParams.get('application'));
+  } = useSchemeDetail(schemeId, searchParams.get('application') ?? searchParams.get('application_id'), searchParams.get('application_mode') === 'historical' ? 'historical' : 'active');
 
   const lifecycleCommand = useSchemeLifecycle(schemeId);
   const teaching = useSchemeTeachingDetails(
@@ -331,10 +332,7 @@ export function SchemeDetailPage() {
         return;
       explainedSharedSuggestions.current = true;
     }
-    const applications = (scheme.applications ?? []).filter((row) => row.status === 'ACTIVE');
-    const application =
-      applications.find((row) => String(row.id) === searchParams.get('application'))?.id ??
-      (applications.length === 1 ? applications[0].id : undefined);
+    const application = selectSchemeApplication(scheme, searchParams.get('application') ?? searchParams.get('application_id'), searchParams.get('application_mode') === 'historical')?.id;
     void teaching.generate(
       { ...scope, ...(application ? { application_id: application } : {}) },
       scheme.revision,
@@ -498,7 +496,10 @@ export function SchemeDetailPage() {
     [weeks],
   );
 
-  const readOnly = Boolean(
+  const historicalContext = searchParams.get('application_mode') === 'historical';
+  const selectedApplication = selectSchemeApplication(scheme, searchParams.get('application') ?? searchParams.get('application_id'), historicalContext);
+  const selectedClass = selectedApplication?.cohort_subject;
+  const readOnly = historicalContext || Boolean(
     scheme?.is_historical || scheme?.approved_revision != null || scheme?.can_edit === false,
   );
   const isTitleDirty = Boolean(scheme && titleDraft.trim() !== scheme.title.trim());
@@ -677,10 +678,6 @@ export function SchemeDetailPage() {
   }
 
   const activeApplications = (scheme.applications ?? []).filter((item) => item.status === 'ACTIVE');
-  const selectedApplication =
-    scheme.applications.find((item) => String(item.id) === searchParams.get('application')) ??
-    (scheme.applications.length === 1 ? scheme.applications[0] : undefined);
-  const selectedClass = selectedApplication?.cohort_subject ?? scheme.cohort_subject;
   const visibleApplications = selectedApplication ? [selectedApplication] : [];
   const openApplicationPicker = () => {
     setSelectedCompatibleIds([]);
@@ -705,7 +702,7 @@ export function SchemeDetailPage() {
   };
 
   const filteredLessonPlansHref =
-    scheme.cohort_subject && scheme.term
+    selectedClass && !historicalContext && scheme.term
       ? `/lesson-plans?${new URLSearchParams({
           cohort_subject: String(selectedClass),
           term: String(scheme.term),
@@ -841,8 +838,8 @@ export function SchemeDetailPage() {
                 ...(['remove_application', 'delete', 'archive'] as const).map((action) => {
                   const capability = scheme.lifecycle?.[action];
                   return {
-                    label: (action === 'remove_application' ? 'Remove from this class' : action === 'delete' ? 'Delete scheme' : 'Archive scheme') + (capability?.blocked_reason ? `: ${capability.blocked_reason}` : ''),
-                    disabled: !capability?.allowed || lifecycleCommand.hasPendingOperation,
+                    label: (action === 'remove_application' ? 'Remove from this class' : action === 'delete' ? 'Delete shared plan' : 'Archive scheme') + (capability?.blocked_reason ? `: ${capability.blocked_reason}` : ''),
+                    disabled: !capability?.allowed || lifecycleCommand.hasPendingOperation || (action === 'remove_application' && (historicalContext || !selectedApplication)),
                     onSelect: () => {
                       const message = action === 'remove_application'
                         ? 'Remove this scheme from the selected class? Preparations, sessions, reflections and evidence remain retained. Other classes keep their scheme.'
@@ -879,43 +876,44 @@ export function SchemeDetailPage() {
                   : []),
                 {
                   label: downloadingDocx ? 'Downloading...' : 'Download Word document',
-                  disabled: downloadingDocx,
+                  disabled: downloadingDocx || !selectedApplication,
                   onSelect: () => void handleDownloadDocx(),
                 },
                 ...(!readOnly
                   ? [
                       {
-                        label: 'Use with another class',
+                        label: 'Use for another class',
                         onSelect: () => void openApplicationPicker(),
                       },
                       { label: 'Edit title', onSelect: () => setTitleEditorOpen(true) },
                     ]
                   : []),
-                {
-                  label: 'Create independent copy',
-                  href: `/schemes/new?${new URLSearchParams({ cohort_subject: String(selectedApplication?.cohort_subject ?? scheme.cohort_subject), returnTo: currentReturnTo })}`,
-                },
               ]}
             />
           </div>
         </div>
 
-        {scheme.applications.length > 1 || applicationPickerOpen ? (
+        <p className="text-sm theme-subtle">{scheme.usage_state === 'UNUSED' ? 'Not currently used by any class' : scheme.usage_state === 'ACTIVE_NOT_VISIBLE' ? 'No active class applications are visible to you' : historicalContext ? 'Historical class application context' : !selectedApplication ? 'Inspecting shared content. Select a class for preparation or export.' : ''}</p>
+        {scheme.applications.length > 0 || applicationPickerOpen ? (
           <div className="min-w-0 space-y-2 sm:max-w-lg">
-            {scheme.applications.length > 1 ? (
+            {scheme.applications.length > 0 ? (
               <Select
                 label="Class"
-                value={String(selectedApplication?.id ?? '')}
+                value={selectedApplication ? `${historicalContext ? 'historical:' : ''}${selectedApplication.id}` : ''}
                 options={[
                   { value: '', label: 'Choose a class' },
-                    ...scheme.applications.map((item) => ({
-                    value: String(item.id),
-                    label: item.cohort_name,
-                  })),
+                    ...scheme.applications.flatMap((item) => [
+                      ...(item.status === 'ACTIVE' && !scheme.is_historical ? [{ value: String(item.id), label: item.cohort_name }] : []),
+                      { value: `historical:${item.id}`, label: `Historical: ${item.cohort_name} · ${item.status}` },
+                    ]),
                 ]}
                 onChange={(event) => {
                   const query = new URLSearchParams(searchParams.toString());
-                  query.set('application', event.target.value);
+                  const historical = event.target.value.startsWith('historical:');
+                  const id = historical ? event.target.value.split(':')[1] : event.target.value;
+                  query.delete('application_id');
+                  if (id) { query.set('application', id); if (historical) query.set('application_mode', 'historical'); else query.delete('application_mode'); }
+                  else { query.delete('application'); query.delete('application_mode'); }
                   router.push(`${pathname}?${query}`);
                 }}
               />

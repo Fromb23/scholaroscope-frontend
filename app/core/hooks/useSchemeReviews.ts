@@ -8,7 +8,7 @@ import { subscribeToSessionDataChanged } from '@/app/core/lib/sessionEvents';
 import { getProductCapability } from '@/app/core/lib/productCapabilities';
 
 export function useSchemeReviews(
-  input?: { scheme: number; application: number; state: string; page: number },
+  input?: { scheme: number; application: number; state: string; page: number; historical?: boolean },
   term?: number,
 ) {
   const { activeOrg, user, workspaceGeneration, activeOperatingContext, capabilities } = useAuth();
@@ -35,7 +35,7 @@ export function useSchemeReviews(
     ],
     queryFn: ({ signal }) =>
       input
-        ? schemesAPI.getTermReview(input.scheme, input.application, input.state, input.page, signal)
+        ? schemesAPI.getTermReview(input.scheme, input.application, input.state, input.page, signal, input.historical)
         : schemesAPI.getTeacherSummary(term, signal),
     enabled,
     refetchOnMount: 'always',

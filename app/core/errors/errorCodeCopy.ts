@@ -10,6 +10,22 @@ interface ErrorCodeCopyEntry {
 }
 
 const ERROR_CODE_COPY: Record<string, ErrorCodeCopyEntry> = {
+  scheme_application_required: {
+    kind: 'validation', title: 'Choose a class application',
+    message: 'Select an active class application before downloading. For retained teaching history, choose an explicit historical context.',
+  },
+  scheme_application_unavailable: {
+    kind: 'permission', title: 'Class application unavailable',
+    message: 'This application is unavailable in the selected view. Refresh the plan and choose an authorized active or historical application.',
+  },
+  scheme_application_remove_blocked: {
+    kind: 'validation', title: 'Class application must be retained',
+    message: 'This application cannot be removed in its current state. Review its removal reason on the plan; lesson preparation, sessions and completed-term history must be retained.',
+  },
+  scheme_delete_blocked: {
+    kind: 'validation', title: 'Shared plan must be retained',
+    message: 'This shared plan still has class applications or protected teaching history. Review the deletion reason on the plan before continuing.',
+  },
   scheme_application_exists: {
     kind: 'conflict',
     title: 'Scheme already exists',

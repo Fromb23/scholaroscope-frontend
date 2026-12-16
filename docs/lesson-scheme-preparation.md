@@ -817,3 +817,15 @@ Capacity validation: 35 focused mounted/summary/review/detail tests and scoped
 ESLint pass. Boundary, thin-page and loading checks pass. Full architecture
 stops at the existing error-copy/expired-baseline violations. Separate TypeScript
 reports the existing CBC reference-editor test context cast. Production build completed successfully after the review-preview refinement. No authenticated browser/mobile visual verification is claimed.
+
+## Lifecycle branch merge verification (2026-12-16)
+
+The merge of remote main into `feat/scheme-application-lifecycle` passes
+TypeScript and the production build. The full frontend suite passes 1,655 tests;
+two session-overview tests fail on missing router context, with their tests,
+component and academic-options hook unchanged from the merged main. All 16
+focused scheme API, session-form and scheme-detail checks pass.
+Full lint reports 180 errors; sampled failing AuthContext, subject catalogue and
+CreateSchemePage files match main. The aggregate architecture command stops on
+existing error-copy findings and exceptions expired on 2026-10-31. These checks
+were run without bypassing or extending their baselines.

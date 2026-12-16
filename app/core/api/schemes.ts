@@ -24,18 +24,20 @@ import type {
 
 import type { Term } from '@/app/core/types/academic';
 
-const SCHEMES_BASE_PATH = '/schemes';
+export const SCHEMES_BASE_PATH = '/schemes';
+
+export interface SchemeApplicationContext { application_id?: number; application_mode?: 'active' | 'historical'; }
 
 async function downloadSchemeFile(
   id: number,
   endpoint: string,
   fallbackFileName: string,
-  application?: number | string | null,
+  application?: number | string | null | SchemeApplicationContext,
 ): Promise<SchemeExportResponse> {
   try {
     const response = await apiClient.get<Blob>(`${SCHEMES_BASE_PATH}/${id}/${endpoint}`, {
       responseType: 'blob',
-      params: application ? { application } : undefined,
+      params: typeof application === 'object' ? application : application ? { application } : undefined,
     });
     const fileName = getDownloadFileName(response.headers['content-disposition'], fallbackFileName);
 
@@ -51,8 +53,8 @@ async function downloadSchemeFile(
 export const schemesAPI = {
   getTeacherSummary: async (term?: number, signal?: AbortSignal): Promise<{results: import('@/app/core/types/schemes').SchemeReviewSummary[]; count: number; historical_only: boolean}> =>
     (await apiClient.get(`${SCHEMES_BASE_PATH}/teacher-summary/`, { params: withOperationalScope(term ? {term} : {}), signal })).data,
-  getTermReview: async (id: number, application: number, state: string, page: number, signal?: AbortSignal): Promise<import('@/app/core/types/schemes').SchemeTermReview> =>
-    (await apiClient.get(`${SCHEMES_BASE_PATH}/${id}/term-review/`, {params: {application, state, page, scope: 'all'}, signal})).data,
+  getTermReview: async (id: number, application: number, state: string, page: number, signal?: AbortSignal, historical = false): Promise<import('@/app/core/types/schemes').SchemeTermReview> =>
+    (await apiClient.get(`${SCHEMES_BASE_PATH}/${id}/term-review/`, {params: {application, state, page, scope: 'all', ...(historical ? { application_mode: 'historical' } : {})}, signal})).data,
   lifecycle: async (id: number, payload: import('@/app/core/types/schemes').SchemeCommand & {
     action: 'remove_application' | 'delete' | 'archive'; application?: number;
   }): Promise<{ id: number; revision: number; action: string }> => {
@@ -131,8 +133,8 @@ export const schemesAPI = {
   getVersions: async (id: number): Promise<Array<{ revision: number; snapshot: SchemeOfWork }>> => {
     return (await apiClient.get<Array<{ revision: number; snapshot: SchemeOfWork }>>(`${SCHEMES_BASE_PATH}/${id}/versions/`)).data;
   },
-  getScheme: async (id: number, application?: string | null): Promise<SchemeOfWork> => {
-    const response = await apiClient.get<SchemeOfWork>(`${SCHEMES_BASE_PATH}/${id}/`, { params: { scope: 'all', ...(application ? { application } : {}) } });
+  getScheme: async (id: number, application?: string | null, mode?: 'active' | 'historical'): Promise<SchemeOfWork> => {
+    const response = await apiClient.get<SchemeOfWork>(`${SCHEMES_BASE_PATH}/${id}/`, { params: { scope: 'all', ...(application ? { application } : {}), ...(mode === 'historical' ? { application_mode: mode } : {}) } });
     return response.data;
   },
 
@@ -201,20 +203,20 @@ export const schemesAPI = {
     return response.data;
   },
 
-  downloadSchemeDocx: async (id: number, application?: number | string | null): Promise<SchemeExportResponse> => {
+  downloadSchemeDocx: async (id: number, application?: number | string | null | SchemeApplicationContext): Promise<SchemeExportResponse> => {
     return downloadSchemeFile(id, 'export-docx/', `scheme-of-work-${id}.docx`, application);
   },
 
-  downloadScheme: async (id: number, application?: number | string | null): Promise<SchemeExportResponse> => {
+  downloadScheme: async (id: number, application?: number | string | null | SchemeApplicationContext): Promise<SchemeExportResponse> => {
     return schemesAPI.downloadSchemeDocx(id, application);
   },
 
-  triggerSchemeDocxDownload: async (id: number, application?: number | string | null): Promise<void> => {
+  triggerSchemeDocxDownload: async (id: number, application?: number | string | null | SchemeApplicationContext): Promise<void> => {
     const file = await schemesAPI.downloadSchemeDocx(id, application);
     downloadBlob(file.blob, file.fileName);
   },
 
-  triggerSchemeDownload: async (id: number, application?: number | string | null): Promise<void> => {
+  triggerSchemeDownload: async (id: number, application?: number | string | null | SchemeApplicationContext): Promise<void> => {
     await schemesAPI.triggerSchemeDocxDownload(id, application);
   },
 

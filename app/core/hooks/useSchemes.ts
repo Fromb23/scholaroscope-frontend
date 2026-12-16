@@ -50,13 +50,18 @@ export function useSchemes(
   params?: SchemeListQueryParams,
   options: { enabled?: boolean } = {},
 ) {
+  const { activeOrg, user, workspaceGeneration } = useAuth();
+  const requestSequence = useRef(0);
   const enabled = options.enabled ?? true;
   const [schemes, setSchemes] = useState<SchemeOfWork[]>([]);
   const [loading, setLoading] = useState(enabled);
   const [error, setError] = useState<string | null>(null);
 
   const fetchSchemes = useCallback(async () => {
-    if (!enabled) {
+    const authority = captureWorkspaceAuthority(activeOrg?.id);
+    const sequence = ++requestSequence.current;
+    const current = () => isWorkspaceAuthorityCurrent(authority) && sequence === requestSequence.current;
+    if (!enabled || !user?.id || !activeOrg?.id) {
       setSchemes([]);
       setLoading(false);
       setError(null);
@@ -66,19 +71,22 @@ export function useSchemes(
     try {
       setLoading(true);
       const data = await schemesAPI.listSchemes(withOperationalScope(params));
+      if (!current()) return;
       setSchemes(unwrapSchemes(data));
       setError(null);
     } catch (err) {
+      if (!current()) return;
       setSchemes([]);
       setError(getSchemeListMessage(err as ApiError));
     } finally {
-      setLoading(false);
+      if (current()) setLoading(false);
     }
-  }, [enabled, params]);
+  }, [enabled, params, activeOrg?.id, user?.id]);
 
   useEffect(() => {
+    setSchemes([]);
     void fetchSchemes();
-  }, [fetchSchemes]);
+  }, [fetchSchemes, workspaceGeneration]);
 
   const downloadSchemeDocx = async (id: number): Promise<void> => {
     try {
@@ -193,10 +201,10 @@ export function useSchemeSubjectStrands(cohortSubjectId: number | null) {
   return { strands: query.data ?? [], loading: query.isLoading, error: query.error ? getSchemeDetailMessage(query.error as ApiError) : null, refetch: query.refetch };
 }
 
-export function useSchemeDetail(schemeId: number | null, application?: string | null) {
+export function useSchemeDetail(schemeId: number | null, application?: string | null, mode: 'active' | 'historical' = 'active') {
   const { workspaceGeneration, activeOrg, user } = useAuth();
   const requestSequence = useRef(0);
-  const [loadedApplication, setLoadedApplication] = useState(application);
+  const [loadedApplication, setLoadedApplication] = useState([mode, application].join(':'));
   const [loadedGeneration, setLoadedGeneration] = useState(workspaceGeneration);
   const command = useProtectedCommand<{
     operation_id: string; expected_revision: number; kind: 'scheme' | 'week' | 'entry'; targetId: number;
@@ -228,11 +236,11 @@ export function useSchemeDetail(schemeId: number | null, application?: string | 
     try {
       setLoading(true);
       const [schemeData, weekData] = await Promise.all([
-        schemesAPI.getScheme(schemeId, application),
+        schemesAPI.getScheme(schemeId, application, mode),
         schemesAPI.getSchemeWeeks(schemeId),
       ]);
       if (!isWorkspaceAuthorityCurrent(authority) || sequence !== requestSequence.current) return;
-      setLoadedApplication(application);
+      setLoadedApplication([mode, application].join(':'));
       setLoadedGeneration(workspaceGeneration);
       setScheme(schemeData);
       setWeeks(weekData);
@@ -241,13 +249,13 @@ export function useSchemeDetail(schemeId: number | null, application?: string | 
       if (!isWorkspaceAuthorityCurrent(authority) || sequence !== requestSequence.current) return;
       setScheme(null);
       setWeeks([]);
-      setLoadedApplication(application);
+      setLoadedApplication([mode, application].join(':'));
       setLoadedGeneration(workspaceGeneration);
       setError(getSchemeDetailMessage(err as ApiError));
     } finally {
       if (isWorkspaceAuthorityCurrent(authority) && sequence === requestSequence.current) setLoading(false);
     }
-  }, [schemeId, application, workspaceGeneration, activeOrg?.id, user?.id]);
+  }, [schemeId, application, mode, workspaceGeneration, activeOrg?.id, user?.id]);
 
   useEffect(() => {
     setScheme(null);
@@ -328,7 +336,7 @@ export function useSchemeDetail(schemeId: number | null, application?: string | 
     }
 
     try {
-      await schemesAPI.triggerSchemeDocxDownload(schemeId, application ?? scheme?.applications?.find((row) => row.is_origin)?.id);
+      await schemesAPI.triggerSchemeDocxDownload(schemeId, { application_id: application ? Number(application) : undefined, application_mode: mode });
     } catch (err) {
       throw new Error(
         resolveErrorMessage(err as ApiError, 'Could not download the scheme of work.'),
@@ -337,9 +345,9 @@ export function useSchemeDetail(schemeId: number | null, application?: string | 
   };
 
   return {
-    scheme: loadedGeneration === workspaceGeneration && loadedApplication === application && scheme?.id === schemeId ? scheme : null,
+    scheme: loadedGeneration === workspaceGeneration && loadedApplication === [mode, application].join(':') && scheme?.id === schemeId ? scheme : null,
     weeks: loadedGeneration === workspaceGeneration ? weeks : [],
-    loading: loadedGeneration !== workspaceGeneration || loadedApplication !== application || loading,
+    loading: loadedGeneration !== workspaceGeneration || loadedApplication !== [mode, application].join(':') || loading,
     error,
     refetch: fetchScheme,
     updateScheme,
