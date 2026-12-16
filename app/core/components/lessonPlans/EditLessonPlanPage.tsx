@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useState } from 'react';
 import { useParams } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
 import { Button } from '@/app/components/ui/Button';
@@ -12,6 +13,9 @@ import {
     useLessonPlanCurriculumContext,
     useLessonPlanDetail,
 } from '@/app/core/hooks/useLessonPlans';
+import type { DraftFieldChange } from '@/app/core/drafts/classroomDraft';
+
+const EMPTY_DRAFT_FIELDS: Record<string, DraftFieldChange> = {};
 
 function getLessonPlanId(params: ReturnType<typeof useParams>): number | null {
     const rawId = params.id;
@@ -22,9 +26,16 @@ function getLessonPlanId(params: ReturnType<typeof useParams>): number | null {
 }
 
 export default function Page() {
+    const [recoveryError, setRecoveryError] = useState<string | null>(null);
     const params = useParams();
     const lessonPlanId = getLessonPlanId(params);
-    const { lessonPlan, loading, error, refetch, updateLessonPlan } = useLessonPlanDetail(lessonPlanId);
+    const { lessonPlan, loading, error, refetch, updateLessonPlan, hasPendingEdit, recoverPendingEdit, editDraftRows, setEditDraftField, clearEditDraftField } = useLessonPlanDetail(lessonPlanId);
+    const retryPreviousSave = () => {
+        setRecoveryError(null);
+        void recoverPendingEdit().catch((failure: unknown) => {
+            setRecoveryError(failure instanceof Error ? failure.message : 'The previous save could not be resolved.');
+        });
+    };
     const {
         curriculumContext,
         loading: curriculumLoading,
@@ -80,6 +91,12 @@ export default function Page() {
                         ? 'Review this generated lesson plan before editing it.'
                         : 'This lesson plan cannot be edited in its current lifecycle state.'}
                 </div>
+                {hasPendingEdit ? (
+                    <Button type="button" onClick={retryPreviousSave}>
+                        Retry previous save
+                    </Button>
+                ) : null}
+                {recoveryError ? <p className="text-sm text-red-700" role="alert">{recoveryError}</p> : null}
             </div>
         );
     }
@@ -102,9 +119,22 @@ export default function Page() {
                 </div>
             </div>
 
+            {hasPendingEdit ? (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                    <p>A previous save has an uncertain result. Resolve that exact save before submitting changed content.</p>
+                    <Button type="button" size="sm" onClick={retryPreviousSave}>
+                        Retry previous save
+                    </Button>
+                </div>
+            ) : null}
+            {recoveryError ? <p className="text-sm text-red-700" role="alert">{recoveryError}</p> : null}
+
             <LessonPlanForm
                 lessonPlan={lessonPlan}
                 onSubmit={updateLessonPlan}
+                draftFields={editDraftRows.plan ?? EMPTY_DRAFT_FIELDS}
+                onDraftFieldChange={setEditDraftField}
+                onClearDraftField={clearEditDraftField}
                 curriculumContext={curriculumContext}
                 curriculumContextError={curriculumError}
             />

@@ -1,5 +1,20 @@
 # Classroom draft protection
 
+## Phase 3 lesson-plan edit slice
+
+The lesson-plan edit form stores dirty scalar sections, list sections and the
+reference-page input in the existing actor/organization/plan draft scope.
+Each deliberate save persists an immutable `operation_id`, exact content and
+`content_revision` before transmission. A lost response leaves explicit retry
+available even if the current form is invalid or the plan has become read-only.
+Acknowledgment removes only the submitted field snapshot; later edits remain
+local. Historical receipt responses trigger a live detail refresh. A changed
+server field retains the local value and blocks another save until the teacher
+reviews it; reference pages are treated as one field. The draft store's existing
+50-draft account limit applies, and no generated binary or full API response is
+stored. This slice does not yet cover creation, generation acceptance, scheme
+editing or lifecycle command drafts.
+
 CBC policy copies in the term setup screen persist one exact command per actor,
 organization and destination term. Reuse and apply-to-scope carry the source
 policy revision and a unique operation ID. An uncertain response leaves the

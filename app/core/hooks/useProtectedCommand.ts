@@ -109,6 +109,7 @@ export function useProtectedCommand<
       assertCurrentAuthority();
       const result = await execute(exact);
       assertCurrentAuthority();
+      protection.acknowledge(submittedDraft);
       clearPending(exact.operation_id);
       return result;
     } catch (error) {
@@ -128,6 +129,22 @@ export function useProtectedCommand<
     ) ?? null,
     hasPendingOperation: Boolean(pending),
     pendingOperation: pending ?? null,
+    draftRows: protection.payload.rows,
+    setDraftField: (row: string, field: string, base: unknown, local: unknown) => {
+      protection.updatePayload((current) => {
+        const fields = { ...(current.rows[row] ?? {}) };
+        if (JSON.stringify(base) === JSON.stringify(local)) delete fields[field];
+        else fields[field] = { base: field in fields ? fields[field].base : base, local };
+        return { ...current, rows: { ...current.rows, [row]: fields } };
+      });
+    },
+    clearDraftField: (row: string, field: string) => {
+      protection.updatePayload((current) => {
+        const fields = { ...(current.rows[row] ?? {}) };
+        delete fields[field];
+        return { ...current, rows: { ...current.rows, [row]: fields } };
+      });
+    },
     resolvePendingOperation: () => pending
       ? submit(() => pending)
       : Promise.resolve(null),

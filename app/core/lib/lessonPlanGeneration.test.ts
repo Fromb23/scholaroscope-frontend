@@ -11,6 +11,7 @@ import type { LessonPlan } from '@/app/core/types/lessonPlans';
 function lessonPlan(overrides: Partial<LessonPlan> = {}): LessonPlan {
   return {
     id: 1,
+    content_revision: 0,
     organization: 1,
     session: null,
     session_title: null,

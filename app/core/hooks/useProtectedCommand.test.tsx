@@ -48,6 +48,28 @@ describe('protected command persistence', () => {
 
   afterEach(() => resetClassroomDraftStorageForTests());
 
+  it('acknowledges only submitted fields and retains edits made during a save', async () => {
+    let finish!: (value: { accepted: boolean }) => void;
+    const execute = vi.fn(() => new Promise<{ accepted: boolean }>((resolve) => { finish = resolve; }));
+    let renderer!: ReactTestRenderer;
+    await act(async () => {
+      renderer = create(createElement(Consumer, { execute }));
+      await Promise.resolve();
+    });
+    await act(async () => { latest!.setDraftField('plan', 'title', 'base', 'first'); });
+    let pending!: Promise<unknown>;
+    await act(async () => {
+      pending = latest!.submit((operationId) => ({
+        operation_id: operationId, expected_revision: 0, value: 'first',
+      }));
+      await vi.waitFor(() => expect(execute).toHaveBeenCalledTimes(1));
+    });
+    await act(async () => { latest!.setDraftField('plan', 'title', 'base', 'second'); });
+    await act(async () => { finish({ accepted: true }); await pending; });
+    expect(latest!.draftRows.plan.title.local).toBe('second');
+    await act(async () => renderer.unmount());
+  });
+
   it('sends nothing when the exact pending snapshot cannot be persisted', async () => {
     const base = createMemoryClassroomDraftStorage();
     let storageAvailable = false;

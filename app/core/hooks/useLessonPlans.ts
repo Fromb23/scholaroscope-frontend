@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useAuth } from '@/app/context/AuthContext';
 import { lessonPlanAPI } from '@/app/core/api/lessonPlans';
 import { useProtectedCommand } from '@/app/core/hooks/useProtectedCommand';
 import { emitLessonPlanDataChanged, subscribeToLessonPlanDataChanged } from '@/app/core/lib/lessonPlanEvents';
@@ -239,7 +240,12 @@ export const useLessonPlans = (
 
     const updateLessonPlan = async (id: number, payload: LessonPlanUpdatePayload): Promise<LessonPlan> => {
         try {
-            const updated = await lessonPlanAPI.update(id, payload);
+            const current = lessonPlans.find((plan) => plan.id === id);
+            if (!current) throw new Error('Refresh this lesson plan before editing it.');
+            const updated = await lessonPlanAPI.update(id, {
+                ...payload, operation_id: crypto.randomUUID(),
+                expected_revision: current.content_revision,
+            });
             setLessonPlans((prev) => replaceLessonPlan(prev, updated));
             return updated;
         } catch (err) {
@@ -354,12 +360,23 @@ export const useLessonPlanDetail = (
     lessonPlanId: number | null,
     options?: { authorityMode?: 'teaching' | 'supervision' | null },
 ) => {
+    const { workspaceGeneration } = useAuth();
+    const generationRef = useRef(workspaceGeneration);
+    generationRef.current = workspaceGeneration;
     const [lessonPlan, setLessonPlan] = useState<LessonPlan | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [errorStatus, setErrorStatus] = useState<number | null>(null);
+    const protectedEdit = useProtectedCommand<
+        LessonPlanUpdatePayload & { operation_id: string; expected_revision: number },
+        LessonPlan
+    >({
+        domain: 'lesson-plan-edit', recordId: lessonPlanId,
+        execute: (content) => lessonPlanAPI.update(lessonPlanId!, content),
+    });
 
     const fetchLessonPlan = useCallback(async () => {
+        const requestedGeneration = workspaceGeneration;
         if (!lessonPlanId) {
             setLessonPlan(null);
             setLoading(false);
@@ -371,20 +388,23 @@ export const useLessonPlanDetail = (
             const data = await lessonPlanAPI.getById(lessonPlanId, {
                 authority_mode: options?.authorityMode ?? null,
             });
+            if (generationRef.current !== requestedGeneration) return;
             setLessonPlan(data);
             setError(null);
             setErrorStatus(null);
         } catch (err) {
+            if (generationRef.current !== requestedGeneration) return;
             const apiError = err as ApiError;
             setLessonPlan(null);
             setError(getLessonPlanDetailMessage(apiError));
             setErrorStatus(getStatusCode(apiError));
         } finally {
-            setLoading(false);
+            if (generationRef.current === requestedGeneration) setLoading(false);
         }
-    }, [lessonPlanId, options?.authorityMode]);
+    }, [lessonPlanId, options?.authorityMode, workspaceGeneration]);
 
     useEffect(() => {
+        setLessonPlan(null);
         void fetchLessonPlan();
     }, [fetchLessonPlan]);
 
@@ -394,8 +414,13 @@ export const useLessonPlanDetail = (
         }
 
         try {
-            const updated = await lessonPlanAPI.update(lessonPlanId, payload);
-            setLessonPlan(updated);
+            if (!lessonPlan) throw new Error('Refresh this lesson plan before editing it.');
+            const updated = await protectedEdit.submit((operationId) => ({
+                ...payload, operation_id: operationId,
+                expected_revision: lessonPlan.content_revision,
+            }));
+            if (updated.mutation?.response_is_current) setLessonPlan(updated);
+            else await fetchLessonPlan();
             return updated;
         } catch (err) {
             throw new Error(getLessonPlanDetailMessage(err as ApiError));
@@ -528,6 +553,15 @@ export const useLessonPlanDetail = (
         errorStatus,
         refetch: fetchLessonPlan,
         updateLessonPlan,
+        hasPendingEdit: protectedEdit.hasPendingOperation,
+        editDraftRows: protectedEdit.draftRows,
+        setEditDraftField: protectedEdit.setDraftField,
+        clearEditDraftField: protectedEdit.clearDraftField,
+        recoverPendingEdit: async () => {
+            const result = await protectedEdit.resolvePendingOperation();
+            if (result) await fetchLessonPlan();
+            return result;
+        },
         deleteLessonPlan,
         markReviewed,
         markUsed,

@@ -224,6 +224,8 @@ export interface LessonPlan {
     outcome_capture_mode?: 'MANUAL_OUTCOMES' | 'AI_REFLECTION';
     curriculum_scope?: CurriculumScope | Record<string, never>;
     status: LessonPlanStatus;
+    content_revision: number;
+    mutation?: { replayed: boolean; response_is_current: boolean };
     planned_outcomes: PlannedOutcome[];
     follow_up_selections: LessonFollowUpSelection[];
     follow_up_selection_revision?: number;
@@ -310,6 +312,8 @@ export interface LessonPlanCreatePayload {
 }
 
 export interface LessonPlanUpdatePayload {
+    operation_id?: string;
+    expected_revision?: number;
     title?: string;
     theme?: string;
     outcome_capture_mode?: 'MANUAL_OUTCOMES' | 'AI_REFLECTION';

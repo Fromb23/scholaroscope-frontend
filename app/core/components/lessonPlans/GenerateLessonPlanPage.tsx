@@ -108,6 +108,7 @@ export function GenerateLessonPlanPage() {
         id: number;
         cohortSubjectId: number;
         termId: number;
+        contentRevision: number;
     } | null>(null);
     const requestedCohortSubjectId = searchParams.get('cohort_subject');
     const safeReturnTo = useMemo(() => {
@@ -342,13 +343,18 @@ export function GenerateLessonPlanPage() {
         ) {
             try {
                 const updatePayload: LessonPlanUpdatePayload = {
+                    operation_id: crypto.randomUUID(),
+                    expected_revision: draftLessonPlan.contentRevision,
                     title: payload.title,
                     theme: payload.theme,
                     outcome_capture_mode: payload.outcome_capture_mode,
                     curriculum_scope: payload.curriculum_scope,
                     reference_pages: payload.reference_pages,
                 };
-                return await lessonPlanAPI.update(draftLessonPlan.id, updatePayload);
+                const updated = await lessonPlanAPI.update(draftLessonPlan.id, updatePayload);
+                setDraftLessonPlan((current) => current?.id === updated.id
+                    ? { ...current, contentRevision: updated.content_revision } : current);
+                return updated;
             } catch (err) {
                 throw new Error(
                     resolveErrorMessage(
@@ -364,6 +370,7 @@ export function GenerateLessonPlanPage() {
             id: lessonPlan.id,
             cohortSubjectId: payload.cohort_subject,
             termId: payload.term,
+            contentRevision: lessonPlan.content_revision,
         });
         return lessonPlan;
     };
