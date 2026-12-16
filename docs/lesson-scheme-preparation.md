@@ -829,3 +829,23 @@ Full lint reports 180 errors; sampled failing AuthContext, subject catalogue and
 CreateSchemePage files match main. The aggregate architecture command stops on
 existing error-copy findings and exceptions expired on 2026-10-31. These checks
 were run without bypassing or extending their baselines.
+
+## Retained recovery checkpoint (2026-12-16)
+
+Schemes of Work exposes Currently used, Not currently used, Archived and All
+retained plans through the existing usage query. All permitted terms explicitly
+requests scope=all while retaining term/search controls. Historical terms keep
+existing read-only rules. Removal retains the shared plan and returns to its
+context-free detail. Unarchive uses the protected lifecycle adapter, receipt,
+revision and workspace fences; it restores availability without activating any
+class. Detail refetches after accepted lifecycle actions. Reapplication conflict
+shows the server explanation and authorized current-scheme navigation.
+
+Validation: typecheck, 120 focused scheme/API tests and production build pass.
+Architecture passes boundaries/pages/loading, then stops on existing error-copy
+findings and expired baselines. No gate was weakened. Backend checks and MySQL
+coverage are recorded in its owning lifecycle document. No migration is needed;
+deploy backend first. No authenticated browser verification or new mounted
+state-filter/restoration/conflict coverage was completed. Mixed create/apply
+concurrency and explicit race normalization remain incomplete; this checkpoint
+is not a claim that the entire requested recovery acceptance matrix is finished.

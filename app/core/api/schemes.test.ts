@@ -13,6 +13,13 @@ vi.mock('@/app/core/api/client', () => ({
 }));
 
 describe('scheme application API', () => {
+  it('unarchives only through the protected lifecycle endpoint', async () => {
+    const payload = { action: 'unarchive' as const, operation_id: 'restore-1', expected_revision: 3 };
+    post.mockResolvedValue({ data: { id: 4, revision: 4, action: 'unarchive' } });
+    await schemesAPI.lifecycle(4, payload);
+    expect(post).toHaveBeenCalledWith('/schemes/4/unarchive/', payload);
+    expect(deleteRequest).not.toHaveBeenCalled();
+  });
   it('reads the same server review projection with exact application and historical scope', async () => {
     get.mockResolvedValue({data: {metrics: {planned: 4}}});
     await schemesAPI.getTermReview(4, 9, 'partial', 2);

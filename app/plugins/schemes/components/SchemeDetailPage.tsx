@@ -353,6 +353,7 @@ export function SchemeDetailPage() {
   const [savingEntryId, setSavingEntryId] = useState<number | null>(null);
   const [downloadingDocx, setDownloadingDocx] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [conflictingScheme, setConflictingScheme] = useState<{ scheme_id: number; application_id?: number } | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
   const [entryDrafts, setEntryDrafts] = useState<Record<number, EntryDraftState>>({});
   const [weekDrafts, setWeekDrafts] = useState<Record<number, WeekDraftState>>({});
@@ -695,6 +696,9 @@ export function SchemeDetailPage() {
       await refetch();
       setActionSuccess('Scheme applied to the selected classes.');
     } catch (err) {
+      if (!isWorkspaceAuthorityCurrent(authority)) return;
+      const conflict = (err as { response?: { data?: { error?: { code?: string; context?: { scheme_id: number; application_id?: number } } } } }).response?.data?.error;
+      setConflictingScheme(conflict?.code === 'scheme_application_exists' ? conflict.context ?? null : null);
       setActionError(resolveErrorMessage(err, 'The scheme could not be applied to those classes.'));
     } finally {
       setApplyingClasses(false);
@@ -794,6 +798,7 @@ export function SchemeDetailPage() {
         />
       ) : null}
 
+      {conflictingScheme ? <Link href={`/schemes/${conflictingScheme.scheme_id}?${new URLSearchParams(conflictingScheme.application_id ? { application_id: String(conflictingScheme.application_id) } : {})}`}>Open the current scheme</Link> : null}
       {actionSuccess ? (
         <ErrorBanner
           title="Saved"
@@ -835,22 +840,22 @@ export function SchemeDetailPage() {
             <ActionMenu
               ariaLabel="More scheme actions"
               items={[
-                ...(['remove_application', 'delete', 'archive'] as const).map((action) => {
+                ...(['remove_application', 'delete', 'archive', 'unarchive'] as const).map((action) => {
                   const capability = scheme.lifecycle?.[action];
                   return {
-                    label: (action === 'remove_application' ? 'Remove from this class' : action === 'delete' ? 'Delete shared plan' : 'Archive scheme') + (capability?.blocked_reason ? `: ${capability.blocked_reason}` : ''),
+                    label: (action === 'remove_application' ? 'Remove from this class' : action === 'delete' ? 'Delete shared plan' : action === 'unarchive' ? 'Unarchive shared plan' : 'Archive scheme') + (capability?.blocked_reason ? `: ${capability.blocked_reason}` : ''),
                     disabled: !capability?.allowed || lifecycleCommand.hasPendingOperation || (action === 'remove_application' && (historicalContext || !selectedApplication)),
                     onSelect: () => {
                       const message = action === 'remove_application'
                         ? 'Remove this scheme from the selected class? Preparations, sessions, reflections and evidence remain retained. Other classes keep their scheme.'
                         : action === 'delete'
                           ? 'Remove this unused scheme from active lists? Its planning structure and audit records will be retained.'
-                          : 'Archive this shared scheme for all participating classes? Records remain readable, but new teaching work will be blocked.';
+                          : action === 'unarchive' ? 'Restore availability of this shared plan? No class applications will be reactivated. Historical terms remain read-only.' : 'Archive this shared scheme for all participating classes? Records remain readable, but new teaching work will be blocked.';
                       if (!window.confirm(message)) return;
                       const authority = captureWorkspaceAuthority(activeOrg?.id);
                       void lifecycleCommand.submit((operation_id) => ({ operation_id, expected_revision: scheme.revision,
                         action, application: action === 'remove_application' ? selectedApplication?.id : undefined }))
-                        .then(() => { if (isWorkspaceAuthorityCurrent(authority)) router.push('/schemes'); })
+                        .then(async () => { if (!isWorkspaceAuthorityCurrent(authority)) return; await refetch(); if (isWorkspaceAuthorityCurrent(authority)) router.push(action === 'remove_application' || action === 'unarchive' ? `/schemes/${scheme.id}` : '/schemes'); })
                         .catch((error) => { if (isWorkspaceAuthorityCurrent(authority)) setActionError(resolveErrorMessage(error, 'The scheme action could not be completed. Refresh and try again.')); });
                     },
                   };

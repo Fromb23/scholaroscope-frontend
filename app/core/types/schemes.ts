@@ -186,7 +186,7 @@ export interface SchemeOfWork {
     usage_state?: 'ACTIVE' | 'UNUSED' | 'ACTIVE_NOT_VISIBLE';
     archived_at?: string | null;
     deleted_at?: string | null;
-    lifecycle?: Partial<Record<'remove_application' | 'delete' | 'archive', { allowed: boolean; blocked_reason: string | null }>> | null;
+    lifecycle?: Partial<Record<'remove_application' | 'delete' | 'archive' | 'unarchive', { allowed: boolean; blocked_reason: string | null }>> | null;
     calendar_weeks?: { id: number; start_date: string; end_date: string; is_current: boolean; can_prepare: boolean; explanation: string }[];
     can_edit?: boolean;
     can_approve?: boolean;
@@ -324,7 +324,7 @@ export interface InstructorSchemeDrilldown {
 }
 
 export interface SchemeListQueryParams {
-    usage?: 'active' | 'unused' | 'all';
+    usage?: 'active' | 'unused' | 'archived' | 'all';
     scope?: OperationalScope;
     term?: number | string;
     teacher?: number | string;
