@@ -641,7 +641,7 @@ export function SchemeDetailPage() {
             {!readOnly ? (
               <Button type="button" variant="secondary" onClick={() => void openApplicationPicker()}>
                 <Link2 className="h-4 w-4" />
-                Use with another class
+                Use for another class
               </Button>
             ) : null}
             {scheme.cohort_subject ? (
