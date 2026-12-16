@@ -113,7 +113,8 @@ describe('session form validation', () => {
 
     expect(createSource).toContain('<FormValidationSummary');
     expect(createSource).toContain('focusFirstError(validationErrors)');
-    expect(createSource).toContain('createSession(formData)');
+    expect(createSource).toContain('createSession({');
+    expect(createSource).toContain('scheme_application: schemeEntryOptions.find');
     expect(createSource).toContain("session_type: 'PRACTICAL'");
     expect(createSource).toContain('Lesson sessions are scheduled from reviewed lesson plans.');
     expect(createSource).not.toContain("{ value: 'PROJECT'");

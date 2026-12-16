@@ -49,6 +49,8 @@ export interface GenerateSchemePayload {
 export type SchemeApplicationStatus = 'ACTIVE' | 'DETACHED' | 'HISTORICAL';
 
 export interface SchemeApplication {
+    can_remove?: boolean;
+    remove_blocked_reason?: string;
     id: number;
     cohort_subject: number;
     cohort_name: string;
@@ -126,6 +128,8 @@ export interface SchemeWeek {
 }
 
 export interface SchemeOfWork {
+    usage_state?: 'ACTIVE' | 'UNUSED' | 'ACTIVE_NOT_VISIBLE';
+    lifecycle_capabilities?: { can_export?: boolean; can_apply: boolean; apply_blocked_reason?: string; can_delete: boolean; delete_blocked_reason: string };
     id: number;
     cohort_subject: number | null;
     teacher: number | null;
@@ -256,6 +260,7 @@ export interface InstructorSchemeDrilldown {
 }
 
 export interface SchemeListQueryParams {
+    usage?: 'active' | 'unused' | 'all';
     scope?: OperationalScope;
     term?: number | string;
     teacher?: number | string;

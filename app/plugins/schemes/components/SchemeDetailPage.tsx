@@ -4,7 +4,7 @@ import { resolveErrorMessage } from '@/app/core/errors';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useParams, usePathname, useSearchParams } from 'next/navigation';
+import { useParams, usePathname, useSearchParams, useRouter } from 'next/navigation';
 import {
   ArrowLeft,
   ChevronDown,
@@ -37,9 +37,10 @@ import type {
 import { useAuth } from '@/app/context/AuthContext';
 import { formatTimestamp, getSchemeWeekTypeLabel } from '@/app/plugins/schemes/lib/workflow';
 import { TextAreaField } from '@/app/plugins/schemes/components/TextAreaField';
+import { selectSchemeApplication } from '@/app/plugins/schemes/lib/applicationContext';
 
 const REFLECTION_NOTICE =
-  'Reflections are auto-filled from lesson reflections recorded after taught outcomes or learner performance evidence. You can review them here.';
+  'These are shared-plan notes. They do not establish delivery or reflection evidence for the selected class. Review class teaching records through its lesson plans.';
 const EXPANDED_WEEK_STORAGE_PREFIX = 'scholaroscope.schemes.detail.expandedWeek.v1';
 
 const WEEK_TYPE_OPTIONS: { value: SchemeWeekType; label: string }[] = [
@@ -252,9 +253,15 @@ function EmptyLessonState({ week }: { week: SchemeWeek }) {
 }
 
 export function SchemeDetailPage() {
+  const { workspaceGeneration } = useAuth();
+  return <SchemeDetailContent key={workspaceGeneration} />;
+}
+
+function SchemeDetailContent() {
   const params = useParams();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const router = useRouter();
   const safeReturnTo = useMemo(() => {
     const value = searchParams.get('returnTo');
     return parseAppDestination(value);
@@ -276,9 +283,12 @@ export function SchemeDetailPage() {
     updateWeek,
     updateEntry,
     downloadSchemeDocx,
+    removeApplication,
+    deleteSharedPlan,
   } = useSchemeDetail(schemeId);
 
-  const [titleDraft, setTitleDraft] = useState('');
+  const [titleDrafts, setTitleDrafts] = useState<Record<number, string>>({});
+  const titleDraft = scheme ? (titleDrafts[scheme.id] ?? scheme.title) : '';
   const [savingTitle, setSavingTitle] = useState(false);
   const [savingWeekId, setSavingWeekId] = useState<number | null>(null);
   const [savingEntryId, setSavingEntryId] = useState<number | null>(null);
@@ -295,13 +305,10 @@ export function SchemeDetailPage() {
   const [selectedCompatibleIds, setSelectedCompatibleIds] = useState<number[]>([]);
   const [applicationPickerOpen, setApplicationPickerOpen] = useState(false);
   const [applyingClasses, setApplyingClasses] = useState(false);
-
-  useEffect(() => {
-    if (!scheme) {
-      return;
-    }
-    setTitleDraft(scheme.title);
-  }, [scheme]);
+  const [pendingRemoval, setPendingRemoval] = useState<number | 'plan' | null>(null);
+  const [removing, setRemoving] = useState(false);
+  const historicalContext = searchParams.get('application_mode') === 'historical';
+  const selectedApplication = selectSchemeApplication(scheme, searchParams.get('application_id'), historicalContext, searchParams.get('cohort_subject'));
 
   useEffect(() => {
     if (!schemeId || weeks.length === 0) {
@@ -374,7 +381,7 @@ export function SchemeDetailPage() {
     [weeks],
   );
 
-  const readOnly = scheme?.is_historical ?? false;
+  const readOnly = historicalContext || (scheme?.is_historical ?? false);
   const isTitleDirty = Boolean(scheme && titleDraft.trim() !== scheme.title.trim());
 
   const openWeek = useCallback((weekId: number) => {
@@ -408,6 +415,12 @@ export function SchemeDetailPage() {
       setActionError(null);
       setSavingTitle(true);
       await updateScheme({ title: titleDraft.trim() });
+      setTitleDrafts((current) => {
+        if (current[scheme.id]?.trim() !== titleDraft.trim()) return current;
+        const next = { ...current };
+        delete next[scheme.id];
+        return next;
+      });
       setActionSuccess('Scheme title saved.');
     } catch (err) {
       setActionError(resolveErrorMessage(err, 'Could not save the scheme title.'));
@@ -483,13 +496,17 @@ export function SchemeDetailPage() {
     try {
       setActionError(null);
       setDownloadingDocx(true);
-      await downloadSchemeDocx();
+      if (!selectedApplication) {
+        setActionError('Select an authorized class application before downloading.');
+        return;
+      }
+      await downloadSchemeDocx({ application_id: selectedApplication.id, application_mode: historicalContext ? 'historical' : 'active' });
     } catch (err) {
       setActionError(resolveErrorMessage(err, 'Could not download the Word document.'));
     } finally {
       setDownloadingDocx(false);
     }
-  }, [downloadSchemeDocx]);
+  }, [downloadSchemeDocx, historicalContext, selectedApplication]);
 
   const assistantContext = useMemo(
     () => ({
@@ -503,7 +520,7 @@ export function SchemeDetailPage() {
         exceptional_week_count: exceptionalWeeks.length,
         is_historical: readOnly,
       },
-      nextSafeAction: scheme
+      nextSafeAction: scheme && selectedApplication && scheme.lifecycle_capabilities?.can_export
         ? {
             label: 'Download Word document',
             type: 'page_action' as const,
@@ -513,7 +530,7 @@ export function SchemeDetailPage() {
             },
           }
         : undefined,
-      visibleActions: scheme
+      visibleActions: scheme && selectedApplication && scheme.lifecycle_capabilities?.can_export
         ? [
             {
               label: 'Download Word document',
@@ -527,7 +544,7 @@ export function SchemeDetailPage() {
         : [],
       workflowStep: 'review-scheme-weeks',
     }),
-    [exceptionalWeeks.length, handleDownloadDocx, loading, readOnly, scheme, weeks.length],
+    [exceptionalWeeks.length, handleDownloadDocx, loading, readOnly, scheme, weeks.length, selectedApplication],
   );
 
   useAssistantPageContext(assistantContext);
@@ -572,9 +589,10 @@ export function SchemeDetailPage() {
     }
   };
 
-  const filteredLessonPlansHref = scheme.cohort_subject && scheme.term
+  const filteredLessonPlansHref = selectedApplication && !historicalContext && scheme.term
     ? `/lesson-plans?${new URLSearchParams({
-        cohort_subject: String(scheme.cohort_subject),
+        cohort_subject: String(selectedApplication.cohort_subject),
+        application_id: String(selectedApplication.id),
         term: String(scheme.term),
         returnTo: currentReturnTo,
       }).toString()}`
@@ -638,22 +656,11 @@ export function SchemeDetailPage() {
             {scheme.exceptional_week_count > 0 ? (
               <Badge variant="warning">{scheme.exceptional_week_count} exceptional weeks</Badge>
             ) : null}
-            {!readOnly ? (
+            {scheme.lifecycle_capabilities?.can_apply ? (
               <Button type="button" variant="secondary" onClick={() => void openApplicationPicker()}>
                 <Link2 className="h-4 w-4" />
                 Use for another class
               </Button>
-            ) : null}
-            {scheme.cohort_subject ? (
-              <Link href={`/schemes/create?${new URLSearchParams({
-                cohort_subject: String(scheme.cohort_subject),
-                returnTo: currentReturnTo,
-              })}`}>
-                <Button type="button" variant="secondary">
-                  <NotebookPen className="h-4 w-4" />
-                  Create independent copy
-                </Button>
-              </Link>
             ) : null}
             {filteredLessonPlansHref ? (
               <Link href={filteredLessonPlansHref}>
@@ -666,7 +673,7 @@ export function SchemeDetailPage() {
             <Button
               type="button"
               onClick={() => void handleDownloadDocx()}
-              disabled={downloadingDocx}
+              disabled={downloadingDocx || !selectedApplication || !scheme.lifecycle_capabilities?.can_export}
             >
               <Download className="h-4 w-4" />
               {downloadingDocx ? 'Downloading...' : 'Download Word document'}
@@ -678,7 +685,7 @@ export function SchemeDetailPage() {
           <MetaItem label="School / Organization" value={activeOrg?.name ?? 'Current workspace'} />
           <MetaItem label="Curriculum" value={scheme.curriculum_name} />
           <MetaItem label="Subject" value={scheme.subject_name} />
-          <MetaItem label="Grade / Class" value={scheme.cohort_name || scheme.level_label} />
+          <MetaItem label="Origin class (provenance)" value={scheme.cohort_name || 'Not visible in this context'} />
           <MetaItem label="Term" value={scheme.term_name} />
           <MetaItem label="Academic Year" value={scheme.academic_year_name} />
           <MetaItem label="Teacher" value={scheme.teacher_name} />
@@ -700,9 +707,32 @@ export function SchemeDetailPage() {
         <div className="rounded-xl border theme-border p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-sm font-semibold theme-text">Used by {activeApplications.length} class{activeApplications.length === 1 ? '' : 'es'}</h2>
+              <h2 className="text-sm font-semibold theme-text">{scheme.usage_state === 'UNUSED' ? 'Not currently used by any class' : scheme.usage_state === 'ACTIVE_NOT_VISIBLE' ? 'No active class applications are visible to you' : `Used by ${activeApplications.length} visible class${activeApplications.length === 1 ? '' : 'es'}`}</h2>
               <p className="mt-1 text-xs theme-subtle">Sessions and lesson evidence remain separate for each class.</p>
             </div>
+          </div>
+          <div className="mt-3 space-y-2">
+            <label className="block text-sm theme-text" htmlFor="scheme-application">Class context</label>
+            <select id="scheme-application" value={selectedApplication ? `${historicalContext ? 'historical' : 'active'}:${selectedApplication.id}` : ''} onChange={(event) => {
+              const [mode, id] = event.target.value.split(':');
+              const query = new URLSearchParams(searchParams.toString());
+              if (id) { query.set('application_id', id); query.set('application_mode', mode); }
+              else { query.delete('application_id'); query.delete('application_mode'); }
+              router.replace(`${pathname}?${query}`);
+            }} className="rounded border theme-border p-2 theme-text">
+              <option value="">Inspect shared plan — select a class for teaching or export</option>
+              {(scheme.applications ?? []).flatMap((item) => [
+                ...(item.status === 'ACTIVE' && !scheme.is_historical ? [<option key={`active:${item.id}`} value={`active:${item.id}`}>{item.cohort_name || item.cohort_name_snapshot}</option>] : []),
+                <option key={`historical:${item.id}`} value={`historical:${item.id}`}>Historical context: {item.cohort_name || item.cohort_name_snapshot} · {item.status}</option>,
+              ])}
+            </select>
+            {historicalContext ? <p className="text-sm theme-subtle">Historical application context. Downloads retain this selected class attribution.</p> : null}
+            {selectedApplication && !historicalContext ? <div>
+              <Button type="button" variant="secondary" disabled={!selectedApplication.can_remove} onClick={() => setPendingRemoval(selectedApplication.id)}>Remove from this class</Button>
+              {selectedApplication.remove_blocked_reason ? <p className="text-sm theme-subtle">{selectedApplication.remove_blocked_reason}</p> : null}
+            </div> : null}
+            <Button type="button" variant="secondary" disabled={!scheme.lifecycle_capabilities?.can_delete} onClick={() => setPendingRemoval('plan')}>Delete shared plan</Button>
+            {scheme.lifecycle_capabilities?.delete_blocked_reason ? <p className="text-sm theme-subtle">{scheme.lifecycle_capabilities.delete_blocked_reason}</p> : null}
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
             {activeApplications.map((application) => (
@@ -711,6 +741,17 @@ export function SchemeDetailPage() {
               </Badge>
             ))}
           </div>
+          <Modal isOpen={pendingRemoval !== null} onClose={() => setPendingRemoval(null)} title={pendingRemoval === 'plan' ? 'Delete shared plan' : 'Remove from this class'} closeDisabled={removing} footer={<Button type="button" disabled={removing} onClick={async () => {
+            setRemoving(true);
+            try {
+              if (pendingRemoval === 'plan') { await deleteSharedPlan(); router.push('/schemes'); }
+              else if (pendingRemoval !== null) { await removeApplication(pendingRemoval); }
+              setPendingRemoval(null);
+            } catch (err) { setActionError(resolveErrorMessage(err, 'The selected lifecycle action could not be completed.')); setPendingRemoval(null); await refetch(); }
+            finally { setRemoving(false); }
+          }}>{removing ? 'Saving removal…' : 'Confirm'}</Button>}>
+            <p>{pendingRemoval === 'plan' ? 'Delete this shared plan and its entries. The server will block deletion if any class application or teaching history requires retention.' : `Remove this plan from ${selectedApplication?.cohort_name || selectedApplication?.cohort_name_snapshot || 'the selected class'} only. Other class applications and the shared plan remain. Application history is retained.`}</p>
+          </Modal>
           {applicationPickerOpen ? (
             <div className="mt-4 rounded-lg bg-gray-50 p-3">
               <p className="text-sm font-medium theme-text">Compatible assigned classes</p>
@@ -742,7 +783,7 @@ export function SchemeDetailPage() {
           <Input
             label="Scheme title"
             value={titleDraft}
-            onChange={(event) => setTitleDraft(event.target.value)}
+            onChange={(event) => setTitleDrafts((current) => ({ ...current, [scheme.id]: event.target.value }))}
             disabled={readOnly}
           />
           <div className="flex items-end">
@@ -1109,7 +1150,7 @@ export function SchemeDetailPage() {
                                     {showReflection ? (
                                       <div className="rounded-xl border theme-border bg-white px-4 py-4">
                                         <TextAreaField
-                                          label="Reflection"
+                                          label="Shared-plan reflection notes (not class delivery)"
                                           helpText={REFLECTION_NOTICE}
                                           value={draftEntry.reflection}
                                           onChange={(event) =>

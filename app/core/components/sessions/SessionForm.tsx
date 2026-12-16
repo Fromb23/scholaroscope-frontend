@@ -310,7 +310,10 @@ export function SessionForm({ currentYear }: SessionFormProps) {
         setSubmitError(null);
 
         try {
-            const session = await createSession(formData);
+            const session = await createSession({
+                ...formData,
+                scheme_application: schemeEntryOptions.find((entry) => entry.id === formData.scheme_entry)?.scheme_application ?? null,
+            });
             router.push(`/sessions/${session.id}`);
         } catch (err) {
             setSubmitError(resolveErrorMessage(err as ApiError));

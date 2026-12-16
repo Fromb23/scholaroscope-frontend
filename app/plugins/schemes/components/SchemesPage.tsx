@@ -20,6 +20,7 @@ import { useCohorts } from '@/app/core/hooks/useCohorts';
 import { useInstructorCohortAccess } from '@/app/core/hooks/useInstructorCohortAccess';
 import { useInstructors } from '@/app/core/hooks/useInstructors';
 import { useSchemes } from '@/app/core/hooks/useSchemes';
+import { schemeApplicationHref, selectSchemeApplication } from '@/app/plugins/schemes/lib/applicationContext';
 import {
   canCreateWorkForTerm,
   formatWorkTermOptionLabel,
@@ -123,7 +124,7 @@ function SchemeCard({
             <Badge variant="blue">{scheme.entries_count} lesson drafts</Badge>
             <Badge variant="default">{scheme.active_learning_week_count} active weeks</Badge>
             <Badge variant="default">{scheme.lessons_per_week} lessons/week</Badge>
-            <Badge variant="default">Used by {scheme.application_count ?? scheme.applications?.filter((item) => item.status === 'ACTIVE').length ?? 1} classes</Badge>
+            <Badge variant="default">{scheme.usage_state === 'UNUSED' ? 'Not currently used by any class' : scheme.usage_state === 'ACTIVE_NOT_VISIBLE' ? 'No active classes visible to you' : `Used by ${scheme.application_count ?? 0} visible classes`}</Badge>
           </div>
         </div>
 
@@ -264,6 +265,11 @@ function buildAdminSchemeGroups(
 }
 
 export function SchemesPage() {
+  const { workspaceGeneration } = useAuth();
+  return <SchemesContent key={workspaceGeneration} />;
+}
+
+function SchemesContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { activeOrg, activeOperatingContext, capabilities, user } = useAuth();
@@ -279,6 +285,7 @@ export function SchemesPage() {
   const [viewMode, setViewMode] = useState<AdminWorkViewMode>('admin_supervision');
   const [groupingMode, setGroupingMode] = useState<AdminGroupingMode>('class');
   const [search, setSearch] = useState('');
+  const [usageFilter, setUsageFilter] = useState<'active' | 'unused' | 'all'>('active');
   const [termFilter, setTermFilter] = useState(searchParams.get('term') ?? '');
   const [cohortSubjectFilter, setCohortSubjectFilter] = useState('');
   const [subjectFilter, setSubjectFilter] = useState('');
@@ -365,13 +372,14 @@ export function SchemesPage() {
     ).sort((left, right) => left.name.localeCompare(right.name));
   }, [assignedCohortSubjectOptions, cohorts, effectiveMyTeachingMode]);
   const schemeFilters = useMemo(() => ({
+    usage: usageFilter,
     term: selectedTermId ?? undefined,
     cohort_subject: toOptionalNumber(cohortSubjectFilter),
     subject: cohortSubjectFilter ? undefined : toOptionalNumber(subjectFilter),
     teacher: effectiveMyTeachingMode
       ? user?.id
       : selectedInstructorId,
-  }), [cohortSubjectFilter, effectiveMyTeachingMode, selectedInstructorId, selectedTermId, subjectFilter, user?.id]);
+  }), [cohortSubjectFilter, effectiveMyTeachingMode, selectedInstructorId, selectedTermId, subjectFilter, user?.id, usageFilter]);
   const { schemes, loading, error, downloadSchemeDocx } = useSchemes(
     schemeFilters,
     { enabled: !institutionComplianceMode && !termsLoading && selectedTermId !== null },
@@ -571,10 +579,16 @@ export function SchemesPage() {
   );
 
   const handleDownloadDocx = async (schemeId: number) => {
+    const scheme = schemes.find((item) => item.id === schemeId);
+    const application = selectSchemeApplication(scheme ?? null, null, false, cohortSubjectFilter);
+    if (!application) {
+      router.push(`/schemes/${schemeId}`);
+      return;
+    }
     try {
       setActionError(null);
       setDownloadingId(schemeId);
-      await downloadSchemeDocx(schemeId);
+      await downloadSchemeDocx(schemeId, { application_id: application.id, application_mode: 'active' });
     } catch (err) {
       setActionError(resolveErrorMessage(err, 'Could not download the Word document.'));
     } finally {
@@ -712,6 +726,12 @@ export function SchemesPage() {
             label="Search"
           />
           <Select
+            label="Class use"
+            value={usageFilter}
+            onChange={(event) => setUsageFilter(event.target.value as 'active' | 'unused' | 'all')}
+            options={[{ value: 'active', label: 'Active teaching plans' }, { value: 'unused', label: 'Not currently used by any class' }, { value: 'all', label: 'All retained plans' }]}
+          />
+          <Select
             label="Term"
             value={selectedTermId ? String(selectedTermId) : ''}
             onChange={(event) => handleTermFilterChange(event.target.value)}
@@ -827,7 +847,7 @@ export function SchemesPage() {
                       openLabel="Instructor progress"
                       onOpen={() => {
                         if (!scheme.teacher) {
-                          router.push(`/schemes/${scheme.id}`);
+                          router.push(schemeApplicationHref(scheme, cohortSubjectFilter));
                           return;
                         }
                         const params = new URLSearchParams({ section: 'schemes' });
@@ -874,7 +894,7 @@ export function SchemesPage() {
                         scheme={scheme}
                         downloading={downloadingId === scheme.id}
                         onDownloadDocx={() => void handleDownloadDocx(scheme.id)}
-                        onOpen={() => router.push(`/schemes/${scheme.id}`)}
+                        onOpen={() => router.push(schemeApplicationHref(scheme, cohortSubjectFilter))}
                       />
                     ))}
                   </div>

@@ -22,15 +22,21 @@ import type {
 } from '@/app/core/types/schemes';
 
 export const SCHEMES_BASE_PATH = '/schemes';
+export interface SchemeApplicationContext {
+  application_id?: number;
+  application_mode?: 'active' | 'historical';
+}
 
 async function downloadSchemeFile(
   id: number,
   endpoint: string,
   fallbackFileName: string,
+  context?: SchemeApplicationContext,
 ): Promise<SchemeExportResponse> {
   try {
     const response = await apiClient.get<Blob>(`${SCHEMES_BASE_PATH}/${id}/${endpoint}`, {
       responseType: 'blob',
+      params: context,
     });
     const fileName = getDownloadFileName(response.headers['content-disposition'], fallbackFileName);
 
@@ -131,8 +137,13 @@ export const schemesAPI = {
     return response.data;
   },
 
-  detachApplication: async (id: number, applicationId: number): Promise<void> => {
-    await apiClient.delete(`${SCHEMES_BASE_PATH}/${id}/applications/${applicationId}/`);
+  detachApplication: async (id: number, applicationId: number): Promise<SchemeOfWork> => {
+    const response = await apiClient.delete<SchemeOfWork>(`${SCHEMES_BASE_PATH}/${id}/applications/${applicationId}/`);
+    return response.data;
+  },
+
+  deleteSharedPlan: async (id: number): Promise<void> => {
+    await apiClient.delete(`${SCHEMES_BASE_PATH}/${id}/`);
   },
 
   updateScheme: async (id: number, payload: SchemeUpdatePayload): Promise<SchemeOfWork> => {
@@ -156,16 +167,16 @@ export const schemesAPI = {
     return response.data;
   },
 
-  downloadSchemeDocx: async (id: number): Promise<SchemeExportResponse> => {
-    return downloadSchemeFile(id, 'export-docx/', `scheme-of-work-${id}.docx`);
+  downloadSchemeDocx: async (id: number, context?: SchemeApplicationContext): Promise<SchemeExportResponse> => {
+    return downloadSchemeFile(id, 'export-docx/', `scheme-of-work-${id}.docx`, context);
   },
 
   downloadScheme: async (id: number): Promise<SchemeExportResponse> => {
     return schemesAPI.downloadSchemeDocx(id);
   },
 
-  triggerSchemeDocxDownload: async (id: number): Promise<void> => {
-    const file = await schemesAPI.downloadSchemeDocx(id);
+  triggerSchemeDocxDownload: async (id: number, context?: SchemeApplicationContext): Promise<void> => {
+    const file = await schemesAPI.downloadSchemeDocx(id, context);
     downloadBlob(file.blob, file.fileName);
   },
 

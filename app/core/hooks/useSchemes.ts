@@ -1,7 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
-import { schemesAPI } from '@/app/core/api/schemes';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useAuth } from '@/app/context/AuthContext';
+import { schemesAPI, type SchemeApplicationContext } from '@/app/core/api/schemes';
 import { withOperationalScope } from '@/app/core/lib/academicScope';
 import type { ApiError } from '@/app/core/types/errors';
 import { resolveErrorMessage } from '@/app/core/types/errors';
@@ -46,12 +47,19 @@ export function useSchemes(
   params?: SchemeListQueryParams,
   options: { enabled?: boolean } = {},
 ) {
+  const { workspaceGeneration } = useAuth();
+  const generationRef = useRef(workspaceGeneration);
+  useLayoutEffect(() => {
+    generationRef.current = workspaceGeneration;
+    return () => { generationRef.current = -1; };
+  }, [workspaceGeneration]);
   const enabled = options.enabled ?? true;
   const [schemes, setSchemes] = useState<SchemeOfWork[]>([]);
   const [loading, setLoading] = useState(enabled);
   const [error, setError] = useState<string | null>(null);
 
   const fetchSchemes = useCallback(async () => {
+    const generation = workspaceGeneration;
     if (!enabled) {
       setSchemes([]);
       setLoading(false);
@@ -62,23 +70,26 @@ export function useSchemes(
     try {
       setLoading(true);
       const data = await schemesAPI.listSchemes(withOperationalScope(params));
+      if (generationRef.current !== generation) return;
       setSchemes(unwrapSchemes(data));
       setError(null);
     } catch (err) {
+      if (generationRef.current !== generation) return;
       setSchemes([]);
       setError(getSchemeListMessage(err as ApiError));
     } finally {
-      setLoading(false);
+      if (generationRef.current === generation) setLoading(false);
     }
-  }, [enabled, params]);
+  }, [enabled, params, workspaceGeneration]);
 
   useEffect(() => {
+    setSchemes([]);
     void fetchSchemes();
   }, [fetchSchemes]);
 
-  const downloadSchemeDocx = async (id: number): Promise<void> => {
+  const downloadSchemeDocx = async (id: number, context?: SchemeApplicationContext): Promise<void> => {
     try {
-      await schemesAPI.triggerSchemeDocxDownload(id);
+      await schemesAPI.triggerSchemeDocxDownload(id, context);
     } catch (err) {
       throw new Error(
         resolveErrorMessage(err as ApiError, 'Could not download the scheme of work.'),
@@ -211,12 +222,19 @@ export function useSchemeSubjectStrands(cohortSubjectId: number | null) {
 }
 
 export function useSchemeDetail(schemeId: number | null) {
+  const { workspaceGeneration } = useAuth();
+  const generationRef = useRef(workspaceGeneration);
+  useLayoutEffect(() => {
+    generationRef.current = workspaceGeneration;
+    return () => { generationRef.current = -1; };
+  }, [workspaceGeneration]);
   const [scheme, setScheme] = useState<SchemeOfWork | null>(null);
   const [weeks, setWeeks] = useState<SchemeWeek[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const fetchScheme = useCallback(async () => {
+    const generation = workspaceGeneration;
     if (!schemeId) {
       setScheme(null);
       setWeeks([]);
@@ -230,29 +248,35 @@ export function useSchemeDetail(schemeId: number | null) {
         schemesAPI.getScheme(schemeId),
         schemesAPI.getSchemeWeeks(schemeId),
       ]);
+      if (generationRef.current !== generation) return;
       setScheme(schemeData);
       setWeeks(weekData);
       setError(null);
     } catch (err) {
+      if (generationRef.current !== generation) return;
       setScheme(null);
       setWeeks([]);
       setError(getSchemeDetailMessage(err as ApiError));
     } finally {
-      setLoading(false);
+      if (generationRef.current === generation) setLoading(false);
     }
-  }, [schemeId]);
+  }, [schemeId, workspaceGeneration]);
 
   useEffect(() => {
+    setScheme(null);
+    setWeeks([]);
     void fetchScheme();
   }, [fetchScheme]);
 
   const updateScheme = async (payload: SchemeUpdatePayload): Promise<SchemeOfWork> => {
+    const generation = workspaceGeneration;
     if (!schemeId) {
       throw new Error('No scheme selected.');
     }
 
     try {
       const updated = await schemesAPI.updateScheme(schemeId, payload);
+      if (generationRef.current !== generation) throw new Error('Workspace changed. Reopen this plan.');
       setScheme(updated);
       return updated;
     } catch (err) {
@@ -264,8 +288,10 @@ export function useSchemeDetail(schemeId: number | null) {
     weekId: number,
     payload: SchemeWeekUpdatePayload,
   ): Promise<SchemeWeek> => {
+    const generation = workspaceGeneration;
     try {
       const updated = await schemesAPI.updateWeek(weekId, payload);
+      if (generationRef.current !== generation) throw new Error('Workspace changed. Reopen this plan.');
       setWeeks((current) => current.map((week) => (week.id === updated.id ? updated : week)));
       return updated;
     } catch (err) {
@@ -277,8 +303,10 @@ export function useSchemeDetail(schemeId: number | null) {
     entryId: number,
     payload: SchemeEntryUpdatePayload,
   ): Promise<SchemeEntry> => {
+    const generation = workspaceGeneration;
     try {
       const updated = await schemesAPI.updateEntry(entryId, payload);
+      if (generationRef.current !== generation) throw new Error('Workspace changed. Reopen this plan.');
       setScheme((current) => {
         if (!current) {
           return current;
@@ -297,18 +325,31 @@ export function useSchemeDetail(schemeId: number | null) {
     }
   };
 
-  const downloadSchemeDocx = async (): Promise<void> => {
+  const downloadSchemeDocx = async (context?: SchemeApplicationContext): Promise<void> => {
     if (!schemeId) {
       throw new Error('No scheme selected.');
     }
 
     try {
-      await schemesAPI.triggerSchemeDocxDownload(schemeId);
+      await schemesAPI.triggerSchemeDocxDownload(schemeId, context);
     } catch (err) {
       throw new Error(
         resolveErrorMessage(err as ApiError, 'Could not download the scheme of work.'),
       );
     }
+  };
+
+  const removeApplication = async (applicationId: number): Promise<void> => {
+    if (!schemeId) return;
+    const generation = workspaceGeneration;
+    const updated = await schemesAPI.detachApplication(schemeId, applicationId);
+    if (generationRef.current !== generation) return;
+    setScheme(updated);
+  };
+
+  const deleteSharedPlan = async (): Promise<void> => {
+    if (!schemeId) return;
+    await schemesAPI.deleteSharedPlan(schemeId);
   };
 
   return {
@@ -320,6 +361,8 @@ export function useSchemeDetail(schemeId: number | null) {
     updateScheme,
     updateWeek,
     updateEntry,
+    removeApplication,
+    deleteSharedPlan,
     downloadScheme: downloadSchemeDocx,
     downloadSchemeDocx,
   };

@@ -792,6 +792,7 @@ export interface MusicPracticalLearnerEvidencePayload {
 }
 
 export interface SessionFormData {
+  scheme_application?: number | null;
   cohort_subject: number | null;
   subject_source?: 'kernel' | 'cbc' | 'cambridge';
   subject_id?: number | null;
