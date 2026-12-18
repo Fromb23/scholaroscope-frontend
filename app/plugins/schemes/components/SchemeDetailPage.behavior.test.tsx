@@ -574,9 +574,9 @@ it('shows unallocated time and a canonical Assign content action', async () => {
   await act(async () => view.unmount());
 });
 
-it('restores retained availability explicitly and opens shared detail without an application', async () => {
+it('restores suspended classes explicitly and refreshes authoritative shared detail', async () => {
   state.query = new URLSearchParams();
-  state.scheme.applications = [{id: 22, cohort_subject: 99, cohort_name: 'Class A', status: 'HISTORICAL'}];
+  state.scheme.applications = [{id: 22, cohort_subject: 99, cohort_name: 'Class A', status: 'SUSPENDED'}];
   state.scheme.archived_at = '2026-12-16';
   state.scheme.can_edit = false;
   state.scheme.lifecycle = {unarchive: {allowed: true, blocked_reason: null}};
@@ -585,12 +585,31 @@ it('restores retained availability explicitly and opens shared detail without an
   await act(async () => { view = create(createElement(SchemeDetailPage)); });
   const restore = view.root.findAllByType('button').find(row => row.children.join('') === 'Unarchive shared plan')!;
   await act(async () => {restore.props.onClick();});
+  expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining('Detached classes stay detached'));
   const command = state.lifecycle.mock.calls[0][0]('restore-id');
   expect(command).toMatchObject({action: 'unarchive', operation_id: 'restore-id', application: undefined});
   expect(state.refetch).toHaveBeenCalled();
   expect(state.push).toHaveBeenCalledWith('/schemes/3');
   await act(async () => view.unmount());
 });
+it('keeps a conflicting restoration archived and links to the authorized occupying scheme', async () => {
+  state.query = new URLSearchParams();
+  state.scheme.archived_at = '2026-12-16';
+  state.scheme.applications = [{id: 22, cohort_subject: 99, cohort_name: 'Class A', status: 'SUSPENDED'}];
+  state.scheme.lifecycle = {unarchive: {allowed: true, blocked_reason: null}};
+  state.lifecycle.mockRejectedValue({response: {data: {error: {code: 'scheme_restore_conflict',
+    message: 'Another active scheme covers a class being restored.',
+    context: {conflicts: [{scheme_id: 7, application_id: 70}]}}}}});
+  let view!: ReactTestRenderer;
+  await act(async () => {view = create(createElement(SchemeDetailPage));});
+  const restore = view.root.findAllByType('button').find(row => row.children.join('') === 'Unarchive shared plan')!;
+  await act(async () => restore.props.onClick());
+  expect(state.push).not.toHaveBeenCalled();
+  expect(view.root.findAllByType('a').find(row => row.children.join('') === 'Open the current scheme')?.props.href)
+    .toBe('/schemes/7?application_id=70');
+  await act(async () => view.unmount());
+});
+
 it('shows authorized conflict navigation for retained reapplication and clears it on workspace change', async () => {
   state.query = new URLSearchParams('share=1');
   state.scheme.applications = [];

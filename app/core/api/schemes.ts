@@ -57,7 +57,7 @@ export const schemesAPI = {
     (await apiClient.get(`${SCHEMES_BASE_PATH}/${id}/term-review/`, {params: {application, state, page, scope: 'all', ...(historical ? { application_mode: 'historical' } : {})}, signal})).data,
   lifecycle: async (id: number, payload: import('@/app/core/types/schemes').SchemeCommand & {
     action: 'remove_application' | 'delete' | 'archive' | 'unarchive'; application?: number;
-  }): Promise<{ id: number; revision: number; action: string }> => {
+  }): Promise<{ id: number; revision: number; action: string; affected_application_ids?: number[] }> => {
     if (payload.action === 'archive' || payload.action === 'unarchive') return (await apiClient.post(`${SCHEMES_BASE_PATH}/${id}/${payload.action}/`, payload)).data;
     const path = payload.action === 'delete' ? `${SCHEMES_BASE_PATH}/${id}/` : `${SCHEMES_BASE_PATH}/${id}/applications/${payload.application}/`;
     return (await apiClient.delete(path, { data: payload })).data;

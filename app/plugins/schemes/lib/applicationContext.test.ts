@@ -11,6 +11,13 @@ const plan = {
 } as SchemeOfWork;
 
 describe('scheme class navigation context', () => {
+  it('keeps suspended current-period classes out of operational selection', () => {
+    const suspended = { ...plan, applications: [{ ...plan.applications[1], status: 'SUSPENDED' as const }] };
+    expect(selectSchemeApplication(suspended, '2', false)).toBeUndefined();
+    expect(selectSchemeApplication(suspended, '2', true)?.id).toBe(2);
+    expect(suspended.is_historical).toBe(false);
+    expect(schemeApplicationHref(suspended)).toBe('/schemes/4');
+  });
   it('selects the sole active application without resurrecting the origin', () => {
     expect(selectSchemeApplication(plan, null, false)?.id).toBe(2);
     expect(schemeApplicationHref(plan)).toContain('application_id=2');

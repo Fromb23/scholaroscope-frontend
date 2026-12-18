@@ -875,3 +875,30 @@ Rollback retains receipts and academic history. No production data was modified.
 Lifecycle receipt recovery also returns removal/unarchive to the retained shared
 detail instead of hiding it in the default active list. The final MySQL run
 passes 37 tests, including the legacy-origin-only authorization regression.
+## Archive restoration correction (2026-12-18)
+
+This supersedes the zero-reactivation unarchive checkpoints below. The backend
+now projects SUSPENDED applications for shared archive withdrawal. Restore
+reactivates eligible suspended applications in place and preserves detached rows;
+an occupied responsibility blocks the whole restoration. Elapsed periods stay
+read-only. Confirmation describes those effects, server conflicts expose the
+authorized current-scheme link, and accepted/replayed commands refetch detail.
+Only affected preparation/target queries in the current actor/workspace generation
+are invalidated. Existing manual list state reloads on navigation. Class history
+labels no longer claim inactive participation is academic history. The historical
+API mode name remains compatible; temporal status comes from `is_historical`.
+Deploy backend migration 0012 and backend code first. Legacy ambiguous historical
+applications are not automatically reactivated; diagnostics and repair limits
+live in the backend scheme-application lifecycle document.
+
+Validation: `npm run typecheck`, scoped ESLint and production `npm run build`
+pass. The focused scheme/API suite plus protected-command, generation, review,
+preparation and lifecycle-invalidation hook suites pass 135 tests across 28
+suites. The lifecycle hook test proves actor, workspace, generation, scheme and
+affected application precision. Mounted tests cover suspended restore confirmation
+and occupied-scheme navigation without success navigation on rejection. Aggregate
+lint retains 180 existing errors; aggregate architecture stops at existing
+error-copy findings and expired October baselines. No gate or baseline was changed.
+Backend MySQL, concurrency, downstream tests, workload measurements and isolated
+baseline failure reproduction are recorded in its owning lifecycle document.
+Authenticated browser/mobile visual checks remain unperformed.

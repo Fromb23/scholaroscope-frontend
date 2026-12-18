@@ -2,7 +2,7 @@
 
 import { subscribeToLessonPlanDataChanged } from '@/app/core/lib/lessonPlanEvents';
 import { useProtectedCommand } from '@/app/core/hooks/useProtectedCommand';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { captureWorkspaceAuthority, isWorkspaceAuthorityCurrent } from '@/app/core/runtime/workspaceGeneration';
 import { useAuth } from '@/app/context/AuthContext';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -499,10 +499,22 @@ export function useSchemeTeachingDetails(schemeId: number | null, enabled: boole
 
 
 export function useSchemeLifecycle(id: number | null) {
+  const { activeOrg, user, workspaceGeneration } = useAuth();
+  const queryClient = useQueryClient();
   return useProtectedCommand<import('@/app/core/types/schemes').SchemeCommand & {
     action: 'remove_application' | 'delete' | 'archive' | 'unarchive'; application?: number;
-  }, { id: number; revision: number; action: string }>({ domain: 'scheme-lifecycle', recordId: id,
-    execute: (payload) => schemesAPI.lifecycle(id!, payload) });
+  }, { id: number; revision: number; action: string; affected_application_ids?: number[] }>({ domain: 'scheme-lifecycle', recordId: id,
+    execute: async (payload) => {
+      const authority = captureWorkspaceAuthority(activeOrg?.id);
+      const result = await schemesAPI.lifecycle(id!, payload);
+      if (isWorkspaceAuthorityCurrent(authority)) {
+        await queryClient.invalidateQueries({ predicate: ({ queryKey }) =>
+          queryKey[1] === activeOrg?.id && queryKey[2] === user?.id && queryKey[3] === workspaceGeneration
+          && ((['scheme-application-targets', 'preparation-entries'].includes(String(queryKey[0])) && queryKey[4] === id)
+            || (queryKey[0] === 'scheme-preparation' && result.affected_application_ids?.includes(Number(queryKey[5])) === true)) });
+      }
+      return result;
+    } });
 }
 
 export function useSchemeCapacityReview(schemeId: number) {
