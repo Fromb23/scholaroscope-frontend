@@ -7,11 +7,13 @@ export function PrepareEntryLesson({
   entry,
   application,
   returnTo,
+  readOnly = false,
 }: {
   scheme: SchemeOfWork;
   entry: SchemeEntry;
   application?: SchemeApplication;
   returnTo?: string;
+  readOnly?: boolean;
 }) {
   if (!application)
     return <p className="text-sm theme-muted">Select a class above to prepare this lesson.</p>;
@@ -28,6 +30,7 @@ export function PrepareEntryLesson({
       </p>
     );
   const plan = entry.preparation.lesson_plan;
+  if (readOnly && !plan) return null;
   const safeReturn = parseAppDestination(returnTo) ?? `/schemes/${entry.scheme}`;
   const destination = new URL(safeReturn, 'https://workspace.invalid');
   destination.searchParams.set('application', String(application.id));
@@ -48,7 +51,7 @@ export function PrepareEntryLesson({
         href={`${plan ? `/lesson-plans/${plan.id}` : '/lesson-plans/new'}?${query}`}
       >
         {plan
-          ? entry.stream_coverage?.some(
+          ? readOnly ? 'View lesson' : entry.stream_coverage?.some(
               (row) =>
                 row.cohort_subject_id === application.cohort_subject &&
                 row.TAUGHT > 0 &&

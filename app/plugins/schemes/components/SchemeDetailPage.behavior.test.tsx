@@ -108,7 +108,7 @@ beforeEach(() => {
     id: 3,
     title: 'Full saved scheme title for a very long curriculum topic',
     status_display: 'Generated',
-    can_edit: true,
+    can_edit: true, can_assign: true,
     applications: [
       { id: 22, cohort_subject: 99, cohort_name: 'Class A', status: 'ACTIVE' },
       { id: 23, cohort_subject: 100, cohort_name: 'Class B', status: 'ACTIVE' },
@@ -588,7 +588,7 @@ it('restores suspended classes explicitly and refreshes authoritative shared det
   state.lifecycle.mockResolvedValue({id: 3, revision: 2});
   let view!: ReactTestRenderer;
   await act(async () => { view = create(createElement(SchemeDetailPage)); });
-  const restore = view.root.findAllByType('button').find(row => row.children.join('') === 'Unarchive shared plan')!;
+  const restore = view.root.findAllByType('button').find(row => row.children.join('') === 'Restore scheme')!;
   await act(async () => {restore.props.onClick();});
   expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining('Detached classes stay detached'));
   const command = state.lifecycle.mock.calls[0][0]('restore-id');
@@ -607,7 +607,7 @@ it('keeps a conflicting restoration archived and links to the authorized occupyi
     context: {conflicts: [{scheme_id: 7, application_id: 70}]}}}}});
   let view!: ReactTestRenderer;
   await act(async () => {view = create(createElement(SchemeDetailPage));});
-  const restore = view.root.findAllByType('button').find(row => row.children.join('') === 'Unarchive shared plan')!;
+  const restore = view.root.findAllByType('button').find(row => row.children.join('') === 'Restore scheme')!;
   await act(async () => restore.props.onClick());
   expect(state.push).not.toHaveBeenCalled();
   expect(view.root.findAllByType('a').find(row => row.children.join('') === 'Open the current scheme')?.props.href)
@@ -709,3 +709,18 @@ it.each([
   expect(state.download).toHaveBeenCalled();
   await act(async () => view.unmount());
 });
+
+for (const blocked of [{ can_assign: false }, { can_assign: false, archived_at: '2026-12-18' }, { can_assign: false, is_historical: true }, { can_assign: false, approved_revision: 1 }]) {
+  it(`uses assignment authority consistently on card and detail: ${JSON.stringify(blocked)}`, async () => {
+    state.query = new URLSearchParams('share=1');
+    Object.assign(state.scheme, blocked);
+    let view!: ReactTestRenderer;
+    await act(async () => { view = create(createElement(SchemeDetailPage)); });
+    expect(view.root.findAllByType('input').filter(row => row.props.type === 'checkbox')).toHaveLength(0);
+    expect(JSON.stringify(view.toJSON())).not.toContain('Use for another class');
+    await act(async () => view.unmount());
+    await act(async () => { view = create(createElement(SchemeCard, { scheme: state.scheme as unknown as SchemeOfWork, downloading: false, onDownloadDocx: vi.fn(), onOpen: vi.fn() })); });
+    expect(view.root.findAllByType('a').some(row => String(row.props.href).includes('share=1'))).toBe(false);
+    await act(async () => view.unmount());
+  });
+}

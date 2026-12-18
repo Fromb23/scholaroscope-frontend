@@ -54,7 +54,7 @@ export function SchemeCard({
             {scheme.is_historical ? <Badge variant="warning">Historical record</Badge> : null}
             <span className="text-sm theme-subtle">{scheme.entries_count} planned lessons</span>
             <span className="text-sm theme-subtle">
-              {scheme.archived_at ? 'Archived shared plan' : scheme.usage_state === 'UNUSED' ? 'Not currently used by any class' : scheme.usage_state === 'ACTIVE_NOT_VISIBLE' ? 'No active classes visible to you' : `${scheme.application_count ?? (scheme.applications ?? []).filter((row) => row.status === 'ACTIVE').length} visible classes`}
+              {scheme.archived_at ? 'Archived' : scheme.usage_state === 'UNUSED' ? 'Not assigned to any class' : scheme.usage_state === 'ACTIVE_NOT_VISIBLE' ? 'No active classes visible to you' : 'Assigned to classes'}
             </span>
           </div>
         </div>
@@ -63,13 +63,13 @@ export function SchemeCard({
             <BookOpen aria-hidden="true" className="h-4 w-4 shrink-0" />
             {openLabel ?? 'View plan'}
           </Button>
-          {!scheme.is_historical && scheme.can_edit !== false ? (
+          {scheme.can_assign === true ? (
             <Link
               className="theme-button-secondary theme-focus-ring inline-flex h-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg px-4 text-sm font-medium transition-colors"
               href={href + '&share=1'}
             >
               <Plus aria-hidden="true" className="h-4 w-4 shrink-0" />
-              Use for another class
+              {scheme.usage_state === 'UNUSED' ? 'Assign to a class' : 'Use for another class'}
             </Link>
           ) : null}
           <ActionMenu

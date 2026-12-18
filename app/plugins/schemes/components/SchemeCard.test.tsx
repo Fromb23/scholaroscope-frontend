@@ -43,6 +43,7 @@ describe('shared scheme presentation', () => {
       open = vi.fn();
     const scheme = {
       id: 7,
+      can_assign: true,
       subject_name: 'Computer Studies',
       level_label: 'Grade 11',
       entries_count: 4,

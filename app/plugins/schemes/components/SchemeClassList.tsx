@@ -58,7 +58,7 @@ export function SchemeClassList({
           ))}
         </ul>
         {classes.length === 0 ? (
-          <p className="p-3 text-sm theme-subtle">No classes currently use this scheme.</p>
+          <p className="p-3 text-sm theme-subtle">{scheme.usage_state === 'ACTIVE_NOT_VISIBLE' ? 'Active class applications are outside your visible scope.' : 'No class applications are visible in this view.'}</p>
         ) : null}
       </div>
     </section>
