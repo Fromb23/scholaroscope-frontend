@@ -416,7 +416,7 @@ export function SchemesPage() {
         return false;
       }
 
-      if (!matchesSchemeClass(scheme, cohortFilter, cohortSubjectFilter)) return false;
+      if (!matchesSchemeClass(scheme, cohortFilter, cohortSubjectFilter, usageFilter)) return false;
 
       if (isInstitutionalAdminSupervisor && viewMode === 'admin_supervision' && instructorFilter) {
         if (instructorFilter.startsWith('id:')) {
@@ -430,7 +430,7 @@ export function SchemesPage() {
 
       return true;
     }),
-    [cohortFilter, cohortSubjectFilter, instructorFilter, isInstitutionalAdminSupervisor, schemes, search, viewMode],
+    [cohortFilter, cohortSubjectFilter, instructorFilter, isInstitutionalAdminSupervisor, schemes, search, usageFilter, viewMode],
   );
   const workspaceHref = useMemo(() => {
     const params = new URLSearchParams();
@@ -762,6 +762,7 @@ export function SchemesPage() {
                 <div className="grid gap-4">
                   {section.items.map((scheme) => (
                     <SchemeCard
+                      includeRetained={usageFilter !== 'active'}
                       key={scheme.id}
                       scheme={scheme}
                       downloading={downloadingId === scheme.id}
@@ -812,6 +813,7 @@ export function SchemesPage() {
                   <div className="grid gap-4">
                     {schemesInGroup.map((scheme) => (
                       <SchemeCard
+                      includeRetained={usageFilter !== 'active'}
                         key={scheme.id}
                         scheme={scheme}
                         downloading={downloadingId === scheme.id}

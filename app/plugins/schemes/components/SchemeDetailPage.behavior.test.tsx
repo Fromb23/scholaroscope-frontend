@@ -641,3 +641,26 @@ it('keeps explicit detached historical context selected instead of falling back 
  expect(view.root.findAllByType('button').some(row => row.children.join('') === 'Use for another class')).toBe(false);
  await act(async () => view.unmount());
 });
+
+it.each([
+  { fields: {}, status: 'SUSPENDED', retained: true, copy: 'participation is suspended' },
+  { fields: {}, status: 'DETACHED', retained: true, copy: 'has ceased participation' },
+  { fields: { approved_revision: 4 }, status: 'ACTIVE', retained: false, copy: 'governed by an approved revision' },
+  { fields: { archived_at: '2026-12-18', can_edit: false }, status: 'SUSPENDED', retained: true, copy: 'Operational use has been withdrawn' },
+  { fields: { is_historical: true }, status: 'HISTORICAL', retained: true, copy: 'historical record for an elapsed academic period' },
+  { fields: { can_edit: false }, status: 'ACTIVE', retained: false, copy: 'Modification is currently restricted' },
+  { fields: {}, status: 'HISTORICAL', retained: true, copy: 'Modification is currently restricted' },
+])('renders accurate read-only context: $copy', async ({ fields, status, retained, copy }) => {
+  Object.assign(state.scheme, fields);
+  (state.scheme.applications as Array<Record<string, unknown>>)[0].status = status;
+  if (retained) state.query.set('application_mode', 'historical');
+  state.query.set('entry', '12');
+  let view!: ReactTestRenderer;
+  await act(async () => { view = create(createElement(SchemeDetailPage)); });
+  const rendered = JSON.stringify(view.toJSON());
+  expect(rendered).toContain(copy);
+  if (!state.scheme.is_historical) expect(rendered).not.toContain('historical record');
+  expect(view.root.findAllByType('textarea')).toHaveLength(0);
+  expect(view.root.findAllByType('button').some(row => row.children.join('') === 'Edit lesson fields')).toBe(false);
+  await act(async () => view.unmount());
+});

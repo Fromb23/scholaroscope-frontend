@@ -647,7 +647,7 @@ export function SchemeDetailPage() {
         assistant_desktop_side: 'left',
         week_count: weeks.length,
         exceptional_week_count: exceptionalWeeks.length,
-        is_historical: readOnly,
+        is_historical: Boolean(scheme?.is_historical),
       },
       nextSafeAction: scheme
         ? {
@@ -673,7 +673,7 @@ export function SchemeDetailPage() {
         : [],
       workflowStep: 'review-scheme-weeks',
     }),
-    [exceptionalWeeks.length, handleDownloadDocx, loading, readOnly, scheme, weeks.length],
+    [exceptionalWeeks.length, handleDownloadDocx, loading, scheme, weeks.length],
   );
 
   useAssistantPageContext(assistantContext);
@@ -1074,8 +1074,17 @@ export function SchemeDetailPage() {
 
         {readOnly ? (
           <div className="rounded-xl border border-yellow-200 bg-yellow-50 px-4 py-4 text-sm text-yellow-900">
-            {scheme.read_only_reason ||
-              'This scheme is now a historical record for the completed term.'}
+            {scheme.read_only_reason || (scheme.is_historical
+              ? 'This scheme is a historical record for an elapsed academic period.'
+              : scheme.archived_at
+                ? 'This scheme is archived. Operational use has been withdrawn.'
+                : scheme.approved_revision != null
+                  ? 'This scheme is governed by an approved revision. Reopen for a reviewed revision before editing.'
+                  : selectedApplication?.status === 'SUSPENDED'
+                    ? 'Class participation is suspended following shared scheme archiving. This context is read-only.'
+                    : selectedApplication?.status === 'DETACHED'
+                      ? 'This class has ceased participation. Its retained context is read-only.'
+                      : 'This scheme context is read-only. Modification is currently restricted.')}
           </div>
         ) : null}
       </header>

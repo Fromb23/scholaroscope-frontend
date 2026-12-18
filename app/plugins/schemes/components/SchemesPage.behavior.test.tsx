@@ -1,8 +1,9 @@
 import { createElement } from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { beforeEach, expect, it, vi } from 'vitest';
+import type { SchemeOfWork } from '@/app/core/types/schemes';
 import { SchemesPage } from './SchemesPage';
-const state = vi.hoisted(() => ({ query: new URLSearchParams('scope=all'), filters: {} as Record<string, unknown>, push: vi.fn(), replace: vi.fn() }));
+const state = vi.hoisted(() => ({ query: new URLSearchParams('scope=all'), schemes: [] as SchemeOfWork[], filters: {} as Record<string, unknown>, push: vi.fn(), replace: vi.fn() }));
 vi.mock('next/navigation', () => ({useRouter: () => ({push: state.push, replace: state.replace}), useSearchParams: () => state.query}));
 vi.mock('next/link', () => ({default: (props: object) => createElement('a', props)}));
 vi.mock('@/app/core/pageIdentity/PageTitleProvider', () => ({useSemanticPageTitle: vi.fn()}));
@@ -12,10 +13,10 @@ vi.mock('@/app/core/hooks/useAcademic', () => ({useCurricula: () => ({curricula:
 vi.mock('@/app/core/hooks/useCohorts', () => ({useCohorts: () => ({cohorts: []})}));
 vi.mock('@/app/core/hooks/useInstructors', () => ({useInstructors: () => ({instructors: []})}));
 vi.mock('@/app/core/hooks/useInstructorCohortAccess', () => ({useInstructorCohortAccess: () => ({assignments: []})}));
-vi.mock('@/app/core/hooks/useSchemes', () => ({useSchemes: (filters: Record<string, unknown>) => { state.filters = filters; return {schemes: [], loading: false, error: null}; }}));
+vi.mock('@/app/core/hooks/useSchemes', () => ({useSchemes: (filters: Record<string, unknown>) => { state.filters = filters; return {schemes: state.schemes, loading: false, error: null}; }}));
 vi.mock('./SchemeComplianceOverview', () => ({SchemeComplianceOverview: () => null}));
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-beforeEach(() => {state.query = new URLSearchParams('scope=all'); state.replace.mockClear();});
+beforeEach(() => {state.schemes = []; state.query = new URLSearchParams('scope=all'); state.replace.mockClear();});
 it('requests unused and archived server states across all permitted terms and preserves search', async () => {
  let view!: ReactTestRenderer;
  await act(async () => {view = create(createElement(SchemesPage));});
@@ -29,5 +30,29 @@ it('requests unused and archived server states across all permitted terms and pr
  expect(state.filters).toMatchObject({scope: 'all', usage: 'archived'});
  expect(search.props.value).toBe('retained algebra');
  expect(JSON.stringify(view.toJSON())).toContain('No schemes match these filters');
+ await act(async () => view.unmount());
+});
+
+
+it('keeps authorized retained class results visible once across usage changes and restoration', async () => {
+ state.query = new URLSearchParams('scope=all&cohort=2&cohort_subject=22');
+ const plan = { id: 7, title: 'Retained plan', subject_name: 'Algebra', applications: [
+   { id: 1, cohort: 1, cohort_subject: 11, status: 'SUSPENDED' },
+   { id: 2, cohort: 2, cohort_subject: 22, status: 'SUSPENDED' },
+ ], archived_at: '2026-12-18' } as SchemeOfWork;
+ state.schemes = [plan];
+ let view!: ReactTestRenderer;
+ await act(async () => { view = create(createElement(SchemesPage)); });
+ const cards = () => view.root.findAllByType('h3').filter(row => row.children.join('') === 'Algebra');
+ expect(cards()).toHaveLength(0);
+ for (const usage of ['archived', 'all', 'unused']) {
+   if (usage === 'unused') { plan.archived_at = null; plan.applications[1].status = 'DETACHED'; }
+   await act(async () => { view.root.findAllByType('select').find(row => row.props.value === state.filters.usage)!.props.onChange({target: {value: usage}}); });
+   expect(cards()).toHaveLength(1);
+   expect(view.root.findAllByType('a').some(row => String(row.props.href).includes('application=2') && String(row.props.href).includes('application_mode=historical'))).toBe(true);
+ }
+ plan.applications[1].status = 'ACTIVE';
+ await act(async () => { view.root.findAllByType('select').find(row => row.props.value === state.filters.usage)!.props.onChange({target: {value: 'active'}}); });
+ expect(cards()).toHaveLength(1);
  await act(async () => view.unmount());
 });
