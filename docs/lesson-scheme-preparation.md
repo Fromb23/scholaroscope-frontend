@@ -954,3 +954,32 @@ TypeScript, scoped ESLint, production build and whitespace validation pass. Arch
 boundaries, thin pages and loading, then stops at existing error-copy findings
 and expired October baselines; no guard or baseline was changed. These mounted
 tests do not claim authenticated browser or production verification.
+
+
+## Scheme discovery action boundary (2026-12-18)
+
+Scheme use labels are Assigned to classes, Not assigned to any class, Archived
+schemes and All schemes. The existing active/unused/archived/all API values are
+unchanged. All schemes aggregates authorized non-deleted schemes within the
+independently selected academic scope; retention is not a lifecycle state.
+Usage, class and subject selections now enter the URL and detail returnTo.
+Browser navigation restores them, including cleared values. Historical class
+links remain explicit, with a separate link to the shared plan.
+
+Card and detail consume the additive server can_assign projection. This grants
+entry to the existing assignment picker, not eligibility for any arbitrary
+class. Target compatibility, staffing and conflicts remain projected by the
+existing picker and independently validated atomically on submission. Historical
+class contexts cannot assign; eligible shared-plan contexts can. Approved,
+archived and academically blocked schemes do not expose assignment entry.
+Week notes are disabled in read-only contexts; preparation requires a writable
+active application. Existing lesson links remain available as View lesson.
+Lifecycle success keeps shared detail and discovery returnTo after removal,
+archive and restoration, with an explicit filter-change notice.
+
+Validation: 153 focused scheme/API/lifecycle-hook tests pass; typecheck and
+scoped component ESLint pass. Production build passes. Aggregate architecture
+passes boundaries/pages/loading and stops at the existing error-copy findings
+and expired October baselines; no baseline or gate changed. No authenticated
+browser or production data verification is claimed. Deploy backend first;
+rollback is a paired code revert preserving applications and receipts.

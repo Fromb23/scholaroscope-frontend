@@ -449,8 +449,8 @@ export function SchemeDetailPage() {
       if (result && isWorkspaceAuthorityCurrent(authority)) {
         if (result.action === 'remove_application' || result.action === 'unarchive') {
           await refetch();
-          if (isWorkspaceAuthorityCurrent(authority)) router.push(`/schemes/${result.id}`);
-        } else router.push('/schemes');
+          if (isWorkspaceAuthorityCurrent(authority)) router.push(`/schemes/${result.id}${safeReturnTo ? `?${new URLSearchParams({ returnTo: safeReturnTo })}` : ''}`);
+        } else router.push(safeReturnTo ?? '/schemes');
       }
     } catch (failure) {
       if (isWorkspaceAuthorityCurrent(authority)) showLifecycleError(failure);
@@ -867,7 +867,7 @@ export function SchemeDetailPage() {
                 ...(['remove_application', 'delete', 'archive', 'unarchive'] as const).map((action) => {
                   const capability = scheme.lifecycle?.[action];
                   return {
-                    label: (action === 'remove_application' ? 'Remove from this class' : action === 'delete' ? 'Delete shared plan' : action === 'unarchive' ? 'Unarchive shared plan' : 'Archive scheme') + (capability?.blocked_reason ? `: ${capability.blocked_reason}` : ''),
+                    label: (action === 'remove_application' ? 'Remove from this class' : action === 'delete' ? 'Delete shared plan' : action === 'unarchive' ? 'Restore scheme' : 'Archive scheme') + (capability?.blocked_reason ? `: ${capability.blocked_reason}` : ''),
                     disabled: !capability?.allowed || lifecycleCommand.hasPendingOperation || (action === 'remove_application' && (historicalContext || !selectedApplication)),
                     onSelect: () => {
                       const message = action === 'remove_application'
@@ -879,7 +879,7 @@ export function SchemeDetailPage() {
                       const authority = captureWorkspaceAuthority(activeOrg?.id);
                       void lifecycleCommand.submit((operation_id) => ({ operation_id, expected_revision: scheme.revision,
                         action, application: action === 'remove_application' ? selectedApplication?.id : undefined }))
-                        .then(async () => { if (!isWorkspaceAuthorityCurrent(authority)) return; await refetch(); if (isWorkspaceAuthorityCurrent(authority)) router.push(action === 'remove_application' || action === 'unarchive' ? `/schemes/${scheme.id}` : '/schemes'); })
+                        .then(async () => { if (!isWorkspaceAuthorityCurrent(authority)) return; await refetch(); if (!isWorkspaceAuthorityCurrent(authority)) return; setActionSuccess('Scheme updated. It may now appear under a different Scheme use filter.'); router.push(action === 'delete' ? (safeReturnTo ?? '/schemes') : `/schemes/${scheme.id}${safeReturnTo ? `?${new URLSearchParams({ returnTo: safeReturnTo })}` : ''}`); })
                         .catch((error) => { if (isWorkspaceAuthorityCurrent(authority)) showLifecycleError(error); });
                     },
                   };
@@ -908,13 +908,13 @@ export function SchemeDetailPage() {
                   disabled: downloadingDocx || !selectedApplication,
                   onSelect: () => void handleDownloadDocx(),
                 },
-                ...(!readOnly
+                ...(!readOnly ? [{ label: 'Edit title', onSelect: () => setTitleEditorOpen(true) }] : []),
+                ...(!historicalContext && scheme.can_assign === true
                   ? [
                       {
-                        label: 'Use for another class',
+                        label: scheme.usage_state === 'UNUSED' ? 'Assign to a class' : 'Use for another class',
                         onSelect: () => void openApplicationPicker(),
                       },
-                      { label: 'Edit title', onSelect: () => setTitleEditorOpen(true) },
                     ]
                   : []),
               ]}
@@ -922,7 +922,9 @@ export function SchemeDetailPage() {
           </div>
         </div>
 
-        <p className="text-sm theme-subtle">{scheme.usage_state === 'UNUSED' ? 'Not currently used by any class' : scheme.usage_state === 'ACTIVE_NOT_VISIBLE' ? 'No active class applications are visible to you' : historicalContext ? 'Class application history' : !selectedApplication ? 'Inspecting shared content. Select a class for preparation or export.' : ''}</p>
+        {!historicalContext && scheme.can_assign === true ? <Button type="button" onClick={openApplicationPicker}>{scheme.usage_state === 'UNUSED' ? 'Assign to a class' : 'Use for another class'}</Button> : null}
+          {historicalContext ? <Link href={`${pathname}?${new URLSearchParams(safeReturnTo ? { returnTo: safeReturnTo } : {})}`}>View shared plan</Link> : null}
+          <p className="text-sm theme-subtle">{scheme.usage_state === 'UNUSED' ? 'Not assigned to any class' : scheme.usage_state === 'ACTIVE_NOT_VISIBLE' ? 'No active class applications are visible to you' : historicalContext ? 'Class application history' : !selectedApplication ? 'Inspecting shared content. Select a class for preparation or export.' : ''}</p>
         {scheme.applications.length > 0 || applicationPickerOpen ? (
           <div className="min-w-0 space-y-2 sm:max-w-lg">
             {scheme.applications.length > 0 ? (
@@ -947,7 +949,7 @@ export function SchemeDetailPage() {
                 }}
               />
             ) : null}
-            {applicationPickerOpen ? (
+            {applicationPickerOpen && !historicalContext && scheme.can_assign === true ? (
               <div className="mt-4 rounded-lg bg-gray-50 p-3">
                 <p className="text-sm font-medium theme-text">Compatible assigned classes</p>
                 {loadingClasses ? (
@@ -1262,6 +1264,7 @@ export function SchemeDetailPage() {
                             openWeek(week.id);
                             setEditingWeekId((current) => (current === week.id ? null : week.id));
                           }}
+                          disabled={readOnly}
                         >
                           <NotebookPen className="h-4 w-4" />
                           Edit week notes
@@ -1403,9 +1406,9 @@ export function SchemeDetailPage() {
                                       {entry.preparation?.state === 'existing' ||
                                       (scheme.calendar_weeks?.find((row) => row.id === week.id)
                                         ?.can_prepare &&
-                                        !scheme.is_historical &&
-                                        scheme.can_edit !== false) ? (
+                                        !readOnly && selectedApplication?.status === 'ACTIVE') ? (
                                         <PrepareEntryLesson
+                                          readOnly={readOnly}
                                           key={selectedApplication?.id}
                                           scheme={{ ...scheme, applications: visibleApplications }}
                                           entry={entry}

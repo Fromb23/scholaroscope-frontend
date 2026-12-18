@@ -71,7 +71,7 @@ function toOptionalNumber(value: string): number | undefined {
   }
 
   const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : undefined;
+  return /^[1-9]\d*$/.test(value) && Number.isSafeInteger(parsed) ? parsed : undefined;
 }
 
 interface SectionHeadingProps {
@@ -202,11 +202,11 @@ export function SchemesPage() {
   const [viewMode, setViewMode] = useState<AdminWorkViewMode>('admin_supervision');
   const [groupingMode, setGroupingMode] = useState<AdminGroupingMode>('class');
   const [search, setSearch] = useState('');
-  const [usageFilter, setUsageFilter] = useState<'active' | 'unused' | 'archived' | 'all'>('active');
+  const [usageFilter, setUsageFilter] = useState<'active' | 'unused' | 'archived' | 'all'>(() => { const usage = searchParams.get('usage'); return usage === 'unused' || usage === 'archived' || usage === 'all' ? usage : 'active'; });
   const [termFilter, setTermFilter] = useState(searchParams.get('term') ?? '');
-  const [cohortSubjectFilter, setCohortSubjectFilter] = useState('');
-  const [subjectFilter, setSubjectFilter] = useState('');
-  const [cohortFilter, setCohortFilter] = useState('');
+  const [cohortSubjectFilter, setCohortSubjectFilter] = useState(() => { const id = toOptionalNumber(searchParams.get('cohort_subject') ?? ''); return id ? String(id) : ''; });
+  const [subjectFilter, setSubjectFilter] = useState(() => { const id = toOptionalNumber(searchParams.get('subject') ?? ''); return id ? String(id) : ''; });
+  const [cohortFilter, setCohortFilter] = useState(() => { const id = toOptionalNumber(searchParams.get('cohort') ?? ''); return id ? String(id) : ''; });
   const [instructorFilter, setInstructorFilter] = useState('');
   const [actionError, setActionError] = useState<string | null>(null);
   const [downloadingId, setDownloadingId] = useState<number | null>(null);
@@ -314,23 +314,20 @@ export function SchemesPage() {
       : 'Admin supervision shows organization work by class, instructor, and subject.';
 
   useEffect(() => {
-    const requestedCohortSubject = searchParams.get('cohort_subject');
-    const requestedSubject = searchParams.get('subject');
-    const requestedCohort = searchParams.get('cohort');
-    const requestedTerm = searchParams.get('term') ?? '';
-    if (requestedTerm !== termFilter) {
-      setTermFilter(requestedTerm);
-    }
-    if (requestedCohortSubject && requestedCohortSubject !== cohortSubjectFilter) {
-      setCohortSubjectFilter(requestedCohortSubject);
-    }
-    if (!requestedCohortSubject && requestedSubject && requestedSubject !== subjectFilter) {
-      setSubjectFilter(requestedSubject);
-    }
-    if (requestedCohort && requestedCohort !== cohortFilter) {
-      setCohortFilter(requestedCohort);
-    }
-  }, [cohortFilter, cohortSubjectFilter, searchParams, subjectFilter, termFilter]);
+    const usage = searchParams.get('usage');
+    setUsageFilter(usage === 'unused' || usage === 'archived' || usage === 'all' ? usage : 'active');
+    setTermFilter(searchParams.get('term') ?? '');
+    const positiveId = (key: string) => { const raw = searchParams.get(key) ?? ''; return /^[1-9]\d*$/.test(raw) ? raw : ''; };
+    setCohortSubjectFilter(positiveId('cohort_subject'));
+    setSubjectFilter(positiveId('subject'));
+    setCohortFilter(positiveId('cohort'));
+  }, [searchParams]);
+
+  const updateDiscoveryFilter = (key: string, value: string) => {
+    const params = new URLSearchParams(searchParams.toString());
+    if (value) params.set(key, value); else params.delete(key);
+    router.replace(`/schemes?${params}`, { scroll: false });
+  };
 
   useEffect(() => {
     if (termsLoading || terms.length === 0) {
@@ -434,6 +431,7 @@ export function SchemesPage() {
   );
   const workspaceHref = useMemo(() => {
     const params = new URLSearchParams();
+    params.set('usage', usageFilter);
     if (allTerms) params.set('scope', 'all');
     else if (explicitTermId) params.set('term', String(explicitTermId));
     if (cohortSubjectFilter) params.set('cohort_subject', cohortSubjectFilter);
@@ -442,7 +440,7 @@ export function SchemesPage() {
     if (safeReturnTo) params.set('returnTo', safeReturnTo);
     const query = params.toString();
     return query ? `/schemes?${query}` : '/schemes';
-  }, [allTerms, cohortFilter, cohortSubjectFilter, explicitTermId, safeReturnTo, subjectFilter]);
+  }, [allTerms, cohortFilter, cohortSubjectFilter, explicitTermId, safeReturnTo, subjectFilter, usageFilter]);
   const createSchemeHref = useMemo(() => {
     const params = new URLSearchParams();
     if (cohortSubjectFilter) params.set('cohort_subject', cohortSubjectFilter);
@@ -643,10 +641,10 @@ export function SchemesPage() {
             label="Search"
           />
           <Select
-              label="Class use"
+              label="Scheme use"
               value={usageFilter}
-              onChange={(event) => setUsageFilter(event.target.value as 'active' | 'unused' | 'archived' | 'all')}
-              options={[{ value: 'active', label: 'Currently used schemes' }, { value: 'unused', label: 'Not currently used by any class' }, { value: 'archived', label: 'Archived schemes' }, { value: 'all', label: 'All retained plans' }]}
+              onChange={(event) => { setUsageFilter(event.target.value as 'active' | 'unused' | 'archived' | 'all'); updateDiscoveryFilter('usage', event.target.value); }}
+              options={[{ value: 'active', label: 'Assigned to classes' }, { value: 'unused', label: 'Not assigned to any class' }, { value: 'archived', label: 'Archived schemes' }, { value: 'all', label: 'All schemes' }]}
             />
             <Select
             label="Term"
@@ -665,7 +663,7 @@ export function SchemesPage() {
             <Select
               label="Class subject"
               value={cohortSubjectFilter}
-              onChange={(event) => setCohortSubjectFilter(event.target.value)}
+              onChange={(event) => { setCohortSubjectFilter(event.target.value); updateDiscoveryFilter('cohort_subject', event.target.value); }}
               options={[
                 { value: '', label: 'All class subjects' },
                 ...visibleAssignedCohortSubjectOptions.map((option) => ({
@@ -678,7 +676,7 @@ export function SchemesPage() {
             <Select
               label="Subject"
               value={subjectFilter}
-              onChange={(event) => setSubjectFilter(event.target.value)}
+              onChange={(event) => { setSubjectFilter(event.target.value); updateDiscoveryFilter('subject', event.target.value); }}
               options={[
                 { value: '', label: 'All subjects' },
                 ...subjects.map((subject) => ({ value: String(subject.id), label: subject.name })),
@@ -688,7 +686,7 @@ export function SchemesPage() {
           <Select
             label="Class"
             value={cohortFilter}
-            onChange={(event) => setCohortFilter(event.target.value)}
+            onChange={(event) => { setCohortFilter(event.target.value); updateDiscoveryFilter('cohort', event.target.value); }}
             options={[
               { value: '', label: 'All classes' },
               ...availableCohorts.map((cohort) => ({ value: String(cohort.id), label: cohort.name })),
@@ -721,7 +719,7 @@ export function SchemesPage() {
             </h2>
             <p className="mt-1 text-sm theme-subtle">
               {usageFilter === 'unused'
-                ? 'No unused retained plans match these filters. Choose All permitted terms to find plans from an earlier term; historical plans remain read-only.'
+                ? 'No unassigned schemes match these filters. Choose All permitted terms to find plans from an earlier term; historical plans remain read-only.'
                 : usageFilter === 'archived'
                   ? 'No archived plans match these filters. Choose All permitted terms to review earlier archives.'
                 : viewMode === 'my_teaching'

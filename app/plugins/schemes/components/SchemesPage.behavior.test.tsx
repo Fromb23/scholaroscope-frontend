@@ -70,13 +70,26 @@ it('keeps active destinations stable across discovery changes and reactivation',
  const activeHref = destination(1)!.props.href;
  expect(destination(2)).toBeUndefined();
  await change('all');
- expect(destination(1)!.props.href).toBe(activeHref);
+ expect(new URL(destination(1)!.props.href, 'http://localhost').searchParams.get('application')).toBe(new URL(activeHref, 'http://localhost').searchParams.get('application'));
  expect(destination(2)!.props.href).toContain('application_mode=historical');
  plan.applications[1].status = 'ACTIVE';
  for (const usage of ['active', 'all', 'active']) {
    await change(usage);
-   expect(destination(1)!.props.href).toBe(activeHref);
+   expect(new URL(destination(1)!.props.href, 'http://localhost').searchParams.get('application')).toBe(new URL(activeHref, 'http://localhost').searchParams.get('application'));
    expect(destination(2)!.props.href).not.toContain('application_mode=historical');
  }
+ await act(async () => view.unmount());
+});
+
+it('restores discovery from the URL and carries it into shared-plan navigation', async () => {
+ state.query = new URLSearchParams('scope=all&usage=unused');
+ state.schemes = [{id: 7, title: 'Reusable', usage_state: 'UNUSED', applications: []} as unknown as SchemeOfWork];
+ let view!: ReactTestRenderer;
+ await act(async () => {view = create(createElement(SchemesPage));});
+ expect(state.filters).toMatchObject({scope: 'all', usage: 'unused'});
+ const open = view.root.findAllByType('button').find(row => row.children.includes('View plan'))!;
+ await act(async () => open.props.onClick());
+ const destination = new URL(state.push.mock.calls.at(-1)![0], 'http://localhost');
+ expect(destination.searchParams.get('returnTo')).toBe('/schemes?usage=unused&scope=all');
  await act(async () => view.unmount());
 });
