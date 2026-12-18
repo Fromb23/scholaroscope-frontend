@@ -2,23 +2,24 @@
 import { useId, useState } from 'react';
 import Link from 'next/link';
 import { ChevronDown, ChevronRight } from 'lucide-react';
-import type { SchemeApplication } from '@/app/core/types/schemes';
+import { schemeApplicationMode } from '../lib/applicationContext';
+import type { SchemeOfWork } from '@/app/core/types/schemes';
 export function SchemeClassList({
-  applications,
+  scheme,
   pathname,
   returnTo = '/schemes',
   selectedId,
-  historical = false,
+  includeRetained = false,
 }: {
-  applications: SchemeApplication[];
+  scheme: SchemeOfWork;
   pathname: string;
   returnTo?: string;
   selectedId?: number;
-  historical?: boolean;
+  includeRetained?: boolean;
 }) {
   const [expanded, setExpanded] = useState(selectedId !== undefined);
   const id = useId();
-  const classes = historical ? applications : applications.filter((item) => item.status === 'ACTIVE');
+  const classes = includeRetained ? scheme.applications : scheme.applications.filter((item) => item.status === 'ACTIVE');
   return (
     <section className="min-w-0 rounded-xl border theme-border">
       <button
@@ -28,7 +29,7 @@ export function SchemeClassList({
         onClick={() => setExpanded(!expanded)}
         className="flex min-h-12 w-full items-center justify-between gap-3 rounded-xl p-4 text-left font-medium theme-text theme-hover-surface focus-visible:outline-2 focus-visible:outline-blue-500"
       >
-        <span>{historical ? 'Retained class history' : 'Classes using this scheme'} · {classes.length}</span>
+        <span>{includeRetained ? 'Class applications' : 'Classes using this scheme'} · {classes.length}</span>
         <ChevronDown aria-hidden="true" className="h-5 w-5 shrink-0" />
       </button>
       <div id={id} hidden={!expanded} className="border-t theme-border p-2">
@@ -37,7 +38,7 @@ export function SchemeClassList({
             <li key={item.id}>
               <Link
                 href={
-                  pathname + '?' + new URLSearchParams({ application: String(item.id), returnTo, ...(historical ? { application_mode: 'historical' } : {}) })
+                  pathname + '?' + new URLSearchParams({ application: String(item.id), returnTo, ...(schemeApplicationMode(scheme, item) === 'historical' ? { application_mode: 'historical' } : {}) })
                 }
                 aria-current={selectedId === item.id ? 'page' : undefined}
                 className="flex min-h-14 flex-col gap-2 rounded-lg p-3 theme-text theme-hover-surface focus-visible:outline-2 focus-visible:outline-blue-500 sm:flex-row sm:items-center sm:justify-between"
@@ -49,7 +50,7 @@ export function SchemeClassList({
                   ) : null}
                 </span>
                 <span className="flex shrink-0 items-center gap-2 text-sm">
-                  Open class scheme
+                  {schemeApplicationMode(scheme, item) === 'historical' ? 'Open class history' : 'Open class scheme'}
                   <ChevronRight aria-hidden="true" className="h-4 w-4" />
                 </span>
               </Link>

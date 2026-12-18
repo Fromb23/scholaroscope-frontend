@@ -87,10 +87,10 @@ export function SchemeCard({
         </div>
       </div>
       <SchemeClassList
-        applications={scheme.applications ?? []}
+        scheme={scheme}
         pathname={'/schemes/' + scheme.id}
         returnTo={returnTo}
-        historical={Boolean(includeRetained || scheme.is_historical || scheme.archived_at || scheme.usage_state === 'UNUSED')}
+        includeRetained={Boolean(includeRetained || scheme.is_historical || scheme.archived_at || scheme.usage_state === 'UNUSED')}
       />
     </Card>
   );

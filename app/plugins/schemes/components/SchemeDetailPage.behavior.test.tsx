@@ -1,11 +1,15 @@
 import { createElement } from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { beforeEach, expect, it, vi } from 'vitest';
+import { SchemeCard } from './SchemeCard';
+import type { SchemeOfWork } from '@/app/core/types/schemes';
 import { SchemeDetailPage } from './SchemeDetailPage';
 import type { SchemeGenerationJob } from '@/app/core/types/schemes';
 const state = vi.hoisted(() => ({
   query: new URLSearchParams('application=22&week=7'),
   push: vi.fn(),
+  detailContext: vi.fn(),
+  download: vi.fn(),
   lifecycle: vi.fn(),
   apply: vi.fn(),
   targets: [] as Array<Record<string, unknown>>,
@@ -51,14 +55,15 @@ vi.mock('@/app/core/drafts/classroomDraft', () => ({
   }),
 }));
 vi.mock('@/app/core/hooks/useSchemes', () => ({
-  useSchemeDetail: () => ({
+  useSchemeDetail: (...args: unknown[]) => { state.detailContext(...args); return ({
+    downloadSchemeDocx: state.download,
     loading: state.loading,
     scheme: state.scheme,
     weeks: state.weeks,
     refetch: state.refetch,
     updateEntry: state.updateEntry,
     updateWeek: state.updateWeek,
-  }),
+  }); },
   useSchemeLifecycle: () => ({ hasPendingOperation: false, submit: state.lifecycle, resolvePendingOperation: vi.fn() }),
   useSchemeSharing: () => ({ targets: {data: state.targets}, apply: state.apply }),
   useSchemeTeachingDetails: () => state.teaching,
@@ -662,5 +667,45 @@ it.each([
   if (!state.scheme.is_historical) expect(rendered).not.toContain('historical record');
   expect(view.root.findAllByType('textarea')).toHaveLength(0);
   expect(view.root.findAllByType('button').some(row => row.children.join('') === 'Edit lesson fields')).toBe(false);
+  await act(async () => view.unmount());
+});
+
+// Mount the real listing card and follow its generated destination into detail.
+it.each([
+  { usage: false, status: 'ACTIVE', fields: {}, retained: false },
+  { usage: true, status: 'ACTIVE', fields: {}, retained: false },
+  { usage: true, status: 'DETACHED', fields: {}, retained: true },
+  { usage: true, status: 'HISTORICAL', fields: {}, retained: true },
+  { usage: true, status: 'SUSPENDED', fields: { archived_at: '2026-12-18' }, retained: true },
+  { usage: false, status: 'ACTIVE', fields: { is_historical: true }, retained: true },
+  { usage: true, status: 'ACTIVE', fields: { is_historical: true }, retained: true },
+  { usage: true, status: 'ACTIVE', fields: { approved_revision: 2 }, retained: false },
+  { usage: true, status: 'ACTIVE', fields: { can_edit: false }, retained: false },
+])('follows listing context through detail, review and export: %j', async ({ usage, status, fields, retained }) => {
+  Object.assign(state.scheme, fields);
+  (state.scheme.applications as Array<{status: string}>)[0].status = status;
+  let view!: ReactTestRenderer;
+  await act(async () => { view = create(createElement(SchemeCard, {
+    scheme: state.scheme as unknown as SchemeOfWork, includeRetained: usage,
+    downloading: false, onOpen: vi.fn(), onDownloadDocx: vi.fn(),
+  })); });
+  const link = view.root.findAllByType('a').find(row => String(row.props.href).includes('application=22'))!;
+  expect(link).toBeDefined();
+  state.query = new URL(link.props.href, 'https://example.test').searchParams;
+  expect(state.query.get('application_mode') === 'historical').toBe(retained);
+  await act(async () => { view.unmount(); view = create(createElement(SchemeDetailPage)); });
+  expect(state.detailContext).toHaveBeenLastCalledWith(3, '22', retained ? 'historical' : 'active');
+  const selected = view.root.findAllByType('select').find(row => row.props.value === (retained ? 'historical:22' : '22'))!;
+  expect(selected.props.value).toBe(retained ? 'historical:22' : '22');
+  if (retained || 'approved_revision' in fields || 'can_edit' in fields) {
+    expect(view.root.findAllByType('button').some(row => row.children.join('') === 'Edit lesson fields')).toBe(false);
+  }
+  const review = view.root.findAllByType('button').find(row => row.children.join('') === 'Term review')!;
+  await act(async () => review.props.onClick());
+  const reviewQuery = new URL(state.push.mock.calls.at(-1)![0], 'https://example.test').searchParams;
+  expect(reviewQuery.get('application')).toBe('22');
+  expect(reviewQuery.get('application_mode') === 'historical').toBe(retained);
+  await act(async () => view.root.findAllByType('button').find(row => row.children.join('') === 'Download Word document')!.props.onClick());
+  expect(state.download).toHaveBeenCalled();
   await act(async () => view.unmount());
 });
