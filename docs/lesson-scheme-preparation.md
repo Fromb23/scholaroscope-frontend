@@ -1027,3 +1027,35 @@ The aggregate architecture check stops at existing error-copy violations and
 expired baselines. The separately run workspace guard also reports expired
 baselines and the unchanged admin/instructors route finding. No baseline was
 modified. These are mounted component/domain tests, not authenticated browser E2E.
+
+## Assignment picker initialization correction (2026-12-19)
+
+Reference: `8cfdd5537652322958aa3fbe5f87446ca998333d`. The eligibility
+cleanup consumed `share=1` and the requested class while detail was initially
+null. Detail loading now suspends picker visibility, target discovery and
+submission while preserving intent and preselection. Explicit denied capability,
+historical/archive context, failed/missing detail or missing identity clears
+intent and selections. Restoring authority after denial or Cancel requires a
+new explicit action. Scope changes fence discovery immediately and clear manual
+state before another scheme, workspace or actor can use it. Existing sharing
+query keys, abort signals, compatibility validation and backend authority remain
+the owners; no backend, cache store or assignment pipeline changed. Five damaged
+middle-dot separators were restored as UTF-8.
+
+Deferred API fixtures mount the real detail and sharing hooks. Coverage includes
+initial loading, exactly one authorized discovery, requested class retention and
+successful reassignment, denied/failed/missing/historical responses, revocation
+with abort and late completion, selection clearing, restored authority, background
+refresh, explicit cancellation, and both loading and authorized scope changes.
+The initial fixture performs zero target/submission calls before authority;
+authorized resolution performs one target call. Blocked fixtures perform zero
+assignment calls. This measures local request work, not production capacity.
+
+Validation: 176 tests pass across 28 scheme component/navigation, API, detail,
+sharing, preparation, review and lifecycle suites. Scoped ESLint, TypeScript and
+production build pass. Architecture passes boundaries, thin pages and loading,
+then stops at existing error-copy violations/expired baselines. Separate plugin,
+security-presentation and customer-platform guards pass; workspace guard reports
+existing expired baselines and the unchanged admin/instructors finding. No guard
+or baseline was bypassed. Rollback is a frontend commit revert; no migration or
+backend rollout is needed. Authenticated browser verification was not performed.

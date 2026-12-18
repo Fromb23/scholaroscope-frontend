@@ -417,25 +417,31 @@ export function SchemeDetailPage() {
   );
   const [applyingClasses, setApplyingClasses] = useState(false);
   const actionScope = JSON.stringify([activeOrg?.id, user?.id, workspaceGeneration, schemeId]);
-  const previousActionScope = useRef(actionScope);
+  const [previousActionScope, setPreviousActionScope] = useState(actionScope);
   useEffect(() => {
-    if (previousActionScope.current === actionScope) return;
-    previousActionScope.current = actionScope;
+    if (previousActionScope === actionScope) return;
+    setPreviousActionScope(actionScope);
     setActionError(null);
     setActionSuccess(null);
     setConflictingScheme(null);
     setSelectedCompatibleIds([]);
     setApplicationPickerOpen(false);
     setApplyingClasses(false);
-  }, [actionScope]);
-  const assignmentEligible = scheme?.can_assign === true && !scheme.is_historical && !scheme.archived_at
-    && searchParams.get('application_mode') !== 'historical';
+  }, [actionScope, previousActionScope]);
+  // Loading suspends discovery and visibility without dismissing navigation intent.
+  // Only definitive denial consumes that intent; restored authority needs a new click.
+  const assignmentDenied = !activeOrg?.id || !user?.id || !schemeId || Boolean(error)
+    || searchParams.get('application_mode') === 'historical'
+    || Boolean(scheme && (scheme.can_assign !== true || scheme.is_historical || scheme.archived_at))
+    || (!loading && !scheme);
+  const assignmentEligible = !loading && !assignmentDenied
+    && previousActionScope === actionScope && scheme?.can_assign === true;
   useEffect(() => {
-    if (!assignmentEligible) {
+    if (assignmentDenied) {
       setApplicationPickerOpen(false);
       setSelectedCompatibleIds([]);
     }
-  }, [assignmentEligible]);
+  }, [assignmentDenied]);
   const sharing = useSchemeSharing(schemeId, applicationPickerOpen && assignmentEligible);
   const compatibleClasses = assignmentEligible && !sharing.targets.isFetching && !sharing.targets.error
     ? sharing.targets.data ?? [] : [];
@@ -869,9 +875,9 @@ export function SchemeDetailPage() {
             </div>
             <p className="text-sm theme-subtle">
               {activeApplications.length <= 1
-                ? `${selectedApplication?.cohort_name || scheme.cohort_name} Â· `
+                ? `${selectedApplication?.cohort_name || scheme.cohort_name} · `
                 : ''}
-              {scheme.term_name} Â· {scheme.academic_year_name}
+              {scheme.term_name} · {scheme.academic_year_name}
             </p>
           </div>
 
@@ -958,7 +964,7 @@ export function SchemeDetailPage() {
                   { value: '', label: 'Choose a class' },
                     ...scheme.applications.flatMap((item) => [
                       ...(schemeApplicationMode(scheme, item) === 'active' ? [{ value: String(item.id), label: item.cohort_name }] : []),
-                      { value: `historical:${item.id}`, label: `Class history: ${item.cohort_name} Â· ${item.status_display ?? item.status}` },
+                      { value: `historical:${item.id}`, label: `Class history: ${item.cohort_name} · ${item.status_display ?? item.status}` },
                     ]),
                 ]}
                 onChange={(event) => {
@@ -972,7 +978,7 @@ export function SchemeDetailPage() {
                 }}
               />
             ) : null}
-            {applicationPickerOpen && !historicalContext && scheme.can_assign === true ? (
+            {applicationPickerOpen && assignmentEligible ? (
               <div className="mt-4 rounded-lg bg-gray-50 p-3">
                 <p className="text-sm font-medium theme-text">Compatible assigned classes</p>
                 {loadingClasses ? (
@@ -1007,7 +1013,7 @@ export function SchemeDetailPage() {
                               )
                             }
                           />
-                          {item.cohort_name} Â· {item.subject_name}
+                          {item.cohort_name} · {item.subject_name}
                           {item.reason ? ` - ${item.reason}` : ''}
                         </label>
                       ))}
@@ -1036,7 +1042,7 @@ export function SchemeDetailPage() {
                     type="button"
                     size="sm"
                     variant="secondary"
-                    onClick={() => setApplicationPickerOpen(false)}
+                    onClick={() => { setApplicationPickerOpen(false); setSelectedCompatibleIds([]); }}
                   >
                     Cancel
                   </Button>
@@ -1502,7 +1508,7 @@ export function SchemeDetailPage() {
                                                   key={application.id}
                                                   className="text-xs theme-subtle"
                                                 >
-                                                  {application.cohort_name} Â·{' '}
+                                                  {application.cohort_name} ·{' '}
                                                   {coverage
                                                     ? `${coverage.TAUGHT} taught, ${coverage.PARTIALLY_TAUGHT} partially taught, ${coverage.NOT_TAUGHT} confirmed not taught, ${coverage.NOT_CONFIRMED} delivery unconfirmed`
                                                     : 'Coverage unknown; no confirmed delivery record'}
