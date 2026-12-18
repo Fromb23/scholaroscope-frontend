@@ -56,3 +56,27 @@ it('keeps authorized retained class results visible once across usage changes an
  expect(cards()).toHaveLength(1);
  await act(async () => view.unmount());
 });
+
+it('keeps active destinations stable across discovery changes and reactivation', async () => {
+ const plan = { id: 7, title: 'Shared', applications: [
+   { id: 1, status: 'ACTIVE', cohort_name: 'Active' },
+   { id: 2, status: 'DETACHED', cohort_name: 'Retained' },
+ ] } as SchemeOfWork;
+ state.schemes = [plan];
+ let view!: ReactTestRenderer;
+ await act(async () => { view = create(createElement(SchemesPage)); });
+ const destination = (id: number) => view.root.findAllByType('a').find(row => String(row.props.href).includes('application=' + id));
+ const change = async (usage: string) => { await act(async () => view.root.findAllByType('select').find(row => row.props.value === state.filters.usage)!.props.onChange({target: {value: usage}})); };
+ const activeHref = destination(1)!.props.href;
+ expect(destination(2)).toBeUndefined();
+ await change('all');
+ expect(destination(1)!.props.href).toBe(activeHref);
+ expect(destination(2)!.props.href).toContain('application_mode=historical');
+ plan.applications[1].status = 'ACTIVE';
+ for (const usage of ['active', 'all', 'active']) {
+   await change(usage);
+   expect(destination(1)!.props.href).toBe(activeHref);
+   expect(destination(2)!.props.href).not.toContain('application_mode=historical');
+ }
+ await act(async () => view.unmount());
+});

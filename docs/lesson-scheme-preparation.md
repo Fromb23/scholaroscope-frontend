@@ -931,3 +931,26 @@ targeted lifecycle invalidation. TypeScript, scoped ESLint, production build and
 diff whitespace checks pass. Architecture passes boundaries, thin pages and
 loading, then stops at existing error-copy findings and expired October baselines.
 No baseline was changed. Browser/production visual verification was not performed.
+## Discovery and application navigation correction (2026-12-18)
+
+The retained-discovery regression coupled list inclusion to historical navigation.
+`SchemeClassList.includeRetained` now controls visibility only. The existing
+application-context module owns the navigation mode: ACTIVE on a non-archived,
+non-historical scheme opens operationally; all other applications open explicit
+`application_mode=historical` access. This rule consumes projected lifecycle,
+never dates or list filters. Selection and the detail picker reuse it; explicit
+history inspection remains available. Archived detail is read-only even without
+an application. Approval, permissions and backend action capabilities still apply.
+
+Mounted regressions follow card destinations into detail, check selected identity
+and hook mode, review URLs and export invocation, and cover mixed active/detached
+classes, filter switching, restoration, historical and archived plans and approval
+restrictions. There are no added API requests, queries, jobs or dependencies:
+work remains one local pass over authorized applications. Rollback is a frontend
+revert; no lifecycle, schema or backend change is needed.
+
+Validation: 148 tests in 24 focused suites pass with two bounded workers.
+TypeScript, scoped ESLint, production build and whitespace validation pass. Architecture passes
+boundaries, thin pages and loading, then stops at existing error-copy findings
+and expired October baselines; no guard or baseline was changed. These mounted
+tests do not claim authenticated browser or production verification.

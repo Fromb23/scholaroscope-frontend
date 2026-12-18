@@ -29,8 +29,8 @@ describe('shared scheme presentation', () => {
   it('opens retained applications with explicit historical context', async () => {
     let view!: ReactTestRenderer;
     await act(async () => { view = create(createElement(SchemeClassList, {
-      applications: [{ id: 31, status: 'DETACHED', cohort_name: 'East' }] as SchemeOfWork['applications'],
-      pathname: '/schemes/7', selectedId: 31, historical: true,
+      scheme: { applications: [{ id: 31, status: 'DETACHED', cohort_name: 'East' }] } as SchemeOfWork,
+      pathname: '/schemes/7', selectedId: 31, includeRetained: true,
     })); });
     const link = view.root.findByType('a');
     const query = new URL(link.props.href, 'http://localhost').searchParams;

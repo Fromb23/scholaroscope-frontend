@@ -1,7 +1,7 @@
 'use client';
 
 import { selectedSchemeWeek } from '@/app/plugins/schemes/lib/weekNavigation';
-import { selectSchemeApplication } from '@/app/plugins/schemes/lib/applicationContext';
+import { selectSchemeApplication, schemeApplicationMode } from '@/app/plugins/schemes/lib/applicationContext';
 import { SchemeTermReview } from './SchemeTermReview';
 import { resolveErrorMessage } from '@/app/core/errors';
 
@@ -525,7 +525,7 @@ export function SchemeDetailPage() {
   const selectedApplication = selectSchemeApplication(scheme, searchParams.get('application') ?? searchParams.get('application_id'), historicalContext);
   const selectedClass = selectedApplication?.cohort_subject;
   const readOnly = historicalContext || Boolean(
-    scheme?.is_historical || scheme?.approved_revision != null || scheme?.can_edit === false,
+    scheme?.is_historical || scheme?.archived_at || scheme?.approved_revision != null || scheme?.can_edit === false,
   );
   const isTitleDirty = Boolean(scheme && titleDraft.trim() !== scheme.title.trim());
 
@@ -932,7 +932,7 @@ export function SchemeDetailPage() {
                 options={[
                   { value: '', label: 'Choose a class' },
                     ...scheme.applications.flatMap((item) => [
-                      ...(item.status === 'ACTIVE' && !scheme.is_historical ? [{ value: String(item.id), label: item.cohort_name }] : []),
+                      ...(schemeApplicationMode(scheme, item) === 'active' ? [{ value: String(item.id), label: item.cohort_name }] : []),
                       { value: `historical:${item.id}`, label: `Class history: ${item.cohort_name} · ${item.status_display ?? item.status}` },
                     ]),
                 ]}
