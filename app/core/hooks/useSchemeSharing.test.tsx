@@ -1,0 +1,31 @@
+import { createElement } from 'react';
+import { act, create } from 'react-test-renderer';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { expect, it, vi } from 'vitest';
+import { useSchemeSharing } from './useSchemes';
+const state = vi.hoisted(() => ({ get: vi.fn(), apply: vi.fn() }));
+vi.mock('@/app/context/AuthContext', () => ({ useAuth: () => ({ activeOrg: { id: 1 }, user: { id: 2 }, workspaceGeneration: 3 }) }));
+vi.mock('@/app/core/api/schemes', () => ({ schemesAPI: { getCompatibleCohortSubjects: state.get, applyToCohortSubjects: state.apply } }));
+it('does no discovery or submission while disabled and cancels late discovery on revocation', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  let sharing!: ReturnType<typeof useSchemeSharing>;
+  let signal!: AbortSignal;
+  let finish!: (rows: unknown[]) => void;
+  state.get.mockImplementation((_id: number, value: AbortSignal) => { signal = value; return new Promise(resolve => { finish = resolve; }); });
+  function Harness({ enabled }: { enabled: boolean }) { sharing = useSchemeSharing(4, enabled); return null; }
+  const render = (enabled: boolean) => createElement(QueryClientProvider, { client }, createElement(Harness, { enabled }));
+  let view!: ReturnType<typeof create>;
+  await act(async () => { view = create(render(false)); });
+  expect(state.get).not.toHaveBeenCalled();
+  await expect(sharing.apply([9])).rejects.toThrow('Assignment is not available');
+  expect(state.apply).not.toHaveBeenCalled();
+  await act(async () => view.update(render(true)));
+  expect(state.get).toHaveBeenCalledTimes(1);
+  await act(async () => view.update(render(false)));
+  expect(signal.aborted).toBe(true);
+  await act(async () => finish([{ id: 9 }]));
+  expect(sharing.targets.data).toBeUndefined();
+  await expect(sharing.apply([9])).rejects.toThrow('Assignment is not available');
+  await act(async () => view.unmount());
+  client.clear();
+});

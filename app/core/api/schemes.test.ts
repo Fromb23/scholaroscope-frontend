@@ -50,7 +50,7 @@ describe('scheme application API', () => {
       { id: 9, cohort_subject: 22 },
     ]);
 
-    expect(get).toHaveBeenCalledWith('/schemes/4/compatible-cohort-subjects/');
+    expect(get).toHaveBeenCalledWith('/schemes/4/compatible-cohort-subjects/', { signal: undefined });
     expect(post).toHaveBeenCalledWith('/schemes/4/applications/', {
       cohort_subject_ids: [22, 23],
     });

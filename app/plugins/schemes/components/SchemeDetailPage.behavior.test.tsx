@@ -8,6 +8,10 @@ import type { SchemeGenerationJob } from '@/app/core/types/schemes';
 const state = vi.hoisted(() => ({
   query: new URLSearchParams('application=22&week=7'),
   push: vi.fn(),
+  toast: vi.fn(),
+  recover: vi.fn(),
+  pending: false,
+  sharing: vi.fn(),
   detailContext: vi.fn(),
   download: vi.fn(),
   lifecycle: vi.fn(),
@@ -33,6 +37,7 @@ const state = vi.hoisted(() => ({
     { id: 8, week_number: 2, week_type: 'TEACHING' },
   ],
 }));
+vi.mock('@/app/components/ui/toast/useToast', () => ({ useToast: () => ({ showToast: state.toast }) }));
 vi.mock('next/navigation', () => ({
   useParams: () => ({ id: state.id }),
   usePathname: () => `/schemes/${state.id}`,
@@ -64,8 +69,8 @@ vi.mock('@/app/core/hooks/useSchemes', () => ({
     updateEntry: state.updateEntry,
     updateWeek: state.updateWeek,
   }); },
-  useSchemeLifecycle: () => ({ hasPendingOperation: false, submit: state.lifecycle, resolvePendingOperation: vi.fn() }),
-  useSchemeSharing: () => ({ targets: {data: state.targets}, apply: state.apply }),
+  useSchemeLifecycle: () => ({ hasPendingOperation: state.pending, submit: state.lifecycle, resolvePendingOperation: state.recover }),
+  useSchemeSharing: (...args: unknown[]) => { state.sharing(...args); return { targets: {data: state.targets}, apply: state.apply }; },
   useSchemeTeachingDetails: () => state.teaching,
 }));
 vi.mock('@/app/components/ui/Modal', () => ({ default: () => null }));
@@ -87,6 +92,10 @@ beforeEach(() => {
   vi.stubGlobal('document', {
     documentElement: { style: { setProperty: vi.fn(), removeProperty: vi.fn() } },
   });
+  state.pending = false;
+  state.toast.mockClear();
+  state.recover.mockReset();
+  state.sharing.mockClear();
   state.lifecycle.mockReset();
   state.apply.mockReset();
   state.targets = [];
@@ -108,7 +117,7 @@ beforeEach(() => {
     id: 3,
     title: 'Full saved scheme title for a very long curriculum topic',
     status_display: 'Generated',
-    can_edit: true, can_assign: true,
+    can_edit: true, can_assign: true, can_prepare: true,
     applications: [
       { id: 22, cohort_subject: 99, cohort_name: 'Class A', status: 'ACTIVE' },
       { id: 23, cohort_subject: 100, cohort_name: 'Class B', status: 'ACTIVE' },
@@ -722,5 +731,60 @@ for (const blocked of [{ can_assign: false }, { can_assign: false, archived_at: 
     await act(async () => { view = create(createElement(SchemeCard, { scheme: state.scheme as unknown as SchemeOfWork, downloading: false, onDownloadDocx: vi.fn(), onOpen: vi.fn() })); });
     expect(view.root.findAllByType('a').some(row => String(row.props.href).includes('share=1'))).toBe(false);
     await act(async () => view.unmount());
+  });
+}
+
+for (const approved of [false, true]) {
+  it(`keeps teaching preparation independent of approved content: ${approved}`, async () => {
+    Object.assign(state.scheme, { approved_revision: approved ? 2 : null, can_edit: !approved });
+    let view!: ReactTestRenderer;
+    await act(async () => { view = create(createElement(SchemeDetailPage)); });
+    expect(view.root.findAllByType('a').some(row => String(row.props.href).includes('/lesson-plans/new?'))).toBe(true);
+    Object.assign(state.scheme, { can_prepare: false });
+    await act(async () => view.update(createElement(SchemeDetailPage)));
+    expect(view.root.findAllByType('a').some(row => String(row.props.href).includes('/lesson-plans/new?'))).toBe(false);
+    (state.scheme.entries as Array<Record<string, unknown>>)[0].preparation = { state: 'existing', lesson_plan: { id: 55, status: 'DRAFT' } };
+    await act(async () => view.update(createElement(SchemeDetailPage)));
+    expect(view.root.findAllByType('a').some(row => String(row.props.href).includes('/lesson-plans/55?'))).toBe(true);
+    await act(async () => view.unmount());
+  });
+}
+it('closes URL initialized assignment discovery when authority is revoked', async () => {
+  state.query = new URLSearchParams('share=1');
+  let view!: ReactTestRenderer;
+  await act(async () => { view = create(createElement(SchemeDetailPage)); });
+  expect(state.sharing).toHaveBeenLastCalledWith(3, true);
+  Object.assign(state.scheme, { can_assign: false });
+  await act(async () => view.update(createElement(SchemeDetailPage)));
+  expect(state.sharing).toHaveBeenLastCalledWith(3, false);
+  expect(view.root.findAllByType('input').filter(row => row.props.type === 'checkbox')).toHaveLength(0);
+  Object.assign(state.scheme, { can_assign: true });
+  await act(async () => view.update(createElement(SchemeDetailPage)));
+  expect(state.sharing).toHaveBeenLastCalledWith(3, false);
+  await act(async () => view.unmount());
+});
+
+for (const action of ['archive', 'unarchive', 'remove_application', 'delete']) {
+  it(`uses equivalent committed and recovered ${action} navigation and feedback`, async () => {
+    vi.stubGlobal('window', { confirm: vi.fn(() => true), location: { origin: 'http://localhost' } });
+    const outcomes: unknown[] = [];
+    for (const recovered of [false, true]) {
+      state.pending = recovered;
+      state.query = new URLSearchParams('application=22&returnTo=%2Fschemes%3Fusage%3Dunused');
+      state.scheme.lifecycle = { [action]: { allowed: true } };
+      const result = { id: 3, revision: 2, action };
+      state.lifecycle.mockResolvedValue(result);
+      state.recover.mockResolvedValue(result);
+      let view!: ReactTestRenderer;
+      await act(async () => { view = create(createElement(SchemeDetailPage)); });
+      const label = recovered ? 'Confirm original action' : action === 'archive' ? 'Archive scheme' : action === 'unarchive' ? 'Restore scheme' : action === 'delete' ? 'Delete shared plan' : 'Remove from this class';
+      await act(async () => { view.root.findAllByType('button').find(row => row.children.join('') === label)!.props.onClick(); });
+      outcomes.push([state.push.mock.calls.at(-1), state.toast.mock.calls.at(-1)]);
+      await act(async () => view.unmount());
+    }
+    expect(outcomes[1]).toEqual(outcomes[0]);
+    expect(state.push.mock.calls.at(-1)![0]).toBe(action === 'delete' ? '/schemes?usage=unused' : '/schemes/3?returnTo=%2Fschemes%3Fusage%3Dunused');
+    expect(state.lifecycle).toHaveBeenCalledTimes(1);
+    expect(state.recover).toHaveBeenCalledTimes(1);
   });
 }
