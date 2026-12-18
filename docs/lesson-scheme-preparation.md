@@ -829,3 +829,49 @@ Full lint reports 180 errors; sampled failing AuthContext, subject catalogue and
 CreateSchemePage files match main. The aggregate architecture command stops on
 existing error-copy findings and exceptions expired on 2026-10-31. These checks
 were run without bypassing or extending their baselines.
+
+## Retained recovery checkpoint (2026-12-16)
+
+Schemes of Work exposes Currently used, Not currently used, Archived and All
+retained plans through the existing usage query. All permitted terms explicitly
+requests scope=all while retaining term/search controls. Historical terms keep
+existing read-only rules. Removal retains the shared plan and returns to its
+context-free detail. Unarchive uses the protected lifecycle adapter, receipt,
+revision and workspace fences; it restores availability without activating any
+class. Detail refetches after accepted lifecycle actions. Reapplication conflict
+shows the server explanation and authorized current-scheme navigation.
+
+Validation: typecheck, 120 focused scheme/API tests and production build pass.
+Architecture passes boundaries/pages/loading, then stops on existing error-copy
+findings and expired baselines. No gate was weakened. Backend checks and MySQL
+coverage are recorded in its owning lifecycle document. No migration is needed;
+deploy backend first. Authenticated browser verification remains unavailable. The mounted recovery
+coverage and mixed-write checks described below supersede the partial checkpoint.
+
+## Retained recovery final verification (2026-12-17)
+
+Mounted list tests verify active/unused/archive query selection, all permitted
+terms, preserved search and empty states. Mounted detail tests verify explicit
+unarchive submission/refetch/shared navigation, occupied-target recovery links,
+workspace-change clearing and explicit detached historical selection without
+fallback to an active class. Class history has its own label; archived cards
+are labelled as archived rather than unused. Empty retained/archive states
+explain how to find earlier terms. Removal confirmation explicitly retains the
+shared plan. Manual conflict/picker state resets on workspace generation change;
+late failed applications cannot repopulate it.
+
+Final focused command:
+`npm run test -- --run app/plugins/schemes app/core/api/schemes.test.ts`
+passes 124 tests across 23 suites. Adding the protected-command, generation,
+review and preparation hook suites passes 132 tests across 27 suites. `npm run typecheck`, production `npm run build`
+and scoped ESLint pass. Backend MySQL suites and race normalization are recorded
+in its owning lifecycle document, including the initially exposed deadlock and
+structured retry response. Aggregate frontend architecture retains existing
+error-copy findings and expired October baselines; no gate was weakened.
+Authenticated real-route, mobile/desktop visual and production-data verification
+remain unperformed. No schema migration is required; deploy backend first.
+Rollback retains receipts and academic history. No production data was modified.
+
+Lifecycle receipt recovery also returns removal/unarchive to the retained shared
+detail instead of hiding it in the default active list. The final MySQL run
+passes 37 tests, including the legacy-origin-only authorization regression.

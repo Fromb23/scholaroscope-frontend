@@ -28,7 +28,7 @@ export function SchemeClassList({
         onClick={() => setExpanded(!expanded)}
         className="flex min-h-12 w-full items-center justify-between gap-3 rounded-xl p-4 text-left font-medium theme-text theme-hover-surface focus-visible:outline-2 focus-visible:outline-blue-500"
       >
-        <span>Classes using this scheme · {classes.length}</span>
+        <span>{historical ? 'Retained class history' : 'Classes using this scheme'} · {classes.length}</span>
         <ChevronDown aria-hidden="true" className="h-5 w-5 shrink-0" />
       </button>
       <div id={id} hidden={!expanded} className="border-t theme-border p-2">

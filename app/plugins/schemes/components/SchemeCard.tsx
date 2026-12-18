@@ -52,7 +52,7 @@ export function SchemeCard({
             {scheme.is_historical ? <Badge variant="warning">Historical record</Badge> : null}
             <span className="text-sm theme-subtle">{scheme.entries_count} planned lessons</span>
             <span className="text-sm theme-subtle">
-              {scheme.usage_state === 'UNUSED' ? 'Not currently used by any class' : scheme.usage_state === 'ACTIVE_NOT_VISIBLE' ? 'No active classes visible to you' : `${scheme.application_count ?? (scheme.applications ?? []).filter((row) => row.status === 'ACTIVE').length} visible classes`}
+              {scheme.archived_at ? 'Archived shared plan' : scheme.usage_state === 'UNUSED' ? 'Not currently used by any class' : scheme.usage_state === 'ACTIVE_NOT_VISIBLE' ? 'No active classes visible to you' : `${scheme.application_count ?? (scheme.applications ?? []).filter((row) => row.status === 'ACTIVE').length} visible classes`}
             </span>
           </div>
         </div>

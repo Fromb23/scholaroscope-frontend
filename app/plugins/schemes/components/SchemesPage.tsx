@@ -202,7 +202,7 @@ export function SchemesPage() {
   const [viewMode, setViewMode] = useState<AdminWorkViewMode>('admin_supervision');
   const [groupingMode, setGroupingMode] = useState<AdminGroupingMode>('class');
   const [search, setSearch] = useState('');
-  const [usageFilter, setUsageFilter] = useState<'active' | 'unused' | 'all'>('active');
+  const [usageFilter, setUsageFilter] = useState<'active' | 'unused' | 'archived' | 'all'>('active');
   const [termFilter, setTermFilter] = useState(searchParams.get('term') ?? '');
   const [cohortSubjectFilter, setCohortSubjectFilter] = useState('');
   const [subjectFilter, setSubjectFilter] = useState('');
@@ -236,6 +236,7 @@ export function SchemesPage() {
     () => resolveExplicitWorkTermId(toOptionalNumber(termFilter) ?? null, terms),
     [termFilter, terms],
   );
+  const allTerms = searchParams.get('scope') === 'all';
   const selectedTermId = useMemo(() => resolveWorkSelectedTermId({
     requestedTermId: queryTerm,
     terms,
@@ -290,16 +291,17 @@ export function SchemesPage() {
   }, [assignedCohortSubjectOptions, cohorts, effectiveMyTeachingMode]);
   const schemeFilters = useMemo(() => ({
     usage: usageFilter,
-    term: selectedTermId ?? undefined,
+    term: allTerms ? undefined : selectedTermId ?? undefined,
+    scope: allTerms ? 'all' as const : undefined,
     cohort_subject: toOptionalNumber(cohortSubjectFilter),
     subject: cohortSubjectFilter ? undefined : toOptionalNumber(subjectFilter),
     teacher: effectiveMyTeachingMode
       ? user?.id
       : selectedInstructorId,
-  }), [cohortSubjectFilter, effectiveMyTeachingMode, selectedInstructorId, selectedTermId, subjectFilter, user?.id, usageFilter]);
+  }), [allTerms, cohortSubjectFilter, effectiveMyTeachingMode, selectedInstructorId, selectedTermId, subjectFilter, user?.id, usageFilter]);
   const { schemes, loading, error, downloadSchemeDocx } = useSchemes(
     schemeFilters,
-    { enabled: !institutionComplianceMode && !termsLoading && selectedTermId !== null },
+    { enabled: !institutionComplianceMode && !termsLoading && (allTerms || selectedTermId !== null) },
   );
   const showCreateDraft = (teachingSurface || canUseTeacherModeAsAdmin) && selectedTermAcceptsNewWork;
   const createButtonLabel = effectiveMyTeachingMode
@@ -350,7 +352,11 @@ export function SchemesPage() {
   const handleTermFilterChange = (value: string) => {
     setTermFilter(value);
     const params = new URLSearchParams(searchParams.toString());
-    if (value) {
+    params.delete('scope');
+    if (value === 'all') {
+      params.delete('term');
+      params.set('scope', 'all');
+    } else if (value) {
       params.set('term', value);
     } else {
       params.delete('term');
@@ -428,14 +434,15 @@ export function SchemesPage() {
   );
   const workspaceHref = useMemo(() => {
     const params = new URLSearchParams();
-    if (explicitTermId) params.set('term', String(explicitTermId));
+    if (allTerms) params.set('scope', 'all');
+    else if (explicitTermId) params.set('term', String(explicitTermId));
     if (cohortSubjectFilter) params.set('cohort_subject', cohortSubjectFilter);
     if (!cohortSubjectFilter && subjectFilter) params.set('subject', subjectFilter);
     if (cohortFilter) params.set('cohort', cohortFilter);
     if (safeReturnTo) params.set('returnTo', safeReturnTo);
     const query = params.toString();
     return query ? `/schemes?${query}` : '/schemes';
-  }, [cohortFilter, cohortSubjectFilter, explicitTermId, safeReturnTo, subjectFilter]);
+  }, [allTerms, cohortFilter, cohortSubjectFilter, explicitTermId, safeReturnTo, subjectFilter]);
   const createSchemeHref = useMemo(() => {
     const params = new URLSearchParams();
     if (cohortSubjectFilter) params.set('cohort_subject', cohortSubjectFilter);
@@ -638,15 +645,16 @@ export function SchemesPage() {
           <Select
               label="Class use"
               value={usageFilter}
-              onChange={(event) => setUsageFilter(event.target.value as 'active' | 'unused' | 'all')}
-              options={[{ value: 'active', label: 'Active teaching plans' }, { value: 'unused', label: 'Not currently used by any class' }, { value: 'all', label: 'All retained plans' }]}
+              onChange={(event) => setUsageFilter(event.target.value as 'active' | 'unused' | 'archived' | 'all')}
+              options={[{ value: 'active', label: 'Currently used schemes' }, { value: 'unused', label: 'Not currently used by any class' }, { value: 'archived', label: 'Archived schemes' }, { value: 'all', label: 'All retained plans' }]}
             />
             <Select
             label="Term"
-            value={selectedTermId ? String(selectedTermId) : ''}
+            value={allTerms ? 'all' : selectedTermId ? String(selectedTermId) : ''}
             onChange={(event) => handleTermFilterChange(event.target.value)}
             options={[
               { value: '', label: selectedTermId ? 'Use active term' : 'No term selected' },
+              { value: 'all', label: 'All permitted terms' },
               ...terms.map((term) => ({
                 value: String(term.id),
                 label: formatWorkTermOptionLabel(term),
@@ -712,7 +720,11 @@ export function SchemesPage() {
                 : 'No schemes created yet'}
             </h2>
             <p className="mt-1 text-sm theme-subtle">
-              {viewMode === 'my_teaching'
+              {usageFilter === 'unused'
+                ? 'No unused retained plans match these filters. Choose All permitted terms to find plans from an earlier term; historical plans remain read-only.'
+                : usageFilter === 'archived'
+                  ? 'No archived plans match these filters. Choose All permitted terms to review earlier archives.'
+                : viewMode === 'my_teaching'
                 ? 'No schemes are visible in your My Teaching view yet.'
                 : isInstitutionalAdminSupervisor
                   ? 'Generated schemes will appear here by class, subject, and responsible instructor.'
