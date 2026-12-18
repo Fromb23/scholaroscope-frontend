@@ -75,7 +75,7 @@ export interface GenerateSchemePayload {
     generation_mode?: SchemeGenerationMode;
 }
 
-export type SchemeApplicationStatus = 'ACTIVE' | 'DETACHED' | 'HISTORICAL';
+export type SchemeApplicationStatus = 'ACTIVE' | 'DETACHED' | 'SUSPENDED' | 'HISTORICAL';
 
 export interface SchemeApplication {
     cohort?: number;
@@ -86,6 +86,7 @@ export interface SchemeApplication {
     teacher: number | null;
     term: number;
     status: SchemeApplicationStatus;
+    status_display?: string;
     is_origin: boolean;
     applied_at: string;
     detached_at: string | null;

@@ -435,6 +435,13 @@ export function SchemeDetailPage() {
     : null;
 
   const router = useRouter();
+  const showLifecycleError = (failure: unknown) => {
+    const error = (failure as { response?: { data?: { error?: { code?: string; context?: {
+      conflicts?: { scheme_id: number; application_id?: number }[];
+    } } } } }).response?.data?.error;
+    setConflictingScheme(error?.code === 'scheme_restore_conflict' ? error.context?.conflicts?.[0] ?? null : null);
+    setActionError(resolveErrorMessage(failure, 'The scheme action could not be completed. Refresh and try again.'));
+  };
   const confirmLifecycle = async () => {
     const authority = captureWorkspaceAuthority(activeOrg?.id);
     try {
@@ -446,7 +453,7 @@ export function SchemeDetailPage() {
         } else router.push('/schemes');
       }
     } catch (failure) {
-      if (isWorkspaceAuthorityCurrent(authority)) setActionError(resolveErrorMessage(failure, 'The original scheme action could not be confirmed.'));
+      if (isWorkspaceAuthorityCurrent(authority)) showLifecycleError(failure);
     }
   };
   const serverTitle = scheme?.title;
@@ -867,13 +874,13 @@ export function SchemeDetailPage() {
                         ? 'Remove this scheme from the selected class? The shared plan remains available to open and use again where eligible. Preparations, sessions, reflections and evidence remain retained. Other classes keep their scheme.'
                         : action === 'delete'
                           ? 'Remove this unused scheme from active lists? Its planning structure and audit records will be retained.'
-                          : action === 'unarchive' ? 'Restore availability of this shared plan? No class applications will be reactivated. Historical terms remain read-only.' : 'Archive this shared scheme for all participating classes? Records remain readable, but new teaching work will be blocked.';
+                          : action === 'unarchive' ? 'Restore this shared plan and its suspended class applications? Detached classes stay detached. Elapsed terms remain read-only. An occupied teaching responsibility blocks the entire restoration.' : 'Archive this shared scheme and suspend teaching for all participating classes? Records remain readable. Restoring will restore eligible suspended classes together.';
                       if (!window.confirm(message)) return;
                       const authority = captureWorkspaceAuthority(activeOrg?.id);
                       void lifecycleCommand.submit((operation_id) => ({ operation_id, expected_revision: scheme.revision,
                         action, application: action === 'remove_application' ? selectedApplication?.id : undefined }))
                         .then(async () => { if (!isWorkspaceAuthorityCurrent(authority)) return; await refetch(); if (isWorkspaceAuthorityCurrent(authority)) router.push(action === 'remove_application' || action === 'unarchive' ? `/schemes/${scheme.id}` : '/schemes'); })
-                        .catch((error) => { if (isWorkspaceAuthorityCurrent(authority)) setActionError(resolveErrorMessage(error, 'The scheme action could not be completed. Refresh and try again.')); });
+                        .catch((error) => { if (isWorkspaceAuthorityCurrent(authority)) showLifecycleError(error); });
                     },
                   };
                 }),
@@ -915,7 +922,7 @@ export function SchemeDetailPage() {
           </div>
         </div>
 
-        <p className="text-sm theme-subtle">{scheme.usage_state === 'UNUSED' ? 'Not currently used by any class' : scheme.usage_state === 'ACTIVE_NOT_VISIBLE' ? 'No active class applications are visible to you' : historicalContext ? 'Historical class application context' : !selectedApplication ? 'Inspecting shared content. Select a class for preparation or export.' : ''}</p>
+        <p className="text-sm theme-subtle">{scheme.usage_state === 'UNUSED' ? 'Not currently used by any class' : scheme.usage_state === 'ACTIVE_NOT_VISIBLE' ? 'No active class applications are visible to you' : historicalContext ? 'Class application history' : !selectedApplication ? 'Inspecting shared content. Select a class for preparation or export.' : ''}</p>
         {scheme.applications.length > 0 || applicationPickerOpen ? (
           <div className="min-w-0 space-y-2 sm:max-w-lg">
             {scheme.applications.length > 0 ? (
@@ -926,7 +933,7 @@ export function SchemeDetailPage() {
                   { value: '', label: 'Choose a class' },
                     ...scheme.applications.flatMap((item) => [
                       ...(item.status === 'ACTIVE' && !scheme.is_historical ? [{ value: String(item.id), label: item.cohort_name }] : []),
-                      { value: `historical:${item.id}`, label: `Historical: ${item.cohort_name} · ${item.status}` },
+                      { value: `historical:${item.id}`, label: `Class history: ${item.cohort_name} · ${item.status_display ?? item.status}` },
                     ]),
                 ]}
                 onChange={(event) => {
