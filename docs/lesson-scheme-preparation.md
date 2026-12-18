@@ -902,3 +902,32 @@ error-copy findings and expired October baselines. No gate or baseline was chang
 Backend MySQL, concurrency, downstream tests, workload measurements and isolated
 baseline failure reproduction are recorded in its owning lifecycle document.
 Authenticated browser/mobile visual checks remain unperformed.
+
+## Retained discovery and temporal presentation (2026-12-18)
+
+Class matching uses authorized application associations and the selected usage
+scope. Active views require ACTIVE; archived, unused and all views retain class
+associations returned by the backend, including SUSPENDED, DETACHED and legacy
+HISTORICAL rows. Origin metadata cannot establish participation. Both class
+criteria must match the same application. Filtering preserves one shared scheme;
+non-active list scopes expose retained class destinations on its existing card.
+The backend still owns usage partitioning, academic scope and access.
+
+Detail notices preserve read_only_reason and otherwise explain elapsed periods,
+archive withdrawal, approved revisions, suspension or detachment from their
+projected fields, with a neutral read-only fallback. Assistant temporal context
+uses is_historical, independently of editing restrictions. The compatible API
+application_mode=historical means explicit retained access, not elapsed time.
+Legacy HISTORICAL application values are unchanged; no reconciliation is claimed.
+
+No endpoints, remote state, mutation commands or invalidation boundaries changed.
+Total work remains one existing list read plus one application scan per class
+match, with no per-application fetches or duplicated cards. Rollback is a frontend
+code revert; the corrected backend lifecycle contract remains required.
+
+Validation: 139 tests across 25 suites pass, covering mounted list/detail,
+application selection, review navigation, actor/workspace fencing, adapters and
+targeted lifecycle invalidation. TypeScript, scoped ESLint, production build and
+diff whitespace checks pass. Architecture passes boundaries, thin pages and
+loading, then stops at existing error-copy findings and expired October baselines.
+No baseline was changed. Browser/production visual verification was not performed.

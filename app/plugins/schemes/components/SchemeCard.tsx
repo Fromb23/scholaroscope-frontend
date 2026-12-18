@@ -22,6 +22,7 @@ function getStatusVariant(scheme: SchemeOfWork): 'success' | 'warning' | 'defaul
 export function SchemeCard({
   scheme,
   downloading,
+  includeRetained = false,
   onDownloadDocx,
   onOpen,
   openLabel,
@@ -29,6 +30,7 @@ export function SchemeCard({
 }: {
   scheme: SchemeOfWork;
   downloading: boolean;
+  includeRetained?: boolean;
   onDownloadDocx: () => void;
   onOpen: () => void;
   openLabel?: string;
@@ -88,7 +90,7 @@ export function SchemeCard({
         applications={scheme.applications ?? []}
         pathname={'/schemes/' + scheme.id}
         returnTo={returnTo}
-        historical={Boolean(scheme.is_historical || scheme.archived_at || scheme.usage_state === 'UNUSED')}
+        historical={Boolean(includeRetained || scheme.is_historical || scheme.archived_at || scheme.usage_state === 'UNUSED')}
       />
     </Card>
   );
