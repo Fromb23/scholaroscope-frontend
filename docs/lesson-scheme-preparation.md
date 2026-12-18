@@ -983,3 +983,47 @@ passes boundaries/pages/loading and stops at the existing error-copy findings
 and expired October baselines; no baseline or gate changed. No authenticated
 browser or production data verification is claimed. Deploy backend first;
 rollback is a paired code revert preserving applications and receipts.
+
+
+## Capability and lifecycle recovery closure (December 2026)
+
+Content modification, assignment workflow entry and class-specific preparation
+are separate capabilities. Detail `can_prepare` is projected for the selected
+application using the same responsibility, lessons.prepare permission,
+application status, academic term and compatibility guards as canonical entry
+preparation. Calendar availability and entry-specific curriculum/revision checks
+remain independent. Approval freezes shared content without blocking legitimate
+teaching. Existing preparation links remain available under lesson authority.
+
+Existing-scheme compatible target discovery now enforces assert_assignment_open,
+as application mutation already does. Prospective generation discovery is unchanged.
+The client requires explicit can_assign and an operational picker context before
+fetching or submitting. Eligibility loss clears selections and closes the picker;
+abort signals and separated enabled/disabled query state fence late responses.
+Cached rows are hidden during fetching or errors. Application creation still
+validates compatibility and responsibility conflicts atomically on the server.
+
+Committed and recovered lifecycle responses share completion handling. Removal,
+archive and restoration open shared detail without stale application IDs;
+deletion returns to the validated discovery destination. Return filters survive
+both paths. Existing global success toasts survive route changes; archive feedback
+names the changed discovery filter. Receipts, retries and workspace fences remain
+in the existing infrastructure.
+
+Decision gate: reuse existing guards, query cancellation and toasts; add no schema,
+lifecycle state, background job or alternate mutation pipeline. The additional
+preparation capability check runs once for selected detail, not per entry. Tests
+verify zero target calls while disabled and cancellation after revocation; no
+production throughput or MySQL concurrency performance claim is made. Deploy the
+backend before the frontend. Rollback is a paired code revert preserving history
+and receipts.
+
+Closure frontend validation: 170 tests across 29 suites pass, including picker
+request cancellation, disabled submission, approval-independent preparation,
+normal/recovered lifecycle navigation parity, return filters and protected-command
+recovery. TypeScript, scoped ESLint and production build pass. Architecture
+boundaries, thin pages, loading, plugin UI, platform and error channels pass.
+The aggregate architecture check stops at existing error-copy violations and
+expired baselines. The separately run workspace guard also reports expired
+baselines and the unchanged admin/instructors route finding. No baseline was
+modified. These are mounted component/domain tests, not authenticated browser E2E.

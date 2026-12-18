@@ -394,16 +394,20 @@ export function useSchemeCapacity(payload: Parameters<typeof schemesAPI.getCapac
 }
 
 export function useSchemeSharing(schemeId: number | null, enabled: boolean) {
+  const queryClient = useQueryClient();
   const { user, activeOrg, workspaceGeneration } = useAuth();
   const targets = useQuery({
-    queryKey: ['scheme-application-targets', activeOrg?.id, user?.id, workspaceGeneration, schemeId],
-    queryFn: () => schemesAPI.getCompatibleCohortSubjects(schemeId!),
+    queryKey: ['scheme-application-targets', activeOrg?.id, user?.id, workspaceGeneration, schemeId, enabled],
+    queryFn: ({ signal }) => schemesAPI.getCompatibleCohortSubjects(schemeId!, signal),
     enabled: Boolean(enabled && schemeId && user && activeOrg),
   });
   const apply = async (ids: number[]) => {
+    if (!enabled) throw new Error('Assignment is not available. Refresh the scheme.');
     const authority = captureWorkspaceAuthority(activeOrg?.id);
     const result = await schemesAPI.applyToCohortSubjects(schemeId!, ids);
-    if (isWorkspaceAuthorityCurrent(authority)) await targets.refetch();
+    if (isWorkspaceAuthorityCurrent(authority)) {
+      await queryClient.invalidateQueries({ queryKey: ['scheme-application-targets', activeOrg?.id, user?.id, workspaceGeneration, schemeId], refetchType: 'none' });
+    }
     return result;
   };
   return { targets, apply };

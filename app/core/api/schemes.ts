@@ -143,9 +143,10 @@ export const schemesAPI = {
     return response.data;
   },
 
-  getCompatibleCohortSubjects: async (id: number): Promise<CompatibleCohortSubject[]> => {
+  getCompatibleCohortSubjects: async (id: number, signal?: AbortSignal): Promise<CompatibleCohortSubject[]> => {
     const response = await apiClient.get<CompatibleCohortSubject[]>(
       `${SCHEMES_BASE_PATH}/${id}/compatible-cohort-subjects/`,
+      { signal },
     );
     return response.data;
   },

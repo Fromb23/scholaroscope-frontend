@@ -7,6 +7,7 @@ import { resolveErrorMessage } from '@/app/core/errors';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useToast } from '@/app/components/ui/toast/useToast';
 import { useParams, usePathname, useSearchParams, useRouter } from 'next/navigation';
 import {
   ArrowLeft,
@@ -427,14 +428,24 @@ export function SchemeDetailPage() {
     setApplicationPickerOpen(false);
     setApplyingClasses(false);
   }, [actionScope]);
-  const sharing = useSchemeSharing(schemeId, applicationPickerOpen);
-  const compatibleClasses = sharing.targets.data ?? [];
+  const assignmentEligible = scheme?.can_assign === true && !scheme.is_historical && !scheme.archived_at
+    && searchParams.get('application_mode') !== 'historical';
+  useEffect(() => {
+    if (!assignmentEligible) {
+      setApplicationPickerOpen(false);
+      setSelectedCompatibleIds([]);
+    }
+  }, [assignmentEligible]);
+  const sharing = useSchemeSharing(schemeId, applicationPickerOpen && assignmentEligible);
+  const compatibleClasses = assignmentEligible && !sharing.targets.isFetching && !sharing.targets.error
+    ? sharing.targets.data ?? [] : [];
   const loadingClasses = sharing.targets.isFetching;
   const classesError = sharing.targets.error
     ? resolveErrorMessage(sharing.targets.error, 'Compatible classes could not be loaded.')
     : null;
 
   const router = useRouter();
+  const { showToast } = useToast();
   const showLifecycleError = (failure: unknown) => {
     const error = (failure as { response?: { data?: { error?: { code?: string; context?: {
       conflicts?: { scheme_id: number; application_id?: number }[];
@@ -442,15 +453,25 @@ export function SchemeDetailPage() {
     setConflictingScheme(error?.code === 'scheme_restore_conflict' ? error.context?.conflicts?.[0] ?? null : null);
     setActionError(resolveErrorMessage(failure, 'The scheme action could not be completed. Refresh and try again.'));
   };
+  const completeLifecycle = async (
+    result: { id: number; action: string },
+    authority: ReturnType<typeof captureWorkspaceAuthority>,
+  ) => {
+    if (!isWorkspaceAuthorityCurrent(authority)) return;
+    if (result.action !== 'delete') await refetch();
+    if (!isWorkspaceAuthorityCurrent(authority)) return;
+    showToast({ severity: 'success', message: result.action === 'archive'
+      ? 'Scheme archived. Find it under the Archived Scheme use filter.'
+      : 'Scheme updated. It may now appear under a different Scheme use filter.' });
+    router.push(result.action === 'delete' ? (safeReturnTo ?? '/schemes')
+      : `/schemes/${result.id}${safeReturnTo ? `?${new URLSearchParams({ returnTo: safeReturnTo })}` : ''}`);
+  };
   const confirmLifecycle = async () => {
     const authority = captureWorkspaceAuthority(activeOrg?.id);
     try {
       const result = await lifecycleCommand.resolvePendingOperation();
       if (result && isWorkspaceAuthorityCurrent(authority)) {
-        if (result.action === 'remove_application' || result.action === 'unarchive') {
-          await refetch();
-          if (isWorkspaceAuthorityCurrent(authority)) router.push(`/schemes/${result.id}${safeReturnTo ? `?${new URLSearchParams({ returnTo: safeReturnTo })}` : ''}`);
-        } else router.push(safeReturnTo ?? '/schemes');
+        await completeLifecycle(result, authority);
       }
     } catch (failure) {
       if (isWorkspaceAuthorityCurrent(authority)) showLifecycleError(failure);
@@ -705,6 +726,7 @@ export function SchemeDetailPage() {
   const activeApplications = (scheme.applications ?? []).filter((item) => item.status === 'ACTIVE');
   const visibleApplications = selectedApplication ? [selectedApplication] : [];
   const openApplicationPicker = () => {
+    if (!assignmentEligible) return;
     setSelectedCompatibleIds([]);
     setApplicationPickerOpen(true);
   };
@@ -713,6 +735,7 @@ export function SchemeDetailPage() {
     if (selectedCompatibleIds.length === 0) return;
     try {
       setApplyingClasses(true);
+      if (!assignmentEligible) return;
       await sharing.apply(selectedCompatibleIds);
       if (!isWorkspaceAuthorityCurrent(authority)) return;
       setSelectedCompatibleIds([]);
@@ -846,9 +869,9 @@ export function SchemeDetailPage() {
             </div>
             <p className="text-sm theme-subtle">
               {activeApplications.length <= 1
-                ? `${selectedApplication?.cohort_name || scheme.cohort_name} · `
+                ? `${selectedApplication?.cohort_name || scheme.cohort_name} Â· `
                 : ''}
-              {scheme.term_name} · {scheme.academic_year_name}
+              {scheme.term_name} Â· {scheme.academic_year_name}
             </p>
           </div>
 
@@ -879,7 +902,7 @@ export function SchemeDetailPage() {
                       const authority = captureWorkspaceAuthority(activeOrg?.id);
                       void lifecycleCommand.submit((operation_id) => ({ operation_id, expected_revision: scheme.revision,
                         action, application: action === 'remove_application' ? selectedApplication?.id : undefined }))
-                        .then(async () => { if (!isWorkspaceAuthorityCurrent(authority)) return; await refetch(); if (!isWorkspaceAuthorityCurrent(authority)) return; setActionSuccess('Scheme updated. It may now appear under a different Scheme use filter.'); router.push(action === 'delete' ? (safeReturnTo ?? '/schemes') : `/schemes/${scheme.id}${safeReturnTo ? `?${new URLSearchParams({ returnTo: safeReturnTo })}` : ''}`); })
+                        .then((result) => completeLifecycle(result, authority))
                         .catch((error) => { if (isWorkspaceAuthorityCurrent(authority)) showLifecycleError(error); });
                     },
                   };
@@ -935,7 +958,7 @@ export function SchemeDetailPage() {
                   { value: '', label: 'Choose a class' },
                     ...scheme.applications.flatMap((item) => [
                       ...(schemeApplicationMode(scheme, item) === 'active' ? [{ value: String(item.id), label: item.cohort_name }] : []),
-                      { value: `historical:${item.id}`, label: `Class history: ${item.cohort_name} · ${item.status_display ?? item.status}` },
+                      { value: `historical:${item.id}`, label: `Class history: ${item.cohort_name} Â· ${item.status_display ?? item.status}` },
                     ]),
                 ]}
                 onChange={(event) => {
@@ -984,7 +1007,7 @@ export function SchemeDetailPage() {
                               )
                             }
                           />
-                          {item.cohort_name} · {item.subject_name}
+                          {item.cohort_name} Â· {item.subject_name}
                           {item.reason ? ` - ${item.reason}` : ''}
                         </label>
                       ))}
@@ -1406,9 +1429,9 @@ export function SchemeDetailPage() {
                                       {entry.preparation?.state === 'existing' ||
                                       (scheme.calendar_weeks?.find((row) => row.id === week.id)
                                         ?.can_prepare &&
-                                        !readOnly && selectedApplication?.status === 'ACTIVE') ? (
+                                        scheme.can_prepare === true && !historicalContext && !scheme.is_historical && !scheme.archived_at && selectedApplication?.status === 'ACTIVE') ? (
                                         <PrepareEntryLesson
-                                          readOnly={readOnly}
+                                          readOnly={historicalContext || Boolean(scheme.is_historical || scheme.archived_at) || selectedApplication?.status !== 'ACTIVE'}
                                           key={selectedApplication?.id}
                                           scheme={{ ...scheme, applications: visibleApplications }}
                                           entry={entry}
@@ -1479,7 +1502,7 @@ export function SchemeDetailPage() {
                                                   key={application.id}
                                                   className="text-xs theme-subtle"
                                                 >
-                                                  {application.cohort_name} ·{' '}
+                                                  {application.cohort_name} Â·{' '}
                                                   {coverage
                                                     ? `${coverage.TAUGHT} taught, ${coverage.PARTIALLY_TAUGHT} partially taught, ${coverage.NOT_TAUGHT} confirmed not taught, ${coverage.NOT_CONFIRMED} delivery unconfirmed`
                                                     : 'Coverage unknown; no confirmed delivery record'}
