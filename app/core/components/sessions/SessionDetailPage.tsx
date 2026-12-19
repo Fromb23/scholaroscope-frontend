@@ -493,11 +493,12 @@ export function SessionDetailPage() {
     }, [activeCohorts, session]);
     const isMerged = activeParticipationCount > 1;
     const showParticipatingCohorts = shouldShowParticipatingCohorts(sessionStatus);
-    const participatingCohortsLockedReason = isCompleted
+    const participationEligibility = session?.action_eligibility?.change_participation;
+    const participatingCohortsLockedReason = participationEligibility?.reason ?? (isCompleted
         ? 'Completed lessons cannot be relinked. Attendance and evidence records are preserved.'
         : isCancelled
             ? 'Cancelled lessons cannot be relinked. Attendance and evidence records are preserved.'
-            : undefined;
+            : undefined);
     const showMergedBadge = shouldShowMergedCohortBadge({ isMerged, status: sessionStatus });
     const showPostLessonAssignmentActions = shouldShowPostLessonAssignmentActions();
 
@@ -3103,7 +3104,7 @@ export function SessionDetailPage() {
                 <ParticipatingCohorts
                     sessionId={sessionId}
                     isHistorical={isHistorical}
-                    canManageLinks={canCreateTeachingRecords && !isHistorical && !isCompleted && !isCancelled}
+                    canManageLinks={canCreateTeachingRecords && !isHistorical && !isCompleted && !isCancelled && participationEligibility?.allowed === true}
                     lockedReason={participatingCohortsLockedReason}
                     onParticipationChanged={handleParticipationChanged}
                     primaryCohort={{
