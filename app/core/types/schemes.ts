@@ -141,8 +141,8 @@ export interface SchemeEntry {
     teaching_details_blocked_reason?: string | null;
     teaching_fields_blocked_reason?: string | null;
     applicable_for_preparation?: boolean;
-    preparation?: { state: 'available' | 'existing' | 'ambiguous'; lesson_plan: { id: number; title: string; status: string } | null };
-    stream_coverage?: Array<{ cohort_subject_id: number; TAUGHT: number; PARTIALLY_TAUGHT: number; NOT_TAUGHT: number; NOT_CONFIRMED: number }>;
+    preparation?: { state: 'available' | 'existing' | 'ambiguous' | 'linked_session'; lesson_plan: { id: number; title: string; status: string } | null; previous_preparations?: Array<{ application: number; id: number; title: string; status: string }> };
+    stream_coverage?: Array<{ cohort_subject_id: number; TAUGHT: number; PARTIALLY_TAUGHT: number; NOT_TAUGHT: number; NOT_CONFIRMED: number; delivery_state?: SchemeDeliveryState }>;
     mutation?: { replayed: boolean; response_is_current: boolean };
     scheme_revision?: number;
     id: number;

@@ -142,3 +142,54 @@ it('labels unallocated time as assigning content through canonical preparation',
   expect(link.props.href).toContain('scheme_application=22');
   await act(async () => view.unmount());
 });
+
+it('keeps previous preparation separate from new application preparation', async () => {
+  let view!: ReactTestRenderer;
+  await act(async () => { view = create(createElement(PrepareEntryLesson, {
+    scheme, application, entry: { ...entry, preparation: { state: 'available', lesson_plan: null,
+      previous_preparations: [{ application: 11, id: 55, title: 'Previous teaching', status: 'USED' }] } },
+  })); });
+  const links = view.root.findAllByType('a');
+  expect(links[0].props.href).toContain('/lesson-plans/new?');
+  expect(links[0].props.href).toContain('scheme_application=22');
+  expect(links[1].props.href).toContain('/lesson-plans/55?');
+  expect(JSON.stringify(view.toJSON())).toContain('They do not record new delivery');
+  await act(async () => view.unmount());
+});
+
+it('opens combined teaching provenance without creating a second preparation', async () => {
+  let view!: ReactTestRenderer;
+  await act(async () => { view = create(createElement(PrepareEntryLesson, {
+    scheme, application, entry: { ...entry, preparation: { state: 'linked_session',
+      lesson_plan: { id: 55, title: 'Combined teaching', status: 'USED' } } },
+  })); });
+  const link = view.root.findByType('a');
+  expect(link.props.href).toContain('/lesson-plans/55?');
+  expect(link.children).toEqual(['View lesson']);
+  expect(post).not.toHaveBeenCalled();
+  await act(async () => view.unmount());
+});
+
+it('does not label partial projected coverage as complete despite taught session counts', async () => {
+  let view!: ReactTestRenderer;
+  await act(async () => { view = create(createElement(PrepareEntryLesson, {
+    scheme, application, entry: { ...entry, preparation: { state: 'existing',
+      lesson_plan: { id: 55, title: 'Teaching', status: 'USED' } }, stream_coverage: [{
+        cohort_subject_id: 99, TAUGHT: 1, PARTIALLY_TAUGHT: 0, NOT_TAUGHT: 0,
+        NOT_CONFIRMED: 0, delivery_state: 'partial' }] },
+  })); });
+  expect(view.root.findByType('a').children).toEqual(['View lesson']);
+  await act(async () => view.unmount());
+});
+
+it('uses projected complete coverage across repeated partial teaching', async () => {
+  let view!: ReactTestRenderer;
+  await act(async () => { view = create(createElement(PrepareEntryLesson, {
+    scheme, application, entry: { ...entry, preparation: { state: 'existing',
+      lesson_plan: { id: 55, title: 'Teaching', status: 'USED' } }, stream_coverage: [{
+        cohort_subject_id: 99, TAUGHT: 0, PARTIALLY_TAUGHT: 2, NOT_TAUGHT: 0,
+        NOT_CONFIRMED: 0, delivery_state: 'delivered' }] },
+  })); });
+  expect(view.root.findByType('a').children).toEqual(['View completed lesson']);
+  await act(async () => view.unmount());
+});
