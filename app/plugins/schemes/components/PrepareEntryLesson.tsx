@@ -51,13 +51,13 @@ export function PrepareEntryLesson({
         href={`${plan ? `/lesson-plans/${plan.id}` : '/lesson-plans/new'}?${query}`}
       >
         {plan
-          ? readOnly ? 'View lesson' : entry.stream_coverage?.some(
+          ? readOnly || entry.preparation.state === 'linked_session' ? 'View lesson' : entry.stream_coverage?.some(
               (row) =>
                 row.cohort_subject_id === application.cohort_subject &&
-                row.TAUGHT > 0 &&
-                row.NOT_CONFIRMED === 0 &&
-                row.PARTIALLY_TAUGHT === 0 &&
-                row.NOT_TAUGHT === 0,
+                (row.delivery_state
+                  ? row.delivery_state === 'delivered'
+                  : row.TAUGHT > 0 && row.NOT_CONFIRMED === 0 &&
+                    row.PARTIALLY_TAUGHT === 0 && row.NOT_TAUGHT === 0),
             )
             ? 'View completed lesson'
             : plan.status === 'DRAFT'
@@ -65,6 +65,16 @@ export function PrepareEntryLesson({
               : 'View lesson'
           : entry.curriculum_metadata?.flexible ? 'Assign content' : 'Prepare lesson'}
       </Link>
+      {entry.preparation.previous_preparations?.length ? (
+        <details className="text-sm theme-muted">
+          <summary>Previous preparation and teaching</summary>
+          <p>These lessons belong to a previous class application. They do not record new delivery.</p>
+          {entry.preparation.previous_preparations.map((previous) => (
+            <Link key={`${previous.application}:${previous.id}`} className="block theme-link"
+              href={`/lesson-plans/${previous.id}?${new URLSearchParams({ returnTo: `${destination.pathname}${destination.search}${destination.hash}` })}`}>{previous.title}</Link>
+          ))}
+        </details>
+      ) : null}
     </div>
   );
 }

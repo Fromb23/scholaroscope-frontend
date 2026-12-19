@@ -1059,3 +1059,45 @@ security-presentation and customer-platform guards pass; workspace guard reports
 existing expired baselines and the unchanged admin/instructors finding. No guard
 or baseline was bypassed. Rollback is a frontend commit revert; no migration or
 backend rollout is needed. Authenticated browser verification was not performed.
+
+
+## Application preparation and combined teaching lineage (2026-12-19)
+
+Independent reflection preparation keeps the selected canonical curriculum
+scope as delivery candidates while the backend reconciles preparation to the
+exact application, teaching week and planned entry. The existing explicit
+entry picker handles ambiguous candidates before any flexible/supplementary
+allocation. The client does not choose entries by titles or outcome overlap.
+
+Entry actions consume backend preparation ownership. Optional previous plans
+appear under Previous preparation and teaching, separately from Prepare lesson;
+opening one never adopts its delivery into the new application. A linked_session
+projection opens the original combined lesson and creates no duplicate plan.
+Weekly delivery labels consume the backend delivery_state, including partial
+coverage, independently of preparation or session-status counts. Actual-outcome
+confirmation continues to consume the server-projected candidate scope.
+
+The existing session-change event now refreshes mounted scheme detail, as it
+already refreshes term reviews. Its existing actor/workspace generation and
+request sequence fences remain authoritative. No cache/state engine, query-key
+partition, receipt flow, or role authorization was replaced. Mounted tests cover
+prior provenance, original combined lesson navigation, partial-coverage wording,
+and a late delivery response after workspace change. Existing assignment-detail
+fixtures mock the additional event subscription without weakening their checks.
+
+Validation: 195 focused tests across 27 suites pass. Expanded lesson/session/
+scheme coverage passes 290 tests with two session-overview fixture failures;
+both reproduce against an untouched archive of starting HEAD f1e07c2 (missing
+usePathname in next/navigation mock). TypeScript and production build pass.
+Scoped lint passes for the changed scheme types/hooks/components. Full lint has
+180 errors, identical to untouched HEAD after path normalization; aggregate
+architecture likewise reproduces identical error-copy violations/expired
+baselines. Boundary, thin-page, loading, plugin, platform and error-channel
+checks pass. No assertion, guard or baseline was weakened.
+
+Deploy backend migration schemes.0013 and backend code before this frontend.
+Backend decisions, complete validation, bounded query measurements, historical
+backfill limits and reversal requirements live in
+`../../schoolscope/server/docs/testing/scheme-lesson-lineage-audit.md`.
+Authenticated production browser/mobile rendering and native PDF rendering were
+not verified. No production repair, merge or deployment was performed.

@@ -1510,7 +1510,9 @@ export function SchemeDetailPage() {
                                                 >
                                                   {application.cohort_name} ·{' '}
                                                   {coverage
-                                                    ? `${coverage.TAUGHT} taught, ${coverage.PARTIALLY_TAUGHT} partially taught, ${coverage.NOT_TAUGHT} confirmed not taught, ${coverage.NOT_CONFIRMED} delivery unconfirmed`
+                                                    ? coverage.delivery_state
+                                                      ? ({ delivered: 'Planned outcomes delivered', partial: 'Planned outcomes partly delivered', uncertain: 'Delivery recorded; outcomes need review', upcoming: 'Upcoming teaching', no_record: 'No recorded delivery' }[coverage.delivery_state])
+                                                      : `${coverage.TAUGHT} taught, ${coverage.PARTIALLY_TAUGHT} partially taught, ${coverage.NOT_TAUGHT} confirmed not taught, ${coverage.NOT_CONFIRMED} delivery unconfirmed`
                                                     : 'Coverage unknown; no confirmed delivery record'}
                                                 </p>
                                               );

@@ -141,6 +141,9 @@ vi.mock('@/app/core/lib/lessonPlanEvents', () => ({
     return () => {};
   },
 }));
+vi.mock('@/app/core/lib/sessionEvents', () => ({
+  subscribeToSessionDataChanged: () => () => {},
+}));
 function deferred<T>() {
   let resolve!: (value: T) => void;
   let reject!: (error: unknown) => void;
