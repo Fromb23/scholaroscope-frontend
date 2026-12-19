@@ -1101,3 +1101,21 @@ backfill limits and reversal requirements live in
 `../../schoolscope/server/docs/testing/scheme-lesson-lineage-audit.md`.
 Authenticated production browser/mobile rendering and native PDF rendering were
 not verified. No production repair, merge or deployment was performed.
+
+
+## Final participation and historical teaching reads (2026-12-19)
+
+Session detail consumes backend action_eligibility.change_participation. Adding
+and unlinking classes require an explicit allowed response; the server's blocked
+reason stays visible after recorded delivery while attribution/evidence/completion
+are pending. Calendar time and IN_PROGRESS status do not imply eligibility.
+The existing typed adapter and workspace-fenced session hook retain the complete
+mutation response, so delivery confirmation updates the action immediately.
+
+Cancelled secondary relationships retain audit history while releasing unused
+entry preparation under the server's common occupancy predicate. Historical
+lesson links, weekly scheme detail and term review use canonical server read
+authority after class assignment revocation; the client does not recreate former
+assignment grants. Backend deployment must precede this client. No schema or
+local authority cache is added. Validation is recorded in the paired backend
+`docs/testing/remaining-scheme-lineage-checkpoint.md`.

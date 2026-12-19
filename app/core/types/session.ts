@@ -138,6 +138,9 @@ export interface Session {
   start_available_time?: string | null;
   workflow_summary?: SessionWorkflowSummary | null;
   viewer_actions?: SessionViewerActions | null;
+  action_eligibility?: {
+    change_participation?: { allowed: boolean; reason: string | null };
+  };
   attendance_count: {
     total: number;
     present: number;
