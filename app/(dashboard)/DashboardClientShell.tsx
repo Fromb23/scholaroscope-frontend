@@ -78,14 +78,14 @@ function DashboardContent({
 }) {
   const { user, activeOrg, activeOperatingContext, capabilities } = useAuth();
   const { plugins, hasPlugin } = usePlugins();
-  const { curricula } = useCurricula();
+  const { curricula } = useCurricula({ enabled: capabilities.workspace_mode !== 'ADMISSION_ONLY' });
   const academicSetupQuery = useAcademicSetupStatus({
-    enabled: capabilities.can_manage_academic_setup && Boolean(activeOrg),
+    enabled: capabilities.workspace_mode !== 'ADMISSION_ONLY' && capabilities.can_manage_academic_setup && Boolean(activeOrg),
   });
   const academicTodayModeQuery = useAcademicTodayMode({
-    enabled: activeOperatingContext === 'MY_TEACHING' && Boolean(activeOrg),
+    enabled: capabilities.workspace_mode !== 'ADMISSION_ONLY' && activeOperatingContext === 'MY_TEACHING' && Boolean(activeOrg),
   });
-  const instructorAccess = useInstructorCohortAccess();
+  const instructorAccess = useInstructorCohortAccess({ enabled: capabilities.workspace_mode !== 'ADMISSION_ONLY' });
   const badges = useNavBadges();
   const pathname = usePathname();
   const isPrincipalConversationWorkspace = activeOperatingContext === 'INSTITUTION_OVERSIGHT'
@@ -187,7 +187,8 @@ function DashboardLayoutContent({ children }: { children: ReactNode }) {
   const pluginRegistry = usePluginRegistryStatus();
   const academicSetupQuery = useAcademicSetupStatus({
     enabled: (
-      capabilities.can_manage_academic_setup
+      capabilities.workspace_mode !== 'ADMISSION_ONLY'
+      && capabilities.can_manage_academic_setup
       && Boolean(activeOrg)
       && !user?.is_superadmin
     ),

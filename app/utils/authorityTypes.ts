@@ -6,6 +6,8 @@ export type OperatingContext =
 export type Role = 'ADMIN' | 'INSTRUCTOR';
 
 export interface WorkspaceCapabilities {
+    product_capabilities?: Record<string, { enabled: boolean }>;
+    effective_capabilities?: Record<string, { enabled: boolean }>;
     can_teach?: boolean;
     can_manage_staff?: boolean;
     can_manage_academic_setup?: boolean;
