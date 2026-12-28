@@ -18,5 +18,10 @@ describe('Teaching Practice admission workspace', () => {
     expect(routeAllowedForContext('/teaching-practice', { capabilities, operatingContext: null })).toBe(true);
     expect(routeAllowedForContext('/academic/years', { capabilities, operatingContext: null })).toBe(false);
     expect(routeAllowedForContext('/dashboard/admin', { capabilities, operatingContext: null })).toBe(false);
+    expect(routeAllowedForContext('/teaching-practice', { capabilities: {
+      ...capabilities,
+      product_capabilities: { teaching_practice: { enabled: false } },
+      effective_capabilities: { teaching_practice: { enabled: true } },
+    }, operatingContext: null })).toBe(false);
   });
 });

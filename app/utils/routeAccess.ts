@@ -309,8 +309,8 @@ export function routeAllowedForContext(
   if (context.capabilities?.workspace_mode === 'ADMISSION_ONLY'
     || context.capabilities?.workspace_behavior === 'ADMISSION_ONLY') {
     const allowed = /^\/teaching-practice(?:\/|$)/.test(url.pathname)
-      && (context.capabilities.product_capabilities?.teaching_practice?.enabled === true
-        || context.capabilities.effective_capabilities?.teaching_practice?.enabled === true)
+      && (context.capabilities.product_capabilities?.teaching_practice?.enabled
+        ?? context.capabilities.effective_capabilities?.teaching_practice?.enabled) === true
       && (context.capabilities.authorization?.permission_keys ?? []).includes('teaching_practice.lobby.view');
     return allowed || /^\/(?:profile|settings)(?:\/|$)/.test(url.pathname);
   }
