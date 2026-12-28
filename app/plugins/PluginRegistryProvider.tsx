@@ -50,7 +50,7 @@ export function PluginRegistryProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { activeOrg, capabilities, loading: authLoading, user } = useAuth();
   const canLoadPlugins = Boolean(user) && !authLoading && Boolean(activeOrg);
-  const { plugins } = usePlugins({ enabled: canLoadPlugins });
+  const { plugins } = usePlugins({ enabled: canLoadPlugins && capabilities.workspace_mode !== 'ADMISSION_ONLY' });
   const { curricula } = useCurricula({ enabled: canLoadPlugins && capabilities.workspace_mode !== 'ADMISSION_ONLY' });
   const [loadedPluginIds, setLoadedPluginIds] = useState<PluginId[]>(() => getLoadedPluginIds());
   const [loadingPluginIds, setLoadingPluginIds] = useState<PluginId[]>([]);

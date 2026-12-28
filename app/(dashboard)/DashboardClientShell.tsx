@@ -77,7 +77,7 @@ function DashboardContent({
   onDismissNotice: () => void;
 }) {
   const { user, activeOrg, activeOperatingContext, capabilities } = useAuth();
-  const { plugins, hasPlugin } = usePlugins();
+  const { plugins, hasPlugin } = usePlugins({ enabled: capabilities.workspace_mode !== 'ADMISSION_ONLY' });
   const { curricula } = useCurricula({ enabled: capabilities.workspace_mode !== 'ADMISSION_ONLY' });
   const academicSetupQuery = useAcademicSetupStatus({
     enabled: capabilities.workspace_mode !== 'ADMISSION_ONLY' && capabilities.can_manage_academic_setup && Boolean(activeOrg),
@@ -207,14 +207,14 @@ function DashboardLayoutContent({ children }: { children: ReactNode }) {
     && Boolean(user)
     && !user?.is_superadmin
     && !isLegacyWorkspaceCreationRedirectRoute
-    && (!activeOrg || availableOperatingContexts.length === 0)
+    && (!activeOrg || (availableOperatingContexts.length === 0 && capabilities.workspace_mode !== 'ADMISSION_ONLY'))
   );
   const routeDenied = (
     !loading
     && Boolean(user)
     && !user?.is_superadmin
     && Boolean(activeOrg)
-    && availableOperatingContexts.length > 0
+    && (availableOperatingContexts.length > 0 || capabilities.workspace_mode === 'ADMISSION_ONLY')
     && !pluginRegistry.isRoutePluginLoading
     && !pluginRegistry.error
     && !routeAllowedForContext(currentPath, {
@@ -325,12 +325,14 @@ function DashboardLayoutContent({ children }: { children: ReactNode }) {
   ]);
 
   useEffect(() => {
-    if (!routeDenied || !activeOperatingContext) return;
-    const fallback = getUnauthorizedRouteFallback(activeOperatingContext, currentPath);
+    if (!routeDenied || (!activeOperatingContext && capabilities.workspace_mode !== 'ADMISSION_ONLY')) return;
+    const fallback = capabilities.workspace_mode === 'ADMISSION_ONLY'
+      ? '/teaching-practice'
+      : getUnauthorizedRouteFallback(activeOperatingContext, currentPath);
     if (fallback !== pathname) {
       router.replace(fallback);
     }
-  }, [activeOperatingContext, currentPath, pathname, routeDenied, router]);
+  }, [activeOperatingContext, capabilities.workspace_mode, currentPath, pathname, routeDenied, router]);
 
   const showAcademicSetupAccessDenied = (
     !loading

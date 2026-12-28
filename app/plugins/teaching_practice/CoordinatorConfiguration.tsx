@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/app/context/AuthContext';
 import { tpConfigurationAPI, type TPInvitation, type TPLink, type TPPeriod } from './api';
+import { resolveErrorMessage, type ApiError } from '@/app/core/types/errors';
 
 export default function CoordinatorConfiguration() {
   const { capabilities } = useAuth();
@@ -37,7 +38,7 @@ export default function CoordinatorConfiguration() {
   async function run(action: () => Promise<void>) {
     if (busy) return;
     setBusy(true); setError('');
-    try { await action(); } catch { setError('The request could not be completed. Check your details or try again.'); }
+    try { await action(); } catch (cause) { setError(resolveErrorMessage(cause as ApiError, 'The request could not be completed. Check your details or try again.')); }
     finally { setBusy(false); }
   }
 
