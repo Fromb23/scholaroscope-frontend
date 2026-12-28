@@ -1,0 +1,112 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { useAuth } from '@/app/context/AuthContext';
+import { tpConfigurationAPI, type TPInvitation, type TPLink, type TPPeriod } from './api';
+
+export default function CoordinatorConfiguration() {
+  const { capabilities } = useAuth();
+  const keys = capabilities.authorization?.permission_keys ?? [];
+  const canProgramme = keys.includes('teaching_practice.programme.manage');
+  const canInvite = keys.includes('teaching_practice.staff.invite');
+  const canLink = keys.includes('teaching_practice.links.manage');
+  const [periods, setPeriods] = useState<TPPeriod[]>([]);
+  const [invites, setInvites] = useState<TPInvitation[]>([]);
+  const [links, setLinks] = useState<TPLink[]>([]);
+  const [name, setName] = useState('');
+  const [code, setCode] = useState('');
+  const [startsOn, setStartsOn] = useState('');
+  const [endsOn, setEndsOn] = useState('');
+  const [email, setEmail] = useState('');
+  const [periodId, setPeriodId] = useState('');
+  const [days, setDays] = useState(14);
+  const [issuedUrl, setIssuedUrl] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    const reads: Promise<unknown>[] = [];
+    if (canProgramme || canLink) reads.push(tpConfigurationAPI.periods().then((rows) => { if (active) setPeriods(rows); }));
+    if (canInvite) reads.push(tpConfigurationAPI.invitations().then((rows) => { if (active) setInvites(rows); }));
+    if (canLink) reads.push(tpConfigurationAPI.links().then((rows) => { if (active) setLinks(rows); }));
+    Promise.all(reads).catch(() => { if (active) setError('Configuration could not be loaded.'); });
+    return () => { active = false; };
+  }, [canProgramme, canInvite, canLink]);
+
+  async function run(action: () => Promise<void>) {
+    if (busy) return;
+    setBusy(true); setError('');
+    try { await action(); } catch { setError('The request could not be completed. Check your details or try again.'); }
+    finally { setBusy(false); }
+  }
+
+  return <div className="space-y-6">
+    {error && <p role="alert" className="text-red-600">{error}</p>}
+    {canProgramme && <section className="theme-card rounded-lg border p-6 space-y-4">
+      <h2 className="text-xl font-semibold">Teaching Practice periods</h2>
+      <form className="grid gap-3 sm:grid-cols-2" onSubmit={(event) => { event.preventDefault(); void run(async () => {
+        const period = await tpConfigurationAPI.createPeriod({ name, code, starts_on: startsOn, ends_on: endsOn });
+        setPeriods((rows) => [period, ...rows]); setName(''); setCode('');
+      }); }}>
+        <input aria-label="Period name" required value={name} onChange={(event) => setName(event.target.value)} placeholder="Period name" className="theme-input rounded border p-2" />
+        <input aria-label="Unique period code" required value={code} onChange={(event) => setCode(event.target.value)} placeholder="Unique code" className="theme-input rounded border p-2" />
+        <input aria-label="Start date" required type="date" value={startsOn} onChange={(event) => setStartsOn(event.target.value)} className="theme-input rounded border p-2" />
+        <input aria-label="End date" required type="date" value={endsOn} onChange={(event) => setEndsOn(event.target.value)} className="theme-input rounded border p-2" />
+        <button disabled={busy} className="rounded bg-blue-700 px-4 py-2 text-white">Create period</button>
+      </form>
+      {periods.map((period) => <div key={period.id} className="flex flex-wrap items-center gap-3 border-t pt-3">
+        <span>{period.name} ({period.code}) · {period.status} · {period.starts_on} to {period.ends_on}</span>
+        {period.status === 'DRAFT' && <button disabled={busy} onClick={() => void run(async () => {
+          const updated = await tpConfigurationAPI.updatePeriod(period.id, { status: 'OPEN' });
+          setPeriods((rows) => rows.map((row) => row.id === period.id ? updated : row));
+        })}>Open</button>}
+        {period.status === 'OPEN' && <>
+          {!period.configuration_ready && <button disabled={busy} onClick={() => void run(async () => {
+            const updated = await tpConfigurationAPI.updatePeriod(period.id, { configuration_ready: true });
+            setPeriods((rows) => rows.map((row) => row.id === period.id ? updated : row));
+          })}>Confirm configuration</button>}
+          <button disabled={busy} onClick={() => void run(async () => {
+            const updated = await tpConfigurationAPI.updatePeriod(period.id, { status: 'CLOSED' });
+            setPeriods((rows) => rows.map((row) => row.id === period.id ? updated : row));
+          })}>Close</button>
+        </>}
+      </div>)}
+    </section>}
+    {canInvite && <section className="theme-card rounded-lg border p-6 space-y-4">
+      <h2 className="text-xl font-semibold">Lecturer invitations</h2>
+      <form onSubmit={(event) => { event.preventDefault(); void run(async () => {
+        await tpConfigurationAPI.invite(email); setInvites(await tpConfigurationAPI.invitations()); setEmail('');
+      }); }} className="flex gap-2">
+        <input type="email" required aria-label="Lecturer institutional email" value={email} onChange={(event) => setEmail(event.target.value)} className="theme-input rounded border p-2" placeholder="Institutional email" />
+        <button disabled={busy} className="rounded bg-blue-700 px-4 py-2 text-white">Invite</button>
+      </form>
+      {invites.map((invite) => <p key={invite.id}>{invite.email} · {invite.status} · expires {invite.expires_at}
+        {invite.status === 'PENDING' && <button disabled={busy} className="ml-3 underline" onClick={() => void run(async () => {
+          await tpConfigurationAPI.revokeInvitation(invite.id); setInvites(await tpConfigurationAPI.invitations());
+        })}>Revoke</button>}
+      </p>)}
+    </section>}
+    {canLink && <section className="theme-card rounded-lg border p-6 space-y-4">
+      <h2 className="text-xl font-semibold">Student enrollment links</h2>
+      <form onSubmit={(event) => { event.preventDefault(); void run(async () => {
+        const issued = await tpConfigurationAPI.issueLink(Number(periodId), days);
+        setIssuedUrl(issued.enrollment_url); setLinks(await tpConfigurationAPI.links());
+      }); }} className="flex flex-wrap gap-2">
+        <select required aria-label="Eligible period" value={periodId} onChange={(event) => setPeriodId(event.target.value)} className="theme-input rounded border p-2">
+          <option value="">Select an open period</option>
+          {periods.filter((period) => period.status === 'OPEN').map((period) => <option key={period.id} value={period.id}>{period.name}</option>)}
+        </select>
+        <input aria-label="Validity in days" type="number" min={1} max={30} value={days} onChange={(event) => setDays(Number(event.target.value))} className="theme-input w-24 rounded border p-2" />
+        <button disabled={busy} className="rounded bg-blue-700 px-4 py-2 text-white">Generate link</button>
+      </form>
+      {issuedUrl && <div><p>Copy this link now. It cannot be retrieved later.</p><button onClick={() => void navigator.clipboard.writeText(issuedUrl)} className="underline">Copy link</button></div>}
+      {links.map((link) => <p key={link.id}>Link {link.id} · Period {link.period_id} · expires {link.expires_at} · {link.revoked_at ? 'Revoked' : 'Active'}
+        {!link.revoked_at && <button disabled={busy} className="ml-3 underline" onClick={() => {
+          const reason = window.prompt('Reason for revocation');
+          if (reason?.trim()) void run(async () => { await tpConfigurationAPI.revokeLink(link.id, reason.trim()); setLinks(await tpConfigurationAPI.links()); });
+        }}>Revoke</button>}
+      </p>)}
+    </section>}
+  </div>;
+}
