@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-const publicClient = axios.create({ baseURL: process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000/api', withCredentials: false, headers: { 'Cache-Control': 'no-store' } });
+const publicClient = axios.create({ baseURL: process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000/api', withCredentials: false });
 export type AdmissionAudience = 'staff' | 'student';
 export interface AdmissionPreview { organization: { name: string }; audience: string; period?: { name: string; code: string } }
 export interface AdmissionCredentials { login_email: string; password: string; institutional_email: string }
