@@ -1,5 +1,32 @@
 # Teaching Practice admission UI
 
+## Student teachers and regions interface checkpoint
+
+The student teachers and regions routes share the existing period selection,
+institutional history semantics and supervision workspace. Roster and areas
+tabs navigate between their registered routes with the selected period in the
+URL. Coordinator configuration tabs remain behind allocation authority;
+historical records are labelled read only. The roster keeps server search,
+region/zone filters, cursor paging and assigned lecturer scope. Its counts
+describe only the displayed page. Empty states distinguish filters, no current
+enrollment and an empty lecturer scope. The enrollment-link action navigates
+to Settings for an authorized coordinator; it does not issue a link.
+
+Regions show zones only for the selected parent. Create dialogs reuse the
+protected allocation command and its retry, pending, success and error state.
+Exact county/constituency rule submissions retain the existing service
+contract. No backfill runs automatically. There is no full-roster export
+endpoint; the reference CSV action is deferred to a backend export contract.
+The interface adds no requests, dependencies or backend changes. Reverting
+the presentation commit restores the previous layout without data migration.
+
+Validation: focused supervision, section and route tests, TypeScript, scoped
+ESLint and production build passed. The aggregate architecture check stopped
+at the existing expired error-copy baseline after boundary, thin-page and
+loading checks passed. Authenticated desktop/mobile and theme screenshots
+require a connected university fixture and browser runner, which were not
+available in this checkpoint.
+
 ## Interface refinement checkpoint
 
 The coordinator overview uses only period, invitation, region, zone and current

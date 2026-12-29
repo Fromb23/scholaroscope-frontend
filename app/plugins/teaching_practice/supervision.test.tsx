@@ -18,6 +18,15 @@ const { get, post, keys } = vi.hoisted(() => ({
   keys: [] as string[],
 }));
 vi.mock('@/app/core/api/client', () => ({ apiClient: { get, post } }));
+vi.mock('next/link', () => ({
+  default: ({ children, ...props }: { children: ReactNode; href: string }) => (
+    <a {...props}>{children}</a>
+  ),
+}));
+vi.mock('@/app/components/ui/actions', () => ({
+  ResponsiveActionSheet: ({ open, children }: { open: boolean; children: ReactNode }) =>
+    open ? <div>{children}</div> : null,
+}));
 vi.mock('@/app/context/AuthContext', () => ({
   useAuth: () => ({
     user: { id: 2 },
@@ -92,6 +101,102 @@ afterEach(async () => {
 });
 
 describe('university supervision', () => {
+  it('shows only zones in the selected region and keeps the selected parent for zone creation', async () => {
+    grant('roster.view', 'history.view', 'allocation.manage');
+    resources.regions = [
+      { id: 12, code: 'N', name: 'North' },
+      { id: 13, code: 'S', name: 'South' },
+    ];
+    resources.zones = [
+      { id: 15, code: 'N1', name: 'North zone', region_id: 12 },
+      { id: 16, code: 'S1', name: 'South zone', region_id: 13 },
+    ];
+    await render(
+      <SupervisionRoster
+        periods={[
+          {
+            id: 7,
+            code: 'TP',
+            name: 'Practice',
+            status: 'ACTIVE',
+            configuration_ready: true,
+            starts_on: '2026-01-01',
+            ends_on: '2026-12-31',
+          },
+        ]}
+        initialTab="Areas and rules"
+      />,
+    );
+    await choose('period', '7');
+    expect(
+      root.root
+        .findAllByType('li')
+        .map((node) => JSON.stringify(node.props.children))
+        .join(' '),
+    ).toContain('North zone');
+    expect(
+      root.root
+        .findAllByType('li')
+        .map((node) => JSON.stringify(node.props.children))
+        .join(' '),
+    ).not.toContain('South zone');
+    await click('South · S');
+    expect(
+      root.root
+        .findAllByType('li')
+        .map((node) => JSON.stringify(node.props.children))
+        .join(' '),
+    ).toContain('South zone');
+    expect(
+      root.root
+        .findAllByType('li')
+        .map((node) => JSON.stringify(node.props.children))
+        .join(' '),
+    ).not.toContain('North zone');
+    await act(async () =>
+      root.root
+        .findAllByType('button')
+        .find(
+          (b) =>
+            Array.isArray(b.props.children) &&
+            b.props.children.some(
+              (child: unknown) => typeof child === 'string' && child.includes('Create zone'),
+            ),
+        )!
+        .props.onClick(),
+    );
+    await flush();
+    expect(
+      root.root.findAllByType('select').find((s) => s.props.name === 'region')!.props.defaultValue,
+    ).toBe(13);
+    await submit('Save zone', { region: '13', code: 'S2', name: 'New zone' });
+    expect(post).toHaveBeenCalledWith(
+      prefix + 'allocation/',
+      expect.objectContaining({
+        action: 'zone',
+        data: { region_id: 13, code: 'S2', name: 'New zone' },
+      }),
+    );
+    await submit('Save allocation rule', {
+      county: 'Nairobi',
+      constituency: 'Westlands',
+      zone: '16',
+      reason: 'Correct placement',
+    });
+    expect(post).toHaveBeenCalledWith(
+      prefix + 'allocation/',
+      expect.objectContaining({
+        action: 'rule',
+        data: {
+          county: 'Nairobi',
+          constituency: 'Westlands',
+          zone_id: 16,
+          reason: 'Correct placement',
+        },
+      }),
+    );
+    expect(post.mock.calls.some(([, body]) => body.action === 'auto_allocate')).toBe(false);
+  });
   it('discovers assigned periods and carries scoped filters and references into read-only evidence', async () => {
     grant('roster.view', 'evidence.view');
     resources.periods = [{ id: 7, name: 'Practicum', status: 'ACTIVE' }];

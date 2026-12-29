@@ -1,5 +1,8 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
+import { MapPin, Plus, Waypoints } from 'lucide-react';
 import { Button } from '@/app/components/ui/Button';
+import { Card } from '@/app/components/ui/Card';
+import { ResponsiveActionSheet } from '@/app/components/ui/actions';
 import { Input } from '@/app/components/ui/Input';
 import { AppErrorBanner } from '@/app/components/ui/errors/AppErrorBanner';
 import { Choice, Notes, Task, labels, number, value } from './TPControls';
@@ -17,6 +20,8 @@ type Props = {
   zoneRelations?: { value: number; regionId: number }[];
   rows: RosterRow[];
   send: Send;
+  status?: ReactNode;
+  disabled?: boolean;
 };
 const identity = (
   <>
@@ -27,7 +32,15 @@ const identity = (
 const named = (f: FormData) => ({ code: value(f, 'code'), name: value(f, 'name') });
 const label = (items: Option[], id: number | null) =>
   items.find((item) => item.value === id)?.label ?? 'Reference ' + id;
-export function Geography({ period, regions, zones, zoneRelations = [], send }: Props) {
+export function Geography({
+  period,
+  regions,
+  zones,
+  zoneRelations = [],
+  send,
+  status,
+  disabled,
+}: Props) {
   const rules = useConfig(period, 'rules');
   const [selectedRegion, setSelectedRegion] = useState<number | null>(null);
   const [form, setForm] = useState<'region' | 'zone' | null>(null);
@@ -41,77 +54,104 @@ export function Geography({ period, regions, zones, zoneRelations = [], send }: 
     : [];
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h3 className="text-lg font-semibold">Regions and zones</h3>
-          <p className="text-sm theme-text-muted">
-            Choose a region to see its zones and configure placement areas.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" onClick={() => setForm('region')}>
-            Create region
-          </Button>
-          <Button disabled={!regions.length} onClick={() => setForm('zone')}>
-            Create zone
-          </Button>
-        </div>
-      </div>
-      <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]">
-        <section className="theme-surface rounded-lg border theme-border p-4">
-          <h4 className="mb-3 font-semibold">Regions ({regions.length})</h4>
-          {!regions.length ? (
-            <p className="text-sm theme-text-muted">No regions configured.</p>
-          ) : (
-            <div className="space-y-2">
-              {regions.map((region) => (
-                <Button
-                  key={region.value}
-                  variant={selected?.value === region.value ? 'primary' : 'secondary'}
-                  className="w-full justify-start"
-                  onClick={() => setSelectedRegion(region.value)}
-                >
-                  {region.label}
-                </Button>
-              ))}
-            </div>
-          )}
-        </section>
-        <section className="theme-surface rounded-lg border theme-border p-4">
-          <h4 className="mb-3 font-semibold">
-            {selected ? 'Zones in ' + selected.label : 'Zones'}
-          </h4>
-          {!selected ? (
-            <p className="text-sm theme-text-muted">Select or create a region first.</p>
-          ) : !visibleZones.length ? (
-            <p className="text-sm theme-text-muted">No zones in this region yet.</p>
-          ) : (
-            <ul className="space-y-2">
-              {visibleZones.map((zone) => (
-                <li key={zone.value} className="theme-surface-muted rounded-lg px-3 py-2">
-                  {zone.label.split(' / ')[0]}
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      </div>
-      {form && (
-        <div className="theme-surface rounded-lg border theme-border p-4">
-          <div className="mb-3 flex items-center justify-between">
-            <h4 className="font-semibold">Create {form}</h4>
-            <Button variant="ghost" size="sm" onClick={() => setForm(null)}>
-              Close form
+      <Card className="space-y-4 border theme-border p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-lg font-semibold">Regions and zones</h3>
+            <p className="text-sm theme-text-muted">
+              Choose a region to see its zones and configure placement areas.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={() => setForm('region')}>
+              <Plus size={16} /> Create region
+            </Button>
+            <Button variant="secondary" disabled={!regions.length} onClick={() => setForm('zone')}>
+              <MapPin size={16} /> Create zone
             </Button>
           </div>
+        </div>
+        <div className="grid gap-4 md:grid-cols-2">
+          <section className="theme-surface overflow-hidden rounded-lg border theme-border min-h-52">
+            <h4 className="border-b theme-border theme-surface-muted px-4 py-3 font-semibold">
+              Regions ({regions.length} shown)
+            </h4>
+            {!regions.length ? (
+              <div className="flex flex-col items-center justify-center gap-2 p-6 text-center">
+                <MapPin size={24} className="theme-text-muted" />
+                <strong>No regions configured yet</strong>
+                <p className="text-sm theme-text-muted">
+                  Create your first region to organize placement zones.
+                </p>
+                <Button variant="secondary" size="sm" onClick={() => setForm('region')}>
+                  Create region
+                </Button>
+              </div>
+            ) : (
+              <div className="p-2 space-y-1">
+                {regions.map((region) => (
+                  <button
+                    type="button"
+                    key={region.value}
+                    aria-pressed={selected?.value === region.value}
+                    className={`theme-focus-ring w-full rounded-lg border px-3 py-2 text-left text-sm theme-border ${selected?.value === region.value ? 'theme-info-surface font-semibold' : 'hover:opacity-80'}`}
+                    onClick={() => setSelectedRegion(region.value)}
+                  >
+                    {region.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </section>
+          <section className="theme-surface overflow-hidden rounded-lg border theme-border min-h-52">
+            <h4 className="border-b theme-border theme-surface-muted px-4 py-3 font-semibold">
+              {selected ? 'Zones in ' + selected.label : 'Zones'}
+            </h4>
+            {!selected ? (
+              <div className="flex flex-col items-center justify-center gap-2 p-6 text-center">
+                <Waypoints size={24} className="theme-text-muted" />
+                <strong>No zones to display</strong>
+                <p className="text-sm theme-text-muted">Select or create a region first.</p>
+              </div>
+            ) : !visibleZones.length ? (
+              <div className="flex flex-col items-center justify-center gap-2 p-6 text-center">
+                <Waypoints size={24} className="theme-text-muted" />
+                <strong>No zones in this region yet</strong>
+                <Button variant="secondary" size="sm" onClick={() => setForm('zone')}>
+                  Create zone
+                </Button>
+              </div>
+            ) : (
+              <ul className="space-y-2 p-3">
+                {visibleZones.map((zone) => (
+                  <li key={zone.value} className="theme-surface-muted rounded-lg px-3 py-2">
+                    {zone.label.split(' / ')[0]}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
+      </Card>
+      <ResponsiveActionSheet
+        open={!!form}
+        onClose={() => setForm(null)}
+        closeDisabled={disabled}
+        title={`Create ${form ?? 'area'}`}
+        description="Add a placement area for this university."
+      >
+        <div className="space-y-3">
+          {status}
           <Task
             label={form === 'region' ? 'Save region' : 'Save zone'}
-            submit={(f) =>
+            disabled={disabled}
+            submit={(f) => {
+              if (!form) return;
               void send(
                 form,
                 form === 'region' ? named(f) : { ...named(f), region_id: number(f, 'region') },
-              )
-            }
+              );
+            }}
           >
             {form === 'zone' && (
               <Choice
@@ -123,23 +163,23 @@ export function Geography({ period, regions, zones, zoneRelations = [], send }: 
             )}
             {identity}
           </Task>
+          <Button variant="secondary" disabled={disabled} onClick={() => setForm(null)}>
+            Close
+          </Button>
         </div>
-      )}
-      <article className={section}>
-        <h4>Exact allocation rules</h4>
-        <p>
-          Matching registrations join their zone automatically. Changes apply to future matches and
-          backfill.
-        </p>
-        <List more={rules.more} empty={!rules.rows.length}>
-          {rules.rows.map((r) => (
-            <p key={r.id}>
-              {r.county} / {r.constituency} → {label(zones, r.zone_id)}
-            </p>
-          ))}
-        </List>
+      </ResponsiveActionSheet>
+      <Card className="space-y-4 border theme-border p-4 sm:p-5">
+        <div>
+          <h4 className="font-semibold">Exact allocation rules</h4>
+          <p className="text-sm theme-text-muted">
+            Matching registrations join their zone automatically. Changes apply to future matches
+            and backfill.
+          </p>
+        </div>
+        {!form && status}
         <Task
           label="Save allocation rule"
+          disabled={disabled || !zones.length}
           submit={(f) =>
             void send('rule', {
               county: value(f, 'county'),
@@ -149,17 +189,53 @@ export function Geography({ period, regions, zones, zoneRelations = [], send }: 
             })
           }
         >
-          <Input name="county" label="County (exact spelling)" required maxLength={100} />
-          <Input
-            name="constituency"
-            label="Constituency (exact spelling)"
-            required
-            maxLength={100}
-          />
-          <Choice name="zone" label="Destination zone" options={zones} />
-          <Input name="reason" label="Reason when changing an existing rule" optional />
+          <div className="grid gap-3 md:grid-cols-2">
+            <Input name="county" label="County (exact spelling)" required maxLength={100} />
+            <Choice name="zone" label="Destination zone" options={zones} />
+          </div>
+          <div className="grid gap-3 md:grid-cols-2">
+            <Input
+              name="constituency"
+              label="Constituency (exact spelling)"
+              required
+              maxLength={100}
+            />
+            <Input name="reason" label="Reason for rule change" optional />
+          </div>
         </Task>
-      </article>
+        <div className="text-xs theme-text-muted">
+          {rules.rows.length} allocation rules displayed
+        </div>
+        <div className="overflow-x-auto rounded-lg border theme-border">
+          <table className="min-w-full text-sm">
+            <thead className="theme-surface-muted text-left text-xs uppercase">
+              <tr>
+                <th className="p-3">County</th>
+                <th className="p-3">Constituency</th>
+                <th className="p-3">Destination zone</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rules.rows.length ? (
+                rules.rows.map((r) => (
+                  <tr key={r.id} className="border-t theme-border">
+                    <td className="p-3">{r.county}</td>
+                    <td className="p-3">{r.constituency}</td>
+                    <td className="p-3">{label(zones, r.zone_id)}</td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan={3} className="p-6 text-center theme-text-muted">
+                    No automatic allocation rules configured for this period.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+        {rules.more}
+      </Card>
     </div>
   );
 }
