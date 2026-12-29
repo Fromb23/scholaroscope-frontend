@@ -17,7 +17,34 @@ Use the established registries for plugin-owned UI:
 
 Plugin-owned routes may freely compose their own internal components after the plugin has loaded through its manifest.
 
+## Adding an operational plugin interface
+
+1. Add one entry to the single manifest in `app/extensions/pluginManifest.ts` (`app/plugins/manifest.ts` re-exports it for existing callers). Declare its route patterns, load function, and navigation slots. If the plugin owns a distinct workspace mode, declare `workspaceEntry` with its route, mode, exact backend capability, and required permission keys. A manifest route pattern is a loading hint; it never grants authority. Mark a pattern that only loads an extension on a shared core route with `ownsRoutes: false` (as Themes does for Settings).
+2. In the plugin's `register.ts`, import its navigation, route access, page identity, and page route contributions. Use `registerPluginNavigationEntry` for sidebar/mobile items, `registerPluginRouteAccess` for protected paths, `registerPageIdentityRoute` for titles, and `registerPluginPageRoute` for components rendered by `PluginRouteRenderer`. Route entries in Next.js stay thin. Register specific route access rules before a general fallback, and require exact permissions or capabilities for every operational route. A plugin workspace denies unregistered paths.
+3. Reuse the existing dashboard shell and component -> hook -> typed API adapter chain. Contribute contextual actions through the existing shared slot or domain action registry that owns the interface; for example timetable contributes a Settings action through `pluginSettingsActions`. Keep the business decision and component in the plugin, and render it only from a declared shared extension point.
+4. Exercise the entry, navigation, route, identity, page, disablement, and collision contracts in a focused test. `pluginWorkspaceExtension.test.ts` contains a synthetic fixture that stays outside the production manifest. The first registration of a key or identical page identity pattern wins, making repeated registration deterministic; choose unique keys and route prefixes.
+
+`resolveWorkspaceHomeRoute` reads the manifest workspace entry before ordinary operating-context homes. The dashboard entry dispatcher and login use that same resolver. The shared navigation shell resolves `workspace.primary` for a plugin workspace; ordinary management, teaching, Principal, and freelance navigation retain their existing context paths. The route gate requires a matching registered rule and the backend-projected capability and exact entry permissions. Explicitly disabled capabilities deny the plugin route even if its module was previously loaded. Backend endpoints still decide ownership, scope, lifecycle, and placement isolation. Do not use a role title, route match, installed plugin key, client cache, or page component registration as authority.
+
+This consolidation removes the shared TP route prefix and entry destination branches and the TP/CBC/Timetable component switch in `PluginRouteRenderer`. It adds no API reads; the decision reuses the existing capability response and local registrations. If a plugin load fails, the existing per-route loading error remains the recovery surface. Removing a manifest entry and its registrations reverses the UI extension without a data migration. The synthetic fixture measures deterministic decisions and request count (zero new HTTP requests), not deployment capacity.
+
+The plugin loading guard reads the extension host's manifest and still requires
+selective dynamic plugin entry points. The plugin UI boundary guard permits
+only those dynamic `register` imports from that exact manifest file. Current
+repository-wide architecture validation stops at pre-existing expired
+error-copy baselines. The standalone plugin UI boundary check also reports
+the two existing public TP admission route imports that are absent from its
+baseline; neither route is changed here. Repository-wide lint reports 179
+existing errors; changed files pass lint, and the production build passes.
+
 ## Entitlement Loading
+
+Selected plugins load independently. A failed optional plugin does not replace an
+authorized page with a global error or prevent another selected plugin from
+registering. The dashboard shows a plugin loading error only when the current
+route requires the failed plugin; visiting that route retries its load. Backend
+capability and route permission checks remain authoritative. This boundary can
+be diagnosed with the shell regression test and `check:plugin-loading`.
 
 The frontend consumes backend-resolved `product_capabilities` or `effective_capabilities`. It does not decide whether a capability is platform-default, workspace-standard, premium, metered, or an external integration.
 

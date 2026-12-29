@@ -1,4 +1,15 @@
 import type { Session } from '@/app/core/types/session';
+import type { ComponentType } from 'react';
+
+const pluginPageRoutes = new Map<string, ComponentType>();
+
+export function registerPluginPageRoute(key: string, component: ComponentType): void {
+    if (!pluginPageRoutes.has(key)) pluginPageRoutes.set(key, component);
+}
+
+export function getPluginPageRoute(key: string): ComponentType | null {
+    return pluginPageRoutes.get(key) ?? null;
+}
 
 type SessionTeachingSession = Pick<
     Session,

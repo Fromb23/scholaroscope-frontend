@@ -17,6 +17,7 @@ import { isSafeNextPath } from '@/app/core/auth/navigation';
 import { getPlatformAppUrl } from '@/app/core/auth/platformRedirect';
 import { ScholaroscopeHomeLogo } from '@/app/core/components/public/ScholaroscopeHomeLogo';
 import { resolveWorkspaceHomeRoute } from '@/app/utils/routeAccess';
+import { isPluginWorkspaceMode } from '@/app/extensions/pluginManifest';
 
 function LoginForm() {
   const [email, setEmail] = useState('');
@@ -101,7 +102,7 @@ function LoginForm() {
         const home = resolveWorkspaceHomeRoute(response.capabilities, response.capabilities.authorization?.operating_contexts?.[0] ?? null);
         const nextPath = isSafeNextPath(next)
           ? next
-          : home === '/teaching-practice' ? home : '/dashboard';
+          : home && isPluginWorkspaceMode(response.capabilities.workspace_mode) ? home : '/dashboard';
         router.replace(nextPath);
       }
     } catch (err: unknown) {

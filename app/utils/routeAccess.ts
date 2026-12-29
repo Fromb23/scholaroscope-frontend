@@ -6,6 +6,7 @@ import {
   type RouteAccessContext,
   type RouteAccessRule,
 } from './pluginRouteAccess';
+import { getWorkspaceEntry, getWorkspaceModeEntries, pluginManifest, type PluginManifestEntry } from '@/app/extensions/pluginManifest';
 
 function hasPositiveParam(url: URL, key: string): boolean {
   const value = Number(url.searchParams.get(key));
@@ -304,21 +305,28 @@ function ruleAllows(rule: RouteAccessRule, context: RouteAccessContext): boolean
 export function routeAllowedForContext(
   path: string,
   context: Pick<RouteAccessContext, 'operatingContext' | 'capabilities' | 'orgType'>,
+  entries: PluginManifestEntry[] = pluginManifest,
 ): boolean {
   const url = new URL(path, 'https://scholaroscope.local');
   // The workspace entry is a dispatcher. It does not expose an academic page.
   if (url.pathname === '/dashboard') return true;
-  if (context.capabilities?.workspace_mode === 'ADMISSION_ONLY'
-    || context.capabilities?.workspace_behavior === 'ADMISSION_ONLY') {
-    const allowed = /^\/teaching-practice(?:\/|$)/.test(url.pathname)
-      && (context.capabilities.product_capabilities?.teaching_practice?.enabled
-        ?? context.capabilities.effective_capabilities?.teaching_practice?.enabled) === true
-      && (context.capabilities.authorization?.permission_keys ?? []).includes('teaching_practice.lobby.view');
-    if (allowed) {
+  const workspaceMode = context.capabilities?.workspace_mode;
+  if (workspaceMode && getWorkspaceModeEntries(workspaceMode, entries).length > 0) {
+    const entry = getWorkspaceEntry(context.capabilities, entries);
+    const owner = getWorkspaceModeEntries(workspaceMode, entries).find((candidate) =>
+      candidate.routePatterns.some((pattern) => pattern.test(url.pathname)));
+    if (entry && owner?.workspaceEntry === entry) {
       const matched = getPluginRouteAccessRules().find((rule) => rule.pattern.test(url.pathname));
-      return matched ? ruleAllows(matched, { ...context, pathname: url.pathname, url }) : true;
+      return matched ? ruleAllows(matched, { ...context, pathname: url.pathname, url }) : false;
     }
     return /^\/(?:profile|settings)(?:\/|$)/.test(url.pathname);
+  }
+  const routeOwner = entries.find((entry) => entry.ownsRoutes !== false
+    && entry.routePatterns.some((pattern) => pattern.test(url.pathname)));
+  if (routeOwner) {
+    const explicit = context.capabilities?.product_capabilities?.[routeOwner.id]
+      ?? context.capabilities?.effective_capabilities?.[routeOwner.id];
+    if (explicit?.enabled === false) return false;
   }
   const matchedRule = getRouteRules().find((rule) => rule.pattern.test(url.pathname));
   if (!matchedRule) return true;
@@ -346,13 +354,10 @@ export function operatingContextHomeRoute(context: OperatingContext | null): str
 export function resolveWorkspaceHomeRoute(
   capabilities: WorkspaceCapabilities | null | undefined,
   context: OperatingContext | null,
+  entries: PluginManifestEntry[] = pluginManifest,
 ): string | null {
-  if (capabilities?.workspace_mode === 'ADMISSION_ONLY'
-    || capabilities?.workspace_behavior === 'ADMISSION_ONLY') {
-    return routeAllowedForContext('/teaching-practice', {
-      operatingContext: context,
-      capabilities,
-    }) ? '/teaching-practice' : null;
+  if (capabilities?.workspace_mode && getWorkspaceModeEntries(capabilities.workspace_mode, entries).length > 0) {
+    return getWorkspaceEntry(capabilities, entries)?.route ?? null;
   }
   return context ? operatingContextHomeRoute(context) : null;
 }

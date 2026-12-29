@@ -17,7 +17,8 @@ function check(name, passed, detail) {
 const dashboardLayout = read('app/(dashboard)/layout.tsx');
 const dashboardClientShell = read('app/(dashboard)/DashboardClientShell.tsx');
 const registerAll = read('app/plugins/registerAll.ts');
-const manifest = read('app/plugins/manifest.ts');
+const manifest = read('app/extensions/pluginManifest.ts');
+const manifestCompatibility = read('app/plugins/manifest.ts');
 const loader = read('app/plugins/loadPlugin.ts');
 const provider = read('app/plugins/PluginRegistryProvider.tsx');
 const capabilityHelpers = read('app/core/lib/productCapabilities.ts');
@@ -51,7 +52,8 @@ check(
 
 check(
   'Plugin manifest must own lightweight route and nav metadata',
-  manifest.includes('routePatterns')
+  manifestCompatibility.includes("@/app/extensions/pluginManifest")
+    && manifest.includes('routePatterns')
     && manifest.includes('navigationSlots')
     && manifest.includes('shouldLoad')
     && manifest.includes('getRequiredPluginIdsForPath')
@@ -86,8 +88,8 @@ check(
     && cambridgeRegister.includes("import('./registry/")
     && !manifest.includes('@/app/plugins/cbc/registry')
     && !manifest.includes('@/app/plugins/cambridge/registry')
-    && manifest.includes("import('./cbc/register')")
-    && manifest.includes("import('./cambridge/register')"),
+    && manifest.includes("import('../plugins/cbc/register')")
+    && manifest.includes("import('../plugins/cambridge/register')"),
   'Curriculum registries must not be statically imported into a shared dashboard boot module.',
 );
 

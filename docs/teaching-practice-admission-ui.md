@@ -46,6 +46,13 @@ capability or lobby permission leaves the member at a stable access state rather
 than redirecting to a denied TP route. Authorized deep links continue through
 the existing route guard.
 
+The TP manifest declares the workspace entry. TP navigation uses the shared
+`workspace.primary` slot, and registered route rules own every protected TP
+destination. The lobby and coordinator sections register page components with
+the existing plugin page route registry. The dashboard shell and route renderer
+contain no TP component or route prefix branch. Unknown TP paths deny access;
+the backend retains placement and actor authorization.
+
 The prior fallback ran only after the dashboard shell denied `/dashboard` and
 could redirect to TP even when TP access had been revoked. The resolver and guard
 now share the same capability-based destination decision. No new API read is

@@ -53,6 +53,7 @@ isSelfManagedTeachingWorkspace,
 import { getAdminReportNavigationItems } from '../../core/components/reports/reportHierarchy';
 import { supportsCustomRoles,supportsInternalRequests } from '@/app/core/lib/workspaceGovernance';
 import { routeAllowedForContext } from '@/app/utils/routeAccess';
+import { isPluginWorkspaceMode } from '@/app/extensions/pluginManifest';
 
 export type { NavItem } from '@/app/core/registry/pluginNavigation';
 
@@ -250,9 +251,9 @@ export function resolveNavConfig({
   if (!user) return { primary: [] };
   if (user.is_superadmin) return { primary: [] };
   activeOperatingContext = activeOperatingContext ?? null;
-  if (capabilities?.workspace_mode === 'ADMISSION_ONLY') {
+  if (isPluginWorkspaceMode(capabilities?.workspace_mode)) {
     return {
-      primary: getPluginNavigationItems('admin.primary.afterDashboard', pluginNavigationContext)
+      primary: getPluginNavigationItems('workspace.primary', pluginNavigationContext)
         .filter((item) => routeAllowedForContext(item.href, { capabilities, operatingContext: activeOperatingContext, orgType })),
     };
   }

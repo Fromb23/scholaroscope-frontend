@@ -1,5 +1,5 @@
-import TeachingPracticeLobby from '@/app/plugins/teaching_practice/TeachingPracticeLobby';
+import { PluginRouteRenderer } from '@/app/plugins/PluginRouteRenderer';
 
 export default function Page() {
-  return <TeachingPracticeLobby />;
+  return <PluginRouteRenderer routeKey="teachingPractice.lobby" />;
 }

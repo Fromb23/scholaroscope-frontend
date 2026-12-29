@@ -60,6 +60,7 @@ describe('route access', () => {
     expect(canAccess('/dashboard/admin', null, tp)).toBe(false);
     expect(canAccess('/academic', null, tp)).toBe(false);
     expect(canAccess('/teaching-practice', null, tp)).toBe(true);
+    expect(canAccess('/teaching-practice/unknown', null, tp)).toBe(false);
 
     const revokedPermission = capabilities([], { ...tp, authorization: { ...tp.authorization!, permission_keys: [] } });
     const revokedCapability = capabilities(['teaching_practice.lobby.view'], {
@@ -93,6 +94,13 @@ describe('route access', () => {
     expect(resolveWorkspaceHomeRoute(ordinary, 'MY_TEACHING')).toBe('/dashboard/instructor');
     expect(resolveWorkspaceHomeRoute(ordinary, 'INSTITUTION_OVERSIGHT')).toBe('/principal');
     expect(resolveWorkspaceHomeRoute(ordinary, null)).toBeNull();
+  });
+
+  it('denies a plugin route when its explicit capability is disabled', () => {
+    const disabled = capabilities(['schemes.view'], {
+      product_capabilities: { schemes: { enabled: false } },
+    });
+    expect(canAccess('/schemes', 'MY_TEACHING', disabled)).toBe(false);
   });
 
   it.each(['coordinator', 'lecturer', 'student teacher'])(

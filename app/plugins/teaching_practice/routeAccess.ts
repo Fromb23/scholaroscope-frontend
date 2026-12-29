@@ -9,6 +9,6 @@ registerPluginRouteAccess({
     { pattern: /^\/teaching-practice\/regions$/, requiredPermissions: ['teaching_practice.allocation.manage'] },
     { pattern: /^\/teaching-practice\/supervision$/, requiredPermissions: ['teaching_practice.roster.view'] },
     { pattern: /^\/teaching-practice\/settings$/, requiredPermissions: ['teaching_practice.links.manage'] },
-    { pattern: /^\/teaching-practice(?:\/|$)/, requiredPermissions: ['teaching_practice.lobby.view'] },
+    { pattern: /^\/teaching-practice\/?$/, requiredPermissions: ['teaching_practice.lobby.view'] },
   ],
 });
