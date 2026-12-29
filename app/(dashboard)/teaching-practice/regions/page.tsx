@@ -1,3 +1,5 @@
 import { PluginRouteRenderer } from '@/app/plugins/PluginRouteRenderer';
 
-export default function Page() { return <PluginRouteRenderer routeKey='teachingPractice.regions' />; }
+export default function Page() {
+  return <PluginRouteRenderer routeKey='teachingPractice.regions' />;
+}
