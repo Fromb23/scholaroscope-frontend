@@ -5,6 +5,7 @@ import { useAuth } from '@/app/context/AuthContext';
 import { Button } from '@/app/components/ui/Button';
 import { getLobby, type Lobby, type LobbyEnrollment } from './api';
 import CoordinatorConfiguration from './CoordinatorConfiguration';
+import { StudentRecords } from './ProfessionalRecords';
 import PlacementSetup from './PlacementSetup';
 
 const stateLabels: Record<string, string> = {
@@ -52,7 +53,7 @@ export default function TeachingPracticePage() {
       </div>}
       {!error && !currentLobby && <p role="status">Loading your university workspace…</p>}
       {currentLobby && (currentLobby.enrollments.length === 0
-        ? <p>No student enrollments are available for your account.</p>
+        ? capabilities.authorization?.permission_keys?.includes('teaching_practice.roster.view') ? null : <p>No student enrollments are available for your account.</p>
         : currentLobby.enrollments.map(row => <div key={row.id} className="space-y-2">
           <p>{stateLabels[row.state] ?? 'Placement status unavailable'}</p>
           {canOpenPlacementSetup(row) && row.id !== selectedEnrollment && <Button type="button" onClick={() => setSelectedEnrollment(row.id)}>
@@ -63,6 +64,8 @@ export default function TeachingPracticePage() {
     {selected && user && <PlacementSetup key={`${currentLobby?.organization_id}:${user.id}:${selected.id}:${selected.placement_id ?? 'new'}`}
       teachingPeriodId={selected.teaching_environment_ready && canActivate ? selected.period_id : undefined}
       enrollmentId={selected.id} placementId={selected.placement_id} canActivate={canActivate} refreshLobby={refresh} />}
+    {currentLobby && capabilities.authorization?.permission_keys?.includes('teaching_practice.progress.view') &&
+      <StudentRecords key={currentLobby.enrollments.map(row=>row.placement_id).join(':')} />}
     <CoordinatorConfiguration />
   </div>;
 }

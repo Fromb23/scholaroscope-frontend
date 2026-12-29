@@ -4,6 +4,7 @@ import { Input } from '@/app/components/ui/Input';
 import { Task, Notes, Choice, ids, number, value, instant } from './TPControls';
 import {
   useClassroom,
+  useRegisterBatch,
   useRecords,
   section,
   participantLabel,
@@ -56,12 +57,15 @@ function Scores({ row }: { row: Records['assessment'] }) {
   const options = levels.rows
     .filter((l) => l.rubric_scale_id === row.rubric_scale_id)
     .map((l) => ({ value: l.id, label: l.label }));
-  const learners = people.rows.map((person) => {
-    const score = scores.rows.find((s) => s.student_id === person.id);
+  const scoreMap = new Map(scores.rows.map((r) => [r.student_id, r]));
+  const group = useRegisterBatch(people.rows);
+  const learners = group.batch.map((person) => {
+    const score = scoreMap.get(person.id);
     return { person, score, current: rubric ? score?.rubric_level_id : score?.score };
   });
   return (
     <>
+      {group.controls}
       {scores.more}
       {people.more}
       {levels.more}
@@ -69,6 +73,7 @@ function Scores({ row }: { row: Records['assessment'] }) {
         people.complete &&
         (edit ? (
           <Task
+            key={group.start}
             label="Save changed scores"
             submit={(f) => {
               const updates = learners.flatMap(({ person, current }) => {

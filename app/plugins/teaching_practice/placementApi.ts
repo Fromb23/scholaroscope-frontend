@@ -36,7 +36,7 @@ export interface TeachingContext {
 }
 
 export type TeachingResource =
-  | 'outcome' | 'rubric' | 'participants' | 'entry_detail' | 'schedule' | 'reflection'
+  | 'portfolio_scheme' | 'portfolio_entry' | 'outcome' | 'rubric' | 'participants' | 'entry_detail' | 'schedule' | 'reflection'
   | 'capabilities' | 'scheme' | 'scheme_application' | 'scheme_entry' | 'lesson'
   | 'session' | 'assessment' | 'assignment' | 'submission' | 'attendance'
   | 'scores' | 'evidence' | 'progress' | 'practical_evidence' | 'coverage';

@@ -1,5 +1,5 @@
 'use client';
-import { createContext, useContext, type ReactNode } from 'react';
+import { createContext, useContext, useState, type ReactNode } from 'react';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { resolveTeachingError } from '@/app/core/errors';
 import { AppErrorBanner } from '@/app/components/ui/errors/AppErrorBanner';
@@ -42,6 +42,11 @@ export type Records = {
   participants: { id: number; admission_number: string; first_name: string; last_name: string };
   scheme: Work & { revision: number; archived_at: string | null };
   scheme_application: { id: number; scheme_id: number; status: string };
+  portfolio_scheme: Records['scheme'];
+  portfolio_entry: Pick<
+    Records['entry_detail'],
+    'id' | 'scheme_id' | 'week__week_number' | 'lesson' | 'lesson_learning_outcomes'
+  >;
   entry_detail: {
     id: number;
     scheme_id: number;
@@ -133,7 +138,10 @@ function affected(action: TeachingAction): TeachingResource[] {
   if (action === 'cbc_evidence') return ['evidence', 'progress', 'coverage'];
   if (action === 'practical_evidence') return ['practical_evidence'];
   if (action === 'school_year_select') return ['capabilities'];
-  return ['schedule', 'lesson', 'attendance', 'reflection'];
+  if (action === 'attendance_save') return ['schedule', 'attendance'];
+  if (action === 'session_reflection') return ['schedule', 'reflection'];
+  if (action === 'session_outcomes') return ['schedule'];
+  return ['schedule', 'lesson'];
 }
 export function useClassroomCommands(
   context: Classroom,
@@ -178,19 +186,35 @@ export function useRecords<K extends keyof Records>(
   enabled = true,
 ) {
   const { context } = useClassroom();
+  return useTPPages(
+    [context, resource, parentId],
+    resource,
+    async (after) =>
+      verifyEnvironment(
+        context,
+        await placementTeachingAPI.read<Records[K]>(context, resource, after, parentId),
+      ),
+    enabled,
+  );
+}
+
+export function useTPPages<T>(
+  scope: readonly unknown[],
+  resource: string,
+  load: (
+    after: number,
+  ) => Promise<{ results: T[]; next_after?: number | null; truncated?: boolean }>,
+  enabled = true,
+) {
   const key = useTPKey();
   const query = useInfiniteQuery({
-    queryKey: [...key, context, resource, parentId],
-    enabled,
+    queryKey: [...key, ...scope],
+    enabled: enabled && Boolean(key[1] && key[2]),
     initialPageParam: 0,
     retry: false,
     gcTime: 0,
     refetchOnWindowFocus: false,
-    queryFn: async ({ pageParam }) =>
-      verifyEnvironment(
-        context,
-        await placementTeachingAPI.read<Records[K]>(context, resource, pageParam, parentId),
-      ),
+    queryFn: ({ pageParam }) => load(pageParam),
     getNextPageParam: (page) => page.next_after ?? undefined,
   });
   const rows = query.isError ? [] : (query.data?.pages.flatMap((page) => page.results) ?? []);
@@ -205,12 +229,14 @@ export function useRecords<K extends keyof Records>(
     <Button type="button" variant="secondary" onClick={() => void query.fetchNextPage()}>
       Load more {resource.replaceAll('_', ' ')}
     </Button>
+  ) : query.data?.pages.at(-1)?.truncated ? (
+    <p>Showing the first 100 outcomes.</p>
   ) : null;
   return {
     rows,
     more,
     ready: query.isSuccess && !query.isFetching,
-    complete: query.isSuccess && !query.hasNextPage && !query.isFetching,
+    complete: query.isSuccess && !query.hasNextPage,
   };
 }
 export function List({
@@ -230,6 +256,39 @@ export function List({
     </div>
   );
 }
+export function useRegisterBatch<T>(rows: T[]) {
+  const [start, setStart] = useState(0);
+  const size = 500;
+  const end = Math.min(start + size, rows.length);
+  return {
+    start,
+    batch: rows.slice(start, end),
+    controls: rows.length > size && (
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={!start}
+          onClick={() => setStart(start - size)}
+        >
+          Previous learners
+        </Button>
+        <p>
+          {start + 1} – {end} of {rows.length}. Save this batch before switching.
+        </p>
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={end === rows.length}
+          onClick={() => setStart(end)}
+        >
+          Next learners
+        </Button>
+      </div>
+    ),
+  };
+}
+
 export const participantLabel = (row: Records['participants']) =>
   [row.first_name, row.last_name, '·', row.admission_number].join(' ');
 export const section = 'theme-card space-y-3 rounded-lg border p-4';

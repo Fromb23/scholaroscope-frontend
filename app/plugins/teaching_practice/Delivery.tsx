@@ -12,6 +12,7 @@ import {
   participantLabel,
   section,
   useClassroom,
+  useRegisterBatch,
   useRecords,
   verifyEnvironment,
   type Records,
@@ -31,8 +32,9 @@ function Register({
   existing: Records['attendance'][];
 }) {
   const { send, can } = useClassroom();
+  const attendanceByStudent = new Map(existing.map((r) => [r.student_id, r]));
   const records = people.map((person) => {
-    const found = existing.find((a) => a.student_id === person.id);
+    const found = attendanceByStudent.get(person.id);
     return {
       id: found?.id ?? person.id,
       session: row.id,
@@ -71,7 +73,8 @@ function Register({
         saving={false}
         saveError={null}
         readOnly={!can('attendance_save') || row.status !== 'IN_PROGRESS'}
-        isComplete={changed.length > 0}
+        isComplete={records.every((r) => !!draft[r.student]?.status)}
+        unmarkedLearners={records.filter((r) => !draft[r.student]?.status)}
         onDismissError={() => {}}
         onUpdateStatus={(id, status) => edit(id, { status })}
         onUpdateNotes={(id, notes) => edit(id, { notes })}
@@ -81,6 +84,7 @@ function Register({
           )
         }
         onSave={async () => {
+          if (!changed.length) return;
           await send(
             'attendance_save',
             {
@@ -100,7 +104,11 @@ function Register({
 
 function Evidence({ row, people }: { row: Session; people: People }) {
   const { send, can, music } = useClassroom();
-  const levels = useRecords('rubric');
+  const levels = useRecords(
+    'rubric',
+    undefined,
+    can('cbc_evidence') && !!people.length && !!row.taught_outcomes?.length,
+  );
   const [rubric, setRubric] = useState(false);
   const options = (row.taught_outcomes ?? [])
     .filter((o) => o.status !== 'NOT_TAUGHT')
@@ -208,6 +216,7 @@ function Delivery({ row }: { row: Session }) {
   const reflections = useRecords('reflection', row.id);
   const attendance = useRecords('attendance', row.id);
   const people = useRecords('participants');
+  const group = useRegisterBatch(people.rows);
   const started = row.status === 'IN_PROGRESS';
   const planned = lesson.rows[0]?.planned_outcomes ?? [];
   const present = new Set(
@@ -221,10 +230,11 @@ function Delivery({ row }: { row: Session }) {
       {attendance.more}
       {people.complete && attendance.complete && (
         <>
+          {group.controls}
           <Register
-            key={row.attendance_revision}
+            key={row.attendance_revision + ':' + group.start}
             row={row}
-            people={people.rows}
+            people={group.batch}
             existing={attendance.rows}
           />
           {started && planned.length > 0 && can('session_outcomes') && (
@@ -347,7 +357,8 @@ export function Sessions() {
 }
 
 export function Progress() {
-  const { context } = useClassroom();
+  const { context, music } = useClassroom();
+  const practical = useRecords('practical_evidence', undefined, music);
   const coverage = useTPRead([context, 'coverage'], async () =>
     verifyEnvironment(context, await placementTeachingAPI.coverage(context)),
   );
@@ -391,6 +402,18 @@ export function Progress() {
           </p>
         ))}
       </List>
+      {music && (
+        <>
+          <h4>Music practical evidence</h4>
+          <List more={practical.more} empty={!practical.rows.length}>
+            {practical.rows.map((r) => (
+              <p key={r.id}>
+                {learner(r.student_id)} · {r.evidence_type} · {r.status} · {r.notes}
+              </p>
+            ))}
+          </List>
+        </>
+      )}
       <h4>Recorded evidence</h4>
       <List more={evidence.more} empty={!evidence.rows.length}>
         {evidence.rows.map((r) => (

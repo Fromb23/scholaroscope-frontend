@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import SupervisionRoster from './SupervisionRoster';
 import { useAuth } from '@/app/context/AuthContext';
 import { tpConfigurationAPI, type TPInvitation, type TPLink, type TPPeriod } from './api';
 import { resolveErrorMessage, type ApiError } from '@/app/core/types/errors';
@@ -74,6 +75,7 @@ export default function CoordinatorConfiguration() {
         </>}
       </div>)}
     </section>}
+    {keys.includes('teaching_practice.roster.view') && <SupervisionRoster periods={periods}/>}
     {canInvite && <section className="theme-card rounded-lg border p-6 space-y-4">
       <h2 className="text-xl font-semibold">Lecturer invitations</h2>
       <form onSubmit={(event) => { event.preventDefault(); void run(async () => {

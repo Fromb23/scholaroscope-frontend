@@ -111,10 +111,12 @@ export function useTPCommand<A extends string, R extends { mutation?: { replayed
   recordId: string,
   execute: (command: Command<A>) => Promise<R>,
   refresh: (action: A, denied: boolean) => Promise<unknown>,
+  enabled = true,
 ) {
   const protectedWrite = useProtectedCommand<Command<A>, R>({
     domain: 'teaching-practice',
     recordId,
+    enabled,
     execute,
   });
   const [error, setError] = useState<AppError>();
@@ -124,12 +126,14 @@ export function useTPCommand<A extends string, R extends { mutation?: { replayed
   const { storageState, storageMessage, hasPendingOperation } = protectedWrite;
   const blocked = busy || !['idle', 'saved', 'saving'].includes(storageState);
   async function attempt(create?: (operation_id: string) => Command<A>) {
-    if (blocked || running.current || (create && protectedWrite.currentPendingOperation())) return;
+    if (!enabled || blocked || running.current) return;
+    const pending = protectedWrite.currentPendingOperation();
+    if (create ? pending : !pending) return;
     running.current = true;
     setBusy(true);
     setError(undefined);
     setNotice('');
-    let action = protectedWrite.pendingOperation?.action;
+    let action = pending?.action;
     try {
       const result = await protectedWrite.submit((id) => {
         const cmd = create!(id);
@@ -159,13 +163,7 @@ export function useTPCommand<A extends string, R extends { mutation?: { replayed
   }
   const status = (
     <div aria-live="polite" className="space-y-2">
-      {error && <AppErrorBanner error={error} />}
-      {error?.fieldErrors &&
-        Object.entries(error.fieldErrors).map(([field, issues]) => (
-          <p key={field}>
-            {field.replaceAll('_', ' ')} · {issues.join(' ')}
-          </p>
-        ))}
+      {error && <AppErrorBanner error={error} onDismiss={() => setError(undefined)} />}
       {storageMessage && <p>{storageMessage}</p>}
       {busy ? <p>Saving changes…</p> : notice && <p>{notice}</p>}
       {hasPendingOperation && !busy && (

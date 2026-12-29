@@ -46,3 +46,16 @@ React Query keys include workspace generation, actor, organization, period, enro
 placement, environment, class and term. Changing scope remounts the classroom.
 Reopen the placement to refresh setup. Removing the mount rolls back the UI without
 touching source records. See PlacementTeaching.test.tsx for the mocked rendering checks.
+
+## University supervision
+
+The existing Teaching Practice lobby opens the period roster for coordinators and assigned lecturers.
+Coordinator allocation uses exact geographic rules and accepts manual corrections for selected enrollments.
+The allocation panel also manages supervision responsibilities and the institution's versioned evaluation rubric.
+Lecturers select a placement and classroom references through scoped discovery. Evidence reads use the period
+supervision endpoint. Attendance is aggregated. Visits carry planned and actual times separately.
+Evaluators finalize saved feedback and release it in a separate action. Students open their own professional
+records in the lobby and select existing placement artifacts when submitting a portfolio version.
+
+The focused UI scenarios are in supervision.test.tsx. The backend discovery and two-placement integration
+scenarios are in test_supervision_discovery.py on feat/tp-ui-discovery.

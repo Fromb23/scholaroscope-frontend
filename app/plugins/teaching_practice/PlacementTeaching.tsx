@@ -1,5 +1,7 @@
 'use client';
 
+import { Portfolio } from './Portfolio';
+import { useTPPermissions } from './useSupervision';
 import { useState } from 'react';
 import { Button } from '@/app/components/ui/Button';
 import { Select } from '@/app/components/ui/Select';
@@ -50,6 +52,7 @@ const features = {
   Assessments: Assessments,
   Assignments: Assignments,
   'CBC progress': Progress,
+  Portfolio,
 };
 
 function ClassroomTools({
@@ -63,26 +66,29 @@ function ClassroomTools({
 }) {
   const [tab, setTab] = useState<keyof typeof features>('Sessions');
   const tools = useClassroomCommands(context, commands, music);
+  const rights = useTPPermissions();
   const Feature = features[tab];
   return (
     <ClassroomContext.Provider value={tools}>
       <div className="flex flex-wrap gap-2">
-        {(Object.keys(features) as Array<keyof typeof features>).map((label) => (
-          <Button
-            key={label}
-            size="sm"
-            aria-pressed={label === tab}
-            variant={tab === label ? 'primary' : 'secondary'}
-            onClick={() => setTab(label)}
-          >
-            {label}
-          </Button>
-        ))}
+        {(Object.keys(features) as Array<keyof typeof features>)
+          .filter((key) => key !== 'Portfolio' || rights.portfolio)
+          .map((label) => (
+            <Button
+              key={label}
+              size="sm"
+              aria-pressed={label === tab}
+              variant={tab === label ? 'primary' : 'secondary'}
+              onClick={() => setTab(label)}
+            >
+              {label}
+            </Button>
+          ))}
       </div>
       {tools.status}
       <fieldset disabled={tools.disabled} className="min-w-0 space-y-4">
         <h4 className="text-lg font-semibold">{tab}</h4>
-        <Feature />
+        {(tab !== 'Portfolio' || rights.portfolio) && <Feature />}
         {tools.can('school_year_select') && (
           <details>
             <summary>School year settings</summary>
