@@ -19,6 +19,13 @@ token/workspace generation. They cannot restore the previous session. A user
 can still sign in normally because submitting a new login is the explicit event
 that clears the tombstone.
 
+The tombstone is persistent signed-out state, not an active navigation attempt.
+On a later page load, boot skips refresh and leaves `loggingOut` false. Only an
+explicit logout transaction starts the one-time login navigation. Public pages
+remain available after logout, including registration, recovery, verification,
+and Teaching Practice enrollment. An anonymous API 401 has no token to refresh;
+it leaves public navigation alone while protected routes use their auth guard.
+
 The workspace logout endpoint remains distinct from platform-control logout.
 Its refresh cookie is HttpOnly and server-managed; the frontend never stores a
 refresh token or claims revocation succeeded when the request fails.

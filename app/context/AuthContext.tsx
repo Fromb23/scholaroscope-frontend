@@ -461,9 +461,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const boot = useCallback(async (isCancelled: () => boolean = () => false) => {
     if (isExplicitLogoutActive()) {
-      loggingOutRef.current = true;
-      logoutAttemptRef.current += 1;
-      setLoggingOut(true);
       clearAuthState('session-invalidation');
       setLoading(false);
       return;
@@ -577,7 +574,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     logoutPromiseRef.current = promise;
     return promise;
-  }, [clearAuthState, user?.id]);
+  }, [clearAuthState, user]);
 
   const switchOrg = useCallback(async (organizationId: number) => {
     const existingSwitch = switchOrgInFlightRef.current;

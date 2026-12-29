@@ -11,7 +11,7 @@ import {
   resetWorkspaceGenerationForTests,
   WorkspaceGenerationBoundary,
 } from '@/app/core/runtime/workspaceGeneration';
-import { clearExplicitLogout } from '@/app/core/auth/explicitLogout';
+import { clearExplicitLogout, isExplicitLogoutActive, markExplicitLogout } from '@/app/core/auth/explicitLogout';
 import { LOGOUT_NAVIGATION_DEADLINE_MS } from '@/app/core/auth/logoutNavigation';
 
 const navigationMocks = vi.hoisted(() => ({
@@ -133,6 +133,13 @@ describe('AuthProvider explicit logout navigation', () => {
     if (navigationMocks.pathname === '/login') {
       return createElement(LoginPage);
     }
+    if (
+      navigationMocks.pathname === '/'
+      || ['/register', '/forgot-password', '/reset-password', '/verify-email', '/verify-email-address', '/teaching-practice/']
+        .some((prefix) => navigationMocks.pathname.startsWith(prefix))
+    ) {
+      return createElement('div', { 'data-testid': 'public-content' });
+    }
     return createElement(
       WorkspaceGenerationBoundary,
       null,
@@ -169,6 +176,27 @@ describe('AuthProvider explicit logout navigation', () => {
         createElement(AuthProvider, null, createElement(RouteProbe)),
       ));
       await Promise.resolve();
+      await Promise.resolve();
+    });
+  }
+
+  async function mountAnonymous(pathname: string, explicitlySignedOut = false) {
+    navigationMocks.pathname = pathname;
+    if (explicitlySignedOut) markExplicitLogout();
+    vi.spyOn(authAPI, 'refresh').mockRejectedValue(new Error('No session'));
+    queryClient = new QueryClient();
+    await act(async () => {
+      renderer = create(createElement(QueryClientProvider, { client: queryClient! },
+        createElement(AuthProvider, null, createElement(RouteProbe))));
+      await Promise.resolve();
+    });
+  }
+
+  async function navigate(pathname: string) {
+    navigationMocks.pathname = pathname;
+    await act(async () => {
+      renderer!.update(createElement(QueryClientProvider, { client: queryClient! },
+        createElement(AuthProvider, null, createElement(RouteProbe))));
       await Promise.resolve();
     });
   }
@@ -248,6 +276,53 @@ describe('AuthProvider explicit logout navigation', () => {
     expect(latestAuth!.loggingOut).toBe(false);
     await vi.advanceTimersByTimeAsync(LOGOUT_NAVIGATION_DEADLINE_MS * 2);
     expect(navigationMocks.replaceDocument).not.toHaveBeenCalled();
+  });
+
+  it('allows anonymous direct landing access', async () => {
+    await mountAnonymous('/');
+    expect(renderer!.root.findAllByProps({ 'data-testid': 'public-content' })).toHaveLength(1);
+    expect(navigationMocks.replace).not.toHaveBeenCalled();
+  });
+
+  it('allows the login logo to navigate home after explicit logout', async () => {
+    await mountAnonymous('/login', true);
+    expect(renderer!.root.findByProps({ 'aria-label': 'Scholaroscope home' }).props.href).toBe('/');
+    await navigate('/');
+    expect(renderer!.root.findAllByProps({ 'data-testid': 'public-content' })).toHaveLength(1);
+    expect(isExplicitLogoutActive()).toBe(true);
+    expect(authAPI.refresh).not.toHaveBeenCalled();
+    expect(navigationMocks.replace).not.toHaveBeenCalled();
+  });
+
+  it('allows landing navigation after logout commits to login', async () => {
+    vi.spyOn(authAPI, 'logout').mockResolvedValue(undefined);
+    await mountAuthenticated();
+    await act(async () => { await latestAuth!.logout(); });
+    expect(navigationMocks.replace).toHaveBeenCalledOnce();
+    await commitLoginRoute();
+    await navigate('/');
+    await vi.advanceTimersByTimeAsync(LOGOUT_NAVIGATION_DEADLINE_MS * 2);
+    expect(renderer!.root.findAllByProps({ 'data-testid': 'public-content' })).toHaveLength(1);
+    expect(navigationMocks.replace).toHaveBeenCalledOnce();
+    expect(navigationMocks.replaceDocument).not.toHaveBeenCalled();
+    expect(isExplicitLogoutActive()).toBe(true);
+  });
+
+  it.each(['/', '/register', '/forgot-password', '/verify-email', '/verify-email-address', '/teaching-practice/student', '/teaching-practice/staff'])(
+    'keeps the public route %s accessible after an explicitly signed-out reload', async (pathname) => {
+      await mountAnonymous(pathname, true);
+      expect(latestAuth!.loggingOut).toBe(false);
+      expect(latestAuth!.user).toBeNull();
+      expect(authAPI.refresh).not.toHaveBeenCalled();
+      expect(navigationMocks.replace).not.toHaveBeenCalled();
+      expect(isExplicitLogoutActive()).toBe(true);
+    },
+  );
+
+  it('redirects protected routes after an explicitly signed-out reload', async () => {
+    await mountAnonymous('/requests', true);
+    expect(navigationMocks.replace).toHaveBeenCalledWith('/login?next=%2Frequests');
+    expect(authAPI.refresh).not.toHaveBeenCalled();
   });
 
   it.each(['rejected', 'timed-out', 'hanging'] as const)(
