@@ -13,7 +13,9 @@ import type { Session } from '@/app/core/types/session';
 
 type SessionStatus = 'upcoming' | 'ongoing' | 'completed' | 'missed' | 'needs_completion' | 'paused';
 
-function getSessionStatus(session: Session, currentMinutes: number): SessionStatus {
+type SessionSummary = Pick<Session, 'status'> & Partial<Pick<Session, 'start_time' | 'end_time' | 'schedule_state'>>;
+
+function getSessionStatus(session: SessionSummary, currentMinutes: number): SessionStatus {
     if (session.schedule_state === 'SCHEDULED_PAUSED') return 'paused';
     if (session.schedule_state === 'SCHEDULED_OVERDUE') return 'missed';
     if (session.schedule_state === 'IN_PROGRESS_OVERDUE') return 'needs_completion';
@@ -34,7 +36,7 @@ function getSessionStatus(session: Session, currentMinutes: number): SessionStat
 }
 
 interface SessionStatusBadgeProps {
-    session: Session;
+    session: SessionSummary;
     currentMinutes: number;
 }
 

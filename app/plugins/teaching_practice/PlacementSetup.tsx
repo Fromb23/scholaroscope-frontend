@@ -9,6 +9,7 @@ import { AcademicDateFields } from '@/app/core/components/academic/AcademicDateF
 import { resolveAcademicSetupError, type AppError } from '@/app/core/errors';
 import { placementAPI, type ConfigurationAction, type PlacementSchool, type PlacementSnapshot } from './placementApi';
 import { rowLabel, setupActions, setupFields, setupPayload, type PlacementCatalogue } from './placementSetupFields';
+import PlacementTeaching from './PlacementTeaching';
 import { usePlacementSetup } from './usePlacementSetup';
 
 const blockerCopy: Record<string, string> = {
@@ -131,8 +132,8 @@ function ConfigurationForm({ snapshot, disabled, error, onSave, task, onTaskChan
   </form>;
 }
 
-export default function PlacementSetup({ enrollmentId, placementId, canActivate, refreshLobby }: {
-  enrollmentId: number; placementId: number | null; canActivate: boolean; refreshLobby: () => void;
+export default function PlacementSetup({ teachingPeriodId, enrollmentId, placementId, canActivate, refreshLobby }: {
+  teachingPeriodId?: number; enrollmentId: number; placementId: number | null; canActivate: boolean; refreshLobby: () => void;
 }) {
   const setup = usePlacementSetup(enrollmentId, placementId, refreshLobby);
   const [reassigning, setReassigning] = useState(false);
@@ -178,6 +179,8 @@ export default function PlacementSetup({ enrollmentId, placementId, canActivate,
           error={error} onSave={setup.configure} task={task} onTaskChange={setTask} />
         {snapshot.validated_at && canActivate && <Button type="button" disabled={disabled} onClick={setup.activate}>Activate placement</Button>}
       </>}
+      {teachingPeriodId && snapshot.activated_at && snapshot.placement_id === placementId && !reassigning &&
+        <PlacementTeaching snapshot={snapshot} enrollmentId={enrollmentId} periodId={teachingPeriodId} />}
       {!reassigning && <Button type="button" variant="secondary" disabled={disabled} onClick={() => setReassigning(true)}>Change placement school</Button>}
       {reassigning && <>
         <SchoolForm reassign disabled={disabled} error={error} onSubmit={setup.reassign} />

@@ -61,6 +61,7 @@ export default function TeachingPracticePage() {
         </div>))}
     </section>
     {selected && user && <PlacementSetup key={`${currentLobby?.organization_id}:${user.id}:${selected.id}:${selected.placement_id ?? 'new'}`}
+      teachingPeriodId={selected.teaching_environment_ready && canActivate ? selected.period_id : undefined}
       enrollmentId={selected.id} placementId={selected.placement_id} canActivate={canActivate} refreshLobby={refresh} />}
     <CoordinatorConfiguration />
   </div>;

@@ -1,6 +1,7 @@
 import { apiClient } from '@/app/core/api/client';
 
 export interface LobbyEnrollment {
+  period_id: number;
   id: number;
   enrollment_status: string;
   state: string;
