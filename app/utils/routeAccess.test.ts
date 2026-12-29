@@ -5,6 +5,7 @@ import {
   getUnauthorizedRouteFallback,
   routeAllowedForContext,
   routeAllowedForRole,
+  resolveWorkspaceHomeRoute,
 } from './routeAccess';
 import type { OperatingContext, WorkspaceCapabilities } from './authorityTypes';
 
@@ -46,6 +47,46 @@ function getMatchedRule(path: string) {
 }
 
 describe('route access', () => {
+  it('dispatches admission-only workspaces only with effective TP capability and lobby permission', () => {
+    const tp = capabilities(['teaching_practice.lobby.view'], {
+      workspace_mode: 'ADMISSION_ONLY',
+      workspace_behavior: 'ADMISSION_ONLY',
+      product_capabilities: { teaching_practice: { enabled: true } },
+      authorization: { enforced: true, permission_keys: ['teaching_practice.lobby.view'], operating_contexts: [], roles: [] },
+    });
+    expect(resolveWorkspaceHomeRoute(tp, null)).toBe('/teaching-practice');
+    expect(canAccess('/dashboard', null, tp)).toBe(true);
+    expect(canAccess('/dashboard/admin', null, tp)).toBe(false);
+    expect(canAccess('/academic', null, tp)).toBe(false);
+    expect(canAccess('/teaching-practice', null, tp)).toBe(true);
+
+    const revokedPermission = capabilities([], { ...tp, authorization: { ...tp.authorization!, permission_keys: [] } });
+    const revokedCapability = capabilities(['teaching_practice.lobby.view'], {
+      ...tp, product_capabilities: { teaching_practice: { enabled: false } },
+    });
+    expect(resolveWorkspaceHomeRoute(revokedPermission, null)).toBeNull();
+    expect(resolveWorkspaceHomeRoute(revokedCapability, null)).toBeNull();
+    expect(canAccess('/teaching-practice', null, revokedPermission)).toBe(false);
+    expect(canAccess('/teaching-practice', null, revokedCapability)).toBe(false);
+  });
+
+  it('keeps school, freelance and Principal workspace homes distinct', () => {
+    const ordinary = capabilities();
+    expect(resolveWorkspaceHomeRoute(ordinary, 'WORKSPACE_MANAGEMENT')).toBe('/dashboard/admin');
+    expect(resolveWorkspaceHomeRoute(ordinary, 'MY_TEACHING')).toBe('/dashboard/instructor');
+    expect(resolveWorkspaceHomeRoute(ordinary, 'INSTITUTION_OVERSIGHT')).toBe('/principal');
+    expect(resolveWorkspaceHomeRoute(ordinary, null)).toBeNull();
+  });
+
+  it.each(['coordinator', 'lecturer', 'student teacher'])(
+    'uses the same exact TP entry grant for a %s', () => {
+      const tp = capabilities(['teaching_practice.lobby.view'], {
+        workspace_mode: 'ADMISSION_ONLY',
+        product_capabilities: { teaching_practice: { enabled: true } },
+      });
+      expect(resolveWorkspaceHomeRoute(tp, null)).toBe('/teaching-practice');
+    },
+  );
   it('requires the backend oversight context for the Principal route', () => {
     const principalCaps = capabilities(['reports.view', 'workspace.view']);
 

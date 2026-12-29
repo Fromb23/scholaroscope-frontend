@@ -258,6 +258,30 @@ describe('Header workspace switch lifecycle', () => {
     expect(routerReplace).toHaveBeenCalledWith('/dashboard/admin');
   });
 
+  it('enters an admission-only TP workspace from a school workspace', async () => {
+    const tpState = {
+      ...authState(2),
+      capabilities: {
+        ...authState(2).capabilities,
+        workspace_mode: 'ADMISSION_ONLY',
+        workspace_behavior: 'ADMISSION_ONLY',
+        product_capabilities: { teaching_practice: { enabled: true } },
+        authorization: {
+          enforced: true,
+          permission_keys: ['teaching_practice.lobby.view'],
+          roles: [],
+          operating_contexts: [],
+        },
+      },
+    };
+    vi.spyOn(authAPI, 'refresh').mockResolvedValue(authState(1));
+    vi.spyOn(authAPI, 'switchOrg').mockResolvedValue(tpState);
+    await act(async () => { renderer = renderHeader([]); await Promise.resolve(); });
+    await act(async () => { findButtonContaining(renderer!, 'Workspace 1').props.onClick(); });
+    await act(async () => { findButtonContaining(renderer!, 'Workspace 2').props.onClick(); await Promise.resolve(); });
+    expect(routerReplace).toHaveBeenCalledWith('/teaching-practice');
+  });
+
   it('keeps the previous workspace usable and shows normalized copy when switching fails', async () => {
     const switchResponse = deferred<ReturnType<typeof authState>>();
     const mountEvents: string[] = [];

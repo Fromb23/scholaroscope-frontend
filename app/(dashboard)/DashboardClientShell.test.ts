@@ -39,6 +39,10 @@ vi.mock('@/app/core/hooks/useAcademicSetupStatus', () => ({
 vi.mock('@/app/utils/routeAccess', () => ({
   routeAllowedForContext: (path: unknown, context: unknown) => mocks.routeAllowedForContext(path, context),
   getUnauthorizedRouteFallback: () => '/dashboard',
+  resolveWorkspaceHomeRoute: (capabilities: { product_capabilities?: { teaching_practice?: { enabled: boolean } }; authorization?: { permission_keys?: string[] } }) =>
+    capabilities.product_capabilities?.teaching_practice?.enabled
+      && capabilities.authorization?.permission_keys?.includes('teaching_practice.lobby.view')
+      ? '/teaching-practice' : null,
 }));
 
 vi.mock('@/app/components/layout/Sidebar', () => ({ default: () => null }));
@@ -241,6 +245,31 @@ describe('DashboardClientShell authentication boundary', () => {
     expect(mocks.assign).not.toHaveBeenCalled();
     expect(mocks.router.replace).not.toHaveBeenCalled();
     expect(renderedText(renderer)).toContain('Workspace access denied');
+  });
+
+  it('redirects an unrelated deep link to an authorized TP home and stays denied after revocation', () => {
+    mocks.pathname = '/academic';
+    mocks.auth = baseAuth({
+      user: { id: 7, is_superadmin: false },
+      activeOrg: { id: 3, name: 'TP University', org_type: 'INSTITUTION' },
+      capabilities: {
+        workspace_mode: 'ADMISSION_ONLY',
+        product_capabilities: { teaching_practice: { enabled: true } },
+        authorization: { permission_keys: ['teaching_practice.lobby.view'] },
+      },
+    });
+    mocks.routeAllowedForContext.mockReturnValue(false);
+    renderShell();
+    expect(mocks.router.replace).toHaveBeenCalledWith('/teaching-practice');
+
+    mocks.router.replace.mockClear();
+    mocks.auth = baseAuth({
+      ...mocks.auth,
+      capabilities: { ...(mocks.auth.capabilities as object), product_capabilities: { teaching_practice: { enabled: false } } },
+    });
+    const denied = renderShell();
+    expect(renderedText(denied)).toContain('Workspace access denied');
+    expect(mocks.router.replace).not.toHaveBeenCalled();
   });
 
   it('does not trigger duplicate login redirect logic while logging out', () => {

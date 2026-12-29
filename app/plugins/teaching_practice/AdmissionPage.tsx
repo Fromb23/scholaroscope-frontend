@@ -6,6 +6,7 @@ import { AuthFrame } from '@/app/core/components/auth/AuthFrame';
 import { useAuth } from '@/app/context/AuthContext';
 import { admissionAPI, type AdmissionAudience, type AdmissionCredentials, type AdmissionPreview } from './admissionApi';
 import { resolveErrorMessage, type ApiError } from '@/app/core/types/errors';
+import './pageIdentity';
 
 export function previewFailure(cause: ApiError): 'invalid' | 'network' | 'server' {
   const status = cause.response?.status;
@@ -99,18 +100,18 @@ function AdmissionForm() {
       {message && <p role="status">{message}</p>}
       {step === 'identity' && <form className="space-y-3" onSubmit={submitIdentity}>
         <label className="block"><input type="checkbox" checked={newAccount} onChange={(event) => setNewAccount(event.target.checked)} /> I need a new Scholaroscope account</label>
-        {newAccount && <><input required aria-label="First name" placeholder="First name" value={firstName} onChange={(event) => setFirstName(event.target.value)} className="theme-input w-full rounded border p-2" />
-          <input required aria-label="Last name" placeholder="Last name" value={lastName} onChange={(event) => setLastName(event.target.value)} className="theme-input w-full rounded border p-2" />
-          <input required aria-label="Phone number" placeholder="Phone number" value={phone} onChange={(event) => setPhone(event.target.value)} className="theme-input w-full rounded border p-2" /></>}
-        {!newAccount && <input required type="email" aria-label="Scholaroscope login email" placeholder="Scholaroscope login email" value={credentials.login_email} onChange={(event) => setCredentials({ ...credentials, login_email: event.target.value })} className="theme-input w-full rounded border p-2" />}
-        <input required type="email" aria-label="Institutional email" placeholder="Institutional email" value={credentials.institutional_email} onChange={(event) => setCredentials({ ...credentials, institutional_email: event.target.value, ...(newAccount ? { login_email: event.target.value } : {}) })} className="theme-input w-full rounded border p-2" />
-        <input required type="password" aria-label="Password" placeholder="Password" value={credentials.password} onChange={(event) => setCredentials({ ...credentials, password: event.target.value })} className="theme-input w-full rounded border p-2" />
-        {newAccount && <input required type="password" aria-label="Confirm password" placeholder="Confirm password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} className="theme-input w-full rounded border p-2" />}
+        {newAccount && <><label className="block text-sm font-medium">First name<input required placeholder="First name" value={firstName} onChange={(event) => setFirstName(event.target.value)} className="theme-input mt-1 w-full rounded border p-2" /></label>
+          <label className="block text-sm font-medium">Last name<input required placeholder="Last name" value={lastName} onChange={(event) => setLastName(event.target.value)} className="theme-input mt-1 w-full rounded border p-2" /></label>
+          <label className="block text-sm font-medium">Phone number<input required placeholder="Phone number" value={phone} onChange={(event) => setPhone(event.target.value)} className="theme-input mt-1 w-full rounded border p-2" /></label></>}
+        {!newAccount && <label className="block text-sm font-medium">Scholaroscope login email<input required type="email" placeholder="Scholaroscope login email" value={credentials.login_email} onChange={(event) => setCredentials({ ...credentials, login_email: event.target.value })} className="theme-input mt-1 w-full rounded border p-2" /></label>}
+        <label className="block text-sm font-medium">Institutional email<input required type="email" placeholder="Institutional email" value={credentials.institutional_email} onChange={(event) => setCredentials({ ...credentials, institutional_email: event.target.value, ...(newAccount ? { login_email: event.target.value } : {}) })} className="theme-input mt-1 w-full rounded border p-2" /></label>
+        <label className="block text-sm font-medium">Password<input required type="password" placeholder="Password" value={credentials.password} onChange={(event) => setCredentials({ ...credentials, password: event.target.value })} className="theme-input mt-1 w-full rounded border p-2" /></label>
+        {newAccount && <label className="block text-sm font-medium">Confirm password<input required type="password" placeholder="Confirm password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} className="theme-input mt-1 w-full rounded border p-2" /></label>}
         <button disabled={busy} className="rounded bg-blue-700 px-4 py-2 text-white">{newAccount ? 'Create account' : 'Send institutional verification'}</button>
         {newAccount && <button type="button" className="ml-3 underline" onClick={() => { setNewAccount(false); setMessage('Once your login email is verified, request institutional verification.'); }}>I verified my account</button>}
       </form>}
       {step === 'proof' && <div className="space-y-3">
-        <input required aria-label="Institutional proof token" placeholder="Verification token" value={proofToken} onChange={(event) => setProofToken(event.target.value)} className="theme-input w-full rounded border p-2" />
+        <label className="block text-sm font-medium">Institutional proof token<input required placeholder="Verification token" value={proofToken} onChange={(event) => setProofToken(event.target.value)} className="theme-input mt-1 w-full rounded border p-2" /></label>
         <button disabled={busy || !proofToken} className="rounded bg-blue-700 px-4 py-2 text-white" onClick={() => void run(async () => {
           await admissionAPI.operate(audience, 'verify', { token, ...credentials, address_id: addressId, proof_token: proofToken });
           setProofToken(''); setStep('complete');
@@ -122,11 +123,11 @@ function AdmissionForm() {
       </div>}
       {step === 'complete' && <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); void run(complete); }}>
         {audience === 'student' && <>
-          <input required aria-label="University registration number" placeholder="Registration number" value={registrationNumber} onChange={(event) => setRegistrationNumber(event.target.value)} className="theme-input w-full rounded border p-2" />
-          <input required aria-label="Campus" placeholder="Campus" value={campus} onChange={(event) => setCampus(event.target.value)} className="theme-input w-full rounded border p-2" />
-          <input required aria-label="Teaching subjects" placeholder="Teaching subjects, comma separated" value={subjects} onChange={(event) => setSubjects(event.target.value)} className="theme-input w-full rounded border p-2" />
-          <input aria-label="Placement county" placeholder="Placement county (optional)" value={county} onChange={(event) => setCounty(event.target.value)} className="theme-input w-full rounded border p-2" />
-          <input aria-label="Placement constituency" placeholder="Placement constituency (optional)" value={constituency} onChange={(event) => setConstituency(event.target.value)} className="theme-input w-full rounded border p-2" />
+          <label className="block text-sm font-medium">University registration number<input required placeholder="Registration number" value={registrationNumber} onChange={(event) => setRegistrationNumber(event.target.value)} className="theme-input mt-1 w-full rounded border p-2" /></label>
+          <label className="block text-sm font-medium">Campus<input required placeholder="Campus" value={campus} onChange={(event) => setCampus(event.target.value)} className="theme-input mt-1 w-full rounded border p-2" /></label>
+          <label className="block text-sm font-medium">Teaching subjects<input required placeholder="Teaching subjects, comma separated" value={subjects} onChange={(event) => setSubjects(event.target.value)} className="theme-input mt-1 w-full rounded border p-2" /></label>
+          <label className="block text-sm font-medium">Placement county (optional)<input placeholder="Placement county (optional)" value={county} onChange={(event) => setCounty(event.target.value)} className="theme-input mt-1 w-full rounded border p-2" /></label>
+          <label className="block text-sm font-medium">Placement constituency (optional)<input placeholder="Placement constituency (optional)" value={constituency} onChange={(event) => setConstituency(event.target.value)} className="theme-input mt-1 w-full rounded border p-2" /></label>
         </>}
         <button disabled={busy} className="rounded bg-blue-700 px-4 py-2 text-white">Complete admission</button>
       </form>}

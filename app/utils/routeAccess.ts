@@ -306,6 +306,8 @@ export function routeAllowedForContext(
   context: Pick<RouteAccessContext, 'operatingContext' | 'capabilities' | 'orgType'>,
 ): boolean {
   const url = new URL(path, 'https://scholaroscope.local');
+  // The workspace entry is a dispatcher. It does not expose an academic page.
+  if (url.pathname === '/dashboard') return true;
   if (context.capabilities?.workspace_mode === 'ADMISSION_ONLY'
     || context.capabilities?.workspace_behavior === 'ADMISSION_ONLY') {
     const allowed = /^\/teaching-practice(?:\/|$)/.test(url.pathname)
@@ -335,6 +337,20 @@ export function operatingContextHomeRoute(context: OperatingContext | null): str
   if (context === 'MY_TEACHING') return '/dashboard/instructor';
   if (context === 'WORKSPACE_MANAGEMENT') return '/dashboard/admin';
   return '/dashboard';
+}
+
+export function resolveWorkspaceHomeRoute(
+  capabilities: WorkspaceCapabilities | null | undefined,
+  context: OperatingContext | null,
+): string | null {
+  if (capabilities?.workspace_mode === 'ADMISSION_ONLY'
+    || capabilities?.workspace_behavior === 'ADMISSION_ONLY') {
+    return routeAllowedForContext('/teaching-practice', {
+      operatingContext: context,
+      capabilities,
+    }) ? '/teaching-practice' : null;
+  }
+  return context ? operatingContextHomeRoute(context) : null;
 }
 
 export function getUnauthorizedRouteFallback(

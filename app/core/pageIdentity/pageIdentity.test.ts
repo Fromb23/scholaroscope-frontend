@@ -5,8 +5,14 @@ import {
   registerPageIdentityRoute,
   resolvePageIdentity,
 } from './pageIdentity';
+import '@/app/plugins/teaching_practice/pageIdentity';
 
 describe('semantic page identity titles', () => {
+  it('identifies TP workspace and public admission pages', () => {
+    expect(formatDocumentTitle(resolvePageIdentity('/teaching-practice').displayLabel)).toBe('Teaching Practice | Scholaroscope');
+    expect(formatDocumentTitle(resolvePageIdentity('/teaching-practice/staff').displayLabel)).toBe('Teaching Practice staff admission | Scholaroscope');
+    expect(formatDocumentTitle(resolvePageIdentity('/teaching-practice/student').displayLabel)).toBe('Teaching Practice student admission | Scholaroscope');
+  });
   it('uses the root fallback title without a URL-derived segment', () => {
     expect(resolvePageIdentity('/').displayLabel).toBe('Scholaroscope');
     expect(formatDocumentTitle(resolvePageIdentity('/').displayLabel)).toBe('Scholaroscope');

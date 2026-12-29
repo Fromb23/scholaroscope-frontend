@@ -16,6 +16,7 @@ import { themeClasses } from '@/app/core/theme/themeClasses';
 import { isSafeNextPath } from '@/app/core/auth/navigation';
 import { getPlatformAppUrl } from '@/app/core/auth/platformRedirect';
 import { ScholaroscopeHomeLogo } from '@/app/core/components/public/ScholaroscopeHomeLogo';
+import { resolveWorkspaceHomeRoute } from '@/app/utils/routeAccess';
 
 function LoginForm() {
   const [email, setEmail] = useState('');
@@ -96,8 +97,11 @@ function LoginForm() {
         await acceptInvite(inviteToken, email, password);
         router.replace('/dashboard');
       } else {
-        await login(email, password);
-        const nextPath = isSafeNextPath(next) ? next : '/dashboard';
+        const response = await login(email, password);
+        const home = resolveWorkspaceHomeRoute(response.capabilities, response.capabilities.authorization?.operating_contexts?.[0] ?? null);
+        const nextPath = isSafeNextPath(next)
+          ? next
+          : home === '/teaching-practice' ? home : '/dashboard';
         router.replace(nextPath);
       }
     } catch (err: unknown) {

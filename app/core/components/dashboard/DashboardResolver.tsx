@@ -7,11 +7,11 @@ import { PermissionResolvingState } from '@/app/components/ui/loading';
 import { useAuth } from '@/app/context/AuthContext';
 import { buildLoginPath, getCurrentPath } from '@/app/core/auth/navigation';
 import { redirectToPlatformConsole } from '@/app/core/auth/platformRedirect';
-import { operatingContextHomeRoute } from '@/app/utils/routeAccess';
+import { resolveWorkspaceHomeRoute } from '@/app/utils/routeAccess';
 
 export function DashboardResolver() {
     const router = useRouter();
-    const { user, activeOperatingContext, loading } = useAuth();
+    const { user, activeOperatingContext, capabilities, loading } = useAuth();
 
     useEffect(() => {
         if (loading) return;
@@ -23,8 +23,15 @@ export function DashboardResolver() {
             redirectToPlatformConsole('/login');
             return;
         }
-        router.replace(operatingContextHomeRoute(activeOperatingContext));
-    }, [activeOperatingContext, loading, router, user]);
+        const home = resolveWorkspaceHomeRoute(capabilities, activeOperatingContext);
+        if (home) router.replace(home);
+    }, [activeOperatingContext, capabilities, loading, router, user]);
 
-    return <PermissionResolvingState fullScreen message="Preparing your dashboard route..." />;
+    if (!loading && user && !user.is_superadmin
+      && !resolveWorkspaceHomeRoute(capabilities, activeOperatingContext)) {
+        return <main role="alert" className="theme-app-bg flex min-h-dvh items-center justify-center p-6">
+            <p className="theme-card rounded-lg border p-6">Workspace access unavailable. Ask a workspace administrator to restore your access.</p>
+        </main>;
+    }
+    return <PermissionResolvingState fullScreen message="Preparing your workspace route..." />;
 }
