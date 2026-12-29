@@ -4,6 +4,8 @@ export interface LobbyEnrollment {
   id: number;
   enrollment_status: string;
   state: string;
+  placement_id: number | null;
+  institutional_configuration_ready: boolean;
   placement_academic_setup_available: boolean;
   teaching_environment_ready: boolean;
   [key: string]: unknown;

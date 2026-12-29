@@ -34,7 +34,9 @@ describe('term form production contract', () => {
     expect(resolved.kind).toBe('validation');
     expect(resolved.fieldErrors?.start_date?.[0]).toContain('2027-01-01');
     expect(resolved.fieldErrors?.end_date?.[0]).toContain('2027-12-31');
-    expect(formSource).toContain('error={fieldError(\'start_date\')}');
-    expect(formSource).toContain('error={fieldError(\'end_date\')}');
+    const dateSource = readFileSync('app/core/components/academic/AcademicDateFields.tsx', 'utf8');
+    expect(formSource).toContain('error={fieldError}');
+    expect(dateSource).toContain("error={error('start_date')}");
+    expect(dateSource).toContain("error={error('end_date')}");
   });
 });
