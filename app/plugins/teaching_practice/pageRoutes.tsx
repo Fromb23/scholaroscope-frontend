@@ -1,13 +1,9 @@
-import { lazy } from 'react';
 import { registerPluginPageRoute } from '@/app/core/registry/pluginRoutes';
-import type { CoordinatorSectionName } from './CoordinatorSection';
+import CoordinatorSection, { type CoordinatorSectionName } from './CoordinatorSection';
+import TeachingPracticeLobby from './TeachingPracticeLobby';
 
-registerPluginPageRoute('teachingPractice.lobby', lazy(() => import('./TeachingPracticeLobby')));
+registerPluginPageRoute('teachingPractice.lobby', TeachingPracticeLobby);
 
 for (const section of ['periods', 'students', 'lecturers', 'regions', 'supervision', 'settings'] as CoordinatorSectionName[]) {
-  const Page = lazy(async () => {
-    const { default: CoordinatorSection } = await import('./CoordinatorSection');
-    return { default: () => <CoordinatorSection section={section} /> };
-  });
-  registerPluginPageRoute(`teachingPractice.${section}`, Page);
+  registerPluginPageRoute(`teachingPractice.${section}`, () => <CoordinatorSection section={section} />);
 }

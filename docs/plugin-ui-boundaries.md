@@ -16,6 +16,7 @@ Use the established registries for plugin-owned UI:
 - Settings extension slots for plugin-owned settings panels such as `admin.settings.appearance`.
 
 Plugin-owned routes may freely compose their own internal components after the plugin has loaded through its manifest.
+Teaching Practice registers its page components when the manifest loads the plugin. Its registered pages are direct components, so the route renderer does not trigger a second page chunk after plugin loading completes. Other plugin route registrations retain their existing loading behavior.
 
 ## Adding an operational plugin interface
 
