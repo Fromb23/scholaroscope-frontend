@@ -198,9 +198,11 @@ function EvaluationEditor({
           run('save', { id: e.id, observations, responses, feedback: value(f, 'feedback') });
         }}
       >
+        <div><h5 className="font-semibold">Professional evaluation</h5><p className="text-sm theme-text-muted">Save feedback and rubric responses as a draft before finalizing.</p></div>
         <Notes label="Professional feedback" name="feedback" initial={e.feedback} />
+        {count > 0 && <h6 className="border-t theme-border pt-3 text-sm font-semibold">Named observations</h6>}
         {Array.from({ length: count }, (_, i) => (
-          <div key={i} className="space-y-2">
+          <div key={i} className="theme-surface-muted space-y-2 rounded-lg p-3">
             <Input
               label="Observation name"
               maxLength={100}
@@ -219,6 +221,7 @@ function EvaluationEditor({
             Add named observation
           </Button>
         )}
+        {criteria.length > 0 && <h6 className="border-t theme-border pt-3 text-sm font-semibold">Approved rubric responses</h6>}
         {criteria.map((c, i) => (
           <Choice
             key={c.key}
@@ -411,6 +414,7 @@ export function ProfessionalRecords({ target }: { target: Target }) {
   const evidence = target.view === 'assigned' && rights.evidence;
   return (
     <section className={section}>
+      <div><h3 className="text-lg font-semibold">Placement professional records</h3><p className="text-sm theme-text-muted">Review placement progress, visits, evaluations and retained evidence.</p></div>
       <div className="flex flex-wrap gap-2">
         {[
           'Progress',
@@ -422,6 +426,7 @@ export function ProfessionalRecords({ target }: { target: Target }) {
           <Button
             key={label}
             size="sm"
+            aria-pressed={tab === label}
             variant={tab === label ? 'primary' : 'secondary'}
             onClick={() => setTab(label)}
           >
@@ -470,6 +475,7 @@ export function StudentRecords() {
         onChange={(v) => setId(Number(v))}
       />
       {mine.more}
+      {mine.complete && !mine.rows.length && <p className="theme-surface-muted rounded-lg p-4 text-sm theme-text-muted">No current or retained placements are available for this account.</p>}
       {row && (
         <ProfessionalRecords
           key={row.id}

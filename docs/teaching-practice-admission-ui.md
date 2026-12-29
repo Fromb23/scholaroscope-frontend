@@ -1,5 +1,39 @@
 # Teaching Practice admission UI
 
+## Interface refinement checkpoint
+
+The coordinator overview uses only period, invitation, region, zone and current
+enrollment-link reads for its setup steps. Unknown reads remain unavailable;
+university-wide enrollment totals and activity are not inferred from the paged
+roster. Practice periods now use a create action sheet and a lifecycle table.
+Closing a period, revoking an invitation and revoking an enrollment link require
+an explicit confirmation. Link issuance keeps the raw URL in component memory
+for one-time copying, with clipboard success and failure feedback. List rows
+show metadata only.
+
+Lecturer invitations remain separate from the period-scoped admitted lecturer
+and supervision-assignment discovery. The invitation API does not provide names
+or membership dates. The roster retains server-side search, filters and keyset
+pagination. Region and zone selection uses the returned parent ID. Public staff
+and student admission now show explicit account paths and the existing account,
+institutional proof and completion stages. The new-account login activation still
+uses the existing public email verification route. Student subject chips let an
+applicant review or remove comma-separated subjects without changing the API
+array payload.
+
+The TP parent navigation highlight is exact so coordinator child destinations
+highlight singly. The placement lobby now presents enrollment and setup state in
+cards with a clear next action. Existing plugin registration, workspace scope,
+protected commands, academic teaching components and backend contracts are
+unchanged. These changes add no new endpoints or dependencies. Reverting the
+presentation commits restores the prior UI without data migration.
+
+Focused TP and navigation tests, typecheck, changed-file lint and production
+build passed. Aggregate architecture validation stops at the existing expired
+error-copy baseline. Live admission, university actions, desktop/mobile browser
+screenshots and theme inspection require a running authenticated university
+fixture and were not performed by the component tests.
+
 ## Coordinator overview checkpoint
 
 The admission-only TP plugin registers coordinator navigation and exact-permission

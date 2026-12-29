@@ -149,7 +149,8 @@ export default function PlacementTeaching({
   };
   return (
     <section className="space-y-4 border-t pt-4">
-      <h3 className="text-lg font-semibold">Teach at {snapshot.school_name}</h3>
+      <div><h3 className="text-xl font-semibold">Teach at {snapshot.school_name}</h3><p className="text-sm theme-text-muted">Select a class subject and configured term to open its teaching tools.</p></div>
+      {!choices.length && <p className="theme-warning-surface rounded-lg p-3 text-sm">No class subjects are available in this placement. Review the placement configuration.</p>}
       <div className="grid gap-3 sm:grid-cols-2">
         <Select
           label="Class subject"
@@ -171,6 +172,7 @@ export default function PlacementTeaching({
       {selected?.terms.some((row) => row.value === term) && (
         <TeachingWorkspace key={JSON.stringify(context)} context={context} music={selected.music} />
       )}
+      {selected && !selected.terms.length && <p className="theme-warning-surface rounded-lg p-3 text-sm">This class subject has no configured school term yet.</p>}
     </section>
   );
 }
