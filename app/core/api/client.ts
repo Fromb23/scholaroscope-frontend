@@ -248,6 +248,12 @@ apiClient.interceptors.response.use(
       return Promise.reject(new ExplicitLogoutActiveError());
     }
 
+    // Public requests have no session to refresh. Protected routes own their
+    // unauthenticated navigation through AuthGuard.
+    if (!getAccessToken()) {
+      return Promise.reject(error);
+    }
+
     try {
       const refreshedAccessToken = await refreshAccessToken();
       originalRequest.headers.Authorization = `Bearer ${refreshedAccessToken}`;

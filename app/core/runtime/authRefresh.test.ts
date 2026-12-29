@@ -137,6 +137,17 @@ afterEach(() => {
 });
 
 describe('runtime auth refresh boundaries', () => {
+  it('does not refresh or invalidate a session for an anonymous public 401', async () => {
+    const authFailureHandler = vi.fn();
+    registerAuthFailureHandler(authFailureHandler);
+    const refreshPost = vi.spyOn(refreshClient, 'post');
+    const failure = statusError(requestConfig('/teaching-practice/enrollment/preview/'), 401);
+
+    await expect(getAuthRejectedHandler()(failure)).rejects.toBe(failure);
+    expect(refreshPost).not.toHaveBeenCalled();
+    expect(authFailureHandler).not.toHaveBeenCalled();
+  });
+
   it('rejects a successful response that resolves after a workspace switch', async () => {
     const responseGate = deferred<AxiosResponse<{ workspace: string }>>();
     let capturedConfig: InternalAxiosRequestConfig | null = null;
