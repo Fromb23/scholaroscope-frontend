@@ -186,6 +186,9 @@ function DashboardContent({
 function DashboardLayoutContent({ children }: { children: ReactNode }) {
   const { user, activeOrg, activeOperatingContext, availableOperatingContexts, loading, loggingOut, offline, accessNotices, clearAccessNotices, capabilities } = useAuth();
   const pluginRegistry = usePluginRegistryStatus();
+  const routePluginError = pluginRegistry.error && pluginRegistry.routeRequiredPluginIds.includes(pluginRegistry.error.pluginId)
+    ? pluginRegistry.error
+    : null;
   const academicSetupQuery = useAcademicSetupStatus({
     enabled: (
       capabilities.workspace_mode !== 'ADMISSION_ONLY'
@@ -217,7 +220,7 @@ function DashboardLayoutContent({ children }: { children: ReactNode }) {
     && Boolean(activeOrg)
     && (availableOperatingContexts.length > 0 || capabilities.workspace_mode === 'ADMISSION_ONLY')
     && !pluginRegistry.isRoutePluginLoading
-    && !pluginRegistry.error
+    && !routePluginError
     && !routeAllowedForContext(currentPath, {
       operatingContext: activeOperatingContext,
       capabilities,
@@ -278,7 +281,7 @@ function DashboardLayoutContent({ children }: { children: ReactNode }) {
       return;
     }
 
-    if (pluginRegistry.isRoutePluginLoading || pluginRegistry.error) {
+    if (pluginRegistry.isRoutePluginLoading || routePluginError) {
       return;
     }
 
@@ -318,7 +321,7 @@ function DashboardLayoutContent({ children }: { children: ReactNode }) {
     loggingOut,
     offline,
     pathname,
-    pluginRegistry.error,
+    routePluginError,
     pluginRegistry.isRoutePluginLoading,
     router,
     routeDenied,
@@ -388,8 +391,8 @@ function DashboardLayoutContent({ children }: { children: ReactNode }) {
     return <PermissionResolvingState fullScreen message={resolvingMessage} />;
   }
 
-  if (pluginRegistry.error) {
-    return <PluginLoadingErrorState error={pluginRegistry.error} />;
+  if (routePluginError) {
+    return <PluginLoadingErrorState error={routePluginError} />;
   }
 
   if (pluginRegistry.isRoutePluginLoading) {

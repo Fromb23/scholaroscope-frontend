@@ -19,6 +19,13 @@ Plugin-owned routes may freely compose their own internal components after the p
 
 ## Entitlement Loading
 
+Selected plugins load independently. A failed optional plugin does not replace an
+authorized page with a global error or prevent another selected plugin from
+registering. The dashboard shows a plugin loading error only when the current
+route requires the failed plugin; visiting that route retries its load. Backend
+capability and route permission checks remain authoritative. This boundary can
+be diagnosed with the shell regression test and `check:plugin-loading`.
+
 The frontend consumes backend-resolved `product_capabilities` or `effective_capabilities`. It does not decide whether a capability is platform-default, workspace-standard, premium, metered, or an external integration.
 
 An explicit backend capability result is authoritative. When a plugin key is present with `enabled: false`, plugin loading must not be re-enabled by installed plugin keys, route matches, workspace role, or workspace type.

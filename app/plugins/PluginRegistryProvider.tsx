@@ -25,7 +25,7 @@ import {
 import {
   getLoadedPluginIds,
   isPluginLoaded,
-  loadPluginsForContext,
+  loadPlugin,
   PluginLoadError,
 } from './loadPlugin';
 
@@ -103,25 +103,23 @@ export function PluginRegistryProvider({ children }: { children: ReactNode }) {
       };
     }
 
-    void loadPluginsForContext(loadContext, entriesToLoad)
-      .then(() => {
+    void Promise.allSettled(entriesToLoad.map((entry) => loadPlugin(entry)))
+      .then((results) => {
         if (cancelled) return;
         setLoadedPluginIds(getLoadedPluginIds());
         setLoadingPluginIds([]);
-      })
-      .catch((loadError: unknown) => {
-        if (cancelled) return;
-        setLoadedPluginIds(getLoadedPluginIds());
-        setLoadingPluginIds([]);
-        setError(loadError instanceof PluginLoadError
-          ? loadError
-          : new PluginLoadError(pluginManifestById[entriesToLoad[0].id], loadError));
+        const failed = results.flatMap((result, index) => result.status === 'rejected'
+          ? [result.reason instanceof PluginLoadError
+            ? result.reason
+            : new PluginLoadError(entriesToLoad[index], result.reason)]
+          : []);
+        setError(failed.find((failure) => routeRequiredPluginIds.includes(failure.pluginId)) ?? failed[0] ?? null);
       });
 
     return () => {
       cancelled = true;
     };
-  }, [loadContext, selectedEntries, selectedPluginIdsKey]);
+  }, [loadContext, routeRequiredPluginIds, selectedEntries, selectedPluginIdsKey]);
 
   const pendingRoutePluginIds = routeRequiredPluginIds.filter((pluginId) => !loadedPluginIds.includes(pluginId));
   const value = useMemo<PluginRegistryStatus>(() => ({
@@ -131,7 +129,7 @@ export function PluginRegistryProvider({ children }: { children: ReactNode }) {
     pendingRoutePluginIds,
     isRoutePluginLoading: pendingRoutePluginIds.length > 0
       && pendingRoutePluginIds.some((pluginId) => loadingPluginIds.includes(pluginId) || selectedPluginIds.includes(pluginId))
-      && !error,
+      && !(error && pendingRoutePluginIds.includes(error.pluginId)),
     error,
   }), [
     error,

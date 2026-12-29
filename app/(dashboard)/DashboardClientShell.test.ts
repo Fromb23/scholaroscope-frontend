@@ -17,8 +17,9 @@ const mocks = vi.hoisted(() => ({
   assign: vi.fn(),
   pluginRegistry: {
     isRoutePluginLoading: false,
-    error: null,
+    error: null as (Error & { pluginId: string }) | null,
     pendingRoutePluginIds: [] as string[],
+    routeRequiredPluginIds: [] as string[],
   },
 }));
 
@@ -170,6 +171,7 @@ describe('DashboardClientShell authentication boundary', () => {
       isRoutePluginLoading: false,
       error: null,
       pendingRoutePluginIds: [],
+      routeRequiredPluginIds: [],
     };
     vi.stubGlobal('document', {
       documentElement: { classList: { add: vi.fn(), remove: vi.fn() } },
@@ -215,6 +217,24 @@ describe('DashboardClientShell authentication boundary', () => {
     expect(mocks.assign).not.toHaveBeenCalled();
     expect(mocks.router.replace).not.toHaveBeenCalled();
     expect(renderedText(renderer)).toContain('OfflineRetryState');
+  });
+
+  it('keeps an authorized destination usable when an unrelated plugin fails', () => {
+    mocks.auth = baseAuth({
+      user: { id: 7, is_superadmin: false },
+      activeOrg: { id: 3, name: 'University', org_type: 'UNIVERSITY' },
+      activeOperatingContext: 'WORKSPACE_MANAGEMENT',
+      availableOperatingContexts: ['WORKSPACE_MANAGEMENT'],
+    });
+    mocks.pathname = '/teaching-practice/periods';
+    mocks.pluginRegistry = {
+      isRoutePluginLoading: false,
+      error: Object.assign(new Error('Failed to load Themes plugin.'), { pluginId: 'themes' }),
+      pendingRoutePluginIds: [],
+      routeRequiredPluginIds: ['teaching_practice'],
+    };
+
+    expect(renderedText(renderShell())).toContain('Protected content');
   });
 
   it('keeps valid sessions without a workspace on the workspace unavailable state', () => {
@@ -299,6 +319,7 @@ describe('DashboardClientShell Principal workspace height propagation', () => {
       isRoutePluginLoading: false,
       error: null,
       pendingRoutePluginIds: [],
+      routeRequiredPluginIds: [],
     };
     vi.stubGlobal('document', {
       documentElement: { classList: { add: vi.fn(), remove: vi.fn() } },
