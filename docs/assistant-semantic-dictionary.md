@@ -27,6 +27,8 @@ read-only frontend types if needed. Do not create a second independent dictionar
 
 ## Principal conversation presentation
 
+The blank Principal canvas offers editable question starters. Choosing one fills and focuses the existing composer; the first authorized message submission still creates the conversation. The CBC starter appears only when the current academic year identifies CBC/CBE. These starters do not interpret a query or claim an operation is available; backend clarification and capability checks remain authoritative. Existing history pagination, conversation management, retry, source blocks, and run polling are unchanged. No additional request is made for the starters. Revert the Principal presentation commit to restore the earlier canvas.
+
 Conversation route IDs select UI state but never authorize records. The history
 surface initially renders at most ten recent conversations and pages older or
 searched results. A blank conversation is not persisted until the backend

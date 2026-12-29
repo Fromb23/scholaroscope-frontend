@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   conversationState: {} as Record<string, unknown>,
   messageState: {} as Record<string, unknown>,
   termState: {} as Record<string, unknown>,
+  curriculumName: 'CBC',
 }));
 
 vi.mock('next/link', () => ({
@@ -30,7 +31,7 @@ vi.mock('@/app/context/AuthContext', () => ({
 
 vi.mock('@/app/core/hooks/useAcademic', () => ({
   useCurrentAcademicYear: () => ({
-    currentYear: { name: '2026' },
+    currentYear: { name: '2026', curriculum_name: mocks.curriculumName },
     error: null,
     loading: false,
     refetch: vi.fn(),
@@ -280,7 +281,7 @@ describe('Principal conversational workspace', () => {
   });
 
   it('uses school-wide composer wording', () => {
-    expect(workspace).toContain("'Ask about your school'");
+    expect(workspace).toContain('Ask about your school, student performance or attendance');
     expect(workspace).not.toContain('Ask about governed attendance information');
   });
 
@@ -321,6 +322,7 @@ function hasClass(node: ReactTestInstance, className: string): boolean {
 
 describe('Principal workspace layout and controls', () => {
   beforeEach(() => {
+    mocks.curriculumName = 'CBC';
     mocks.router.replace.mockClear();
     mocks.conversationState = {
       searchActive: false,
@@ -448,5 +450,25 @@ describe('Principal workspace layout and controls', () => {
 
     expect(renderer.root.findByProps({ id: 'principal-prompt' }).props.disabled).toBe(false);
     expect(renderer.root.findAllByProps({ title: 'Academic context unavailable; retry' })).toHaveLength(0);
+  });
+
+  it('fills the composer for review without sending or creating a conversation', () => {
+    const renderer = renderWorkspace();
+    const suggestion = renderer.root.findAll((node) => node.type === 'button'
+      && node.findAll((child) => child.type === 'span' && child.children.includes("Today's Attendance & Absentees")).length > 0)[0];
+
+    act(() => suggestion.props.onClick());
+
+    expect(renderer.root.findByProps({ id: 'principal-prompt' }).props.value).toBe('Which learners were absent today?');
+    expect(mocks.messageState.submitMessage).not.toHaveBeenCalled();
+    expect(mocks.router.replace).not.toHaveBeenCalled();
+    expect(renderer.root.findAll((node) => node.type === 'button'
+      && node.findAll((child) => child.type === 'span' && child.children.includes('CBC Assessment Progress')).length > 0)).toHaveLength(1);
+  });
+
+  it('hides the CBC suggestion when the current year uses another curriculum', () => {
+    mocks.curriculumName = '8-4-4';
+    const renderer = renderWorkspace();
+    expect(renderer.root.findAll((node) => node.type === 'span' && node.children.includes('CBC Assessment Progress'))).toHaveLength(0);
   });
 });
