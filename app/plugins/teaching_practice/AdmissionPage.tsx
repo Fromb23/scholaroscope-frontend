@@ -7,6 +7,13 @@ import { useAuth } from '@/app/context/AuthContext';
 import { admissionAPI, type AdmissionAudience, type AdmissionCredentials, type AdmissionPreview } from './admissionApi';
 import { resolveErrorMessage, type ApiError } from '@/app/core/types/errors';
 
+export function previewFailure(cause: ApiError): 'invalid' | 'network' | 'server' {
+  const status = cause.response?.status;
+  if (status === 404 || status === 410) return 'invalid';
+  if (!status) return 'network';
+  return 'server';
+}
+
 function AdmissionForm() {
   const params = useParams();
   const search = useSearchParams();
@@ -15,7 +22,7 @@ function AdmissionForm() {
   const audience = params.audience === 'staff' || params.audience === 'student' ? params.audience as AdmissionAudience : null;
   const token = search.get('token') ?? '';
   const [preview, setPreview] = useState<AdmissionPreview | null>(null);
-  const [invalid, setInvalid] = useState(false);
+  const [previewError, setPreviewError] = useState<'invalid' | 'network' | 'server' | null>(null);
   const [step, setStep] = useState<'identity' | 'proof' | 'complete'>('identity');
   const [newAccount, setNewAccount] = useState(false);
   const [firstName, setFirstName] = useState('');
@@ -37,8 +44,9 @@ function AdmissionForm() {
   useEffect(() => {
     if (!audience || !token) return;
     let active = true;
+    setPreview(null); setPreviewError(null);
     admissionAPI.preview(audience, token).then((value) => { if (active) setPreview(value); })
-      .catch(() => { if (active) setInvalid(true); });
+      .catch((cause: ApiError) => { if (active) setPreviewError(previewFailure(cause)); });
     return () => { active = false; };
   }, [audience, token]);
 
@@ -85,7 +93,7 @@ function AdmissionForm() {
 
   return <AuthFrame maxWidthClassName="max-w-xl"><div className="theme-card space-y-5 rounded-2xl p-6">
     <h1 className="text-2xl font-semibold">Teaching Practice admission</h1>
-    {invalid || !audience || !token ? <p role="alert">This admission link is invalid or expired.</p> : !preview ? <p>Loading admission details…</p> : <>
+    {!audience || !token || previewError === 'invalid' ? <p role="alert">This admission link is invalid or expired.</p> : previewError === 'network' ? <p role="alert">Could not connect to the admission service. Check your connection and try again.</p> : previewError === 'server' ? <p role="alert">The admission service is temporarily unavailable. Please try again later.</p> : !preview ? <p>Loading admission details…</p> : <>
       <p>{preview.organization.name}{preview.period ? ` · ${preview.period.name}` : ''}</p>
       {error && <p role="alert" className="text-red-600">{error}</p>}
       {message && <p role="status">{message}</p>}
