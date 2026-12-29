@@ -3,6 +3,7 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PageTitleProvider, useSemanticPageTitle } from './PageTitleProvider';
+import { registerPageIdentityRoute } from './pageIdentity';
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
@@ -66,6 +67,21 @@ describe('PageTitleProvider override lifecycle', () => {
     });
 
     expect(document.title).toBe('Water Conservation | Scholaroscope');
+  });
+
+  it('updates a mounted title when an authorized plugin registers asynchronously', async () => {
+    navigationState.pathname = '/late-plugin';
+    await act(async () => {
+      renderer = create(createElement(PageTitleProvider, null, createElement('div')));
+    });
+    expect(document.title).toBe('Scholaroscope');
+    await act(async () => {
+      registerPageIdentityRoute({
+        pattern: /^\/late-plugin$/,
+        descriptor: { pageKind: 'late_plugin.home', displayLabel: 'Late Plugin' },
+      });
+    });
+    expect(document.title).toBe('Late Plugin | Scholaroscope');
   });
 
   it('replaces project workspace identity across direct loads, deployments, and navigation away', async () => {

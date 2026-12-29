@@ -51,10 +51,10 @@ export default function CoordinatorConfiguration() {
         const period = await tpConfigurationAPI.createPeriod({ name, code, starts_on: startsOn, ends_on: endsOn });
         setPeriods((rows) => [period, ...rows]); setName(''); setCode('');
       }); }}>
-        <input aria-label="Period name" required value={name} onChange={(event) => setName(event.target.value)} placeholder="Period name" className="theme-input rounded border p-2" />
-        <input aria-label="Unique period code" required value={code} onChange={(event) => setCode(event.target.value)} placeholder="Unique code" className="theme-input rounded border p-2" />
-        <input aria-label="Start date" required type="date" value={startsOn} onChange={(event) => setStartsOn(event.target.value)} className="theme-input rounded border p-2" />
-        <input aria-label="End date" required type="date" value={endsOn} onChange={(event) => setEndsOn(event.target.value)} className="theme-input rounded border p-2" />
+        <label className="grid gap-1 text-sm font-medium">Period name<input required value={name} onChange={(event) => setName(event.target.value)} placeholder="Period name" className="theme-input rounded border p-2" /></label>
+        <label className="grid gap-1 text-sm font-medium">Unique period code<input required value={code} onChange={(event) => setCode(event.target.value)} placeholder="Unique code" className="theme-input rounded border p-2" /></label>
+        <label className="grid gap-1 text-sm font-medium">Period start date<input required type="date" value={startsOn} onChange={(event) => setStartsOn(event.target.value)} className="theme-input rounded border p-2" /></label>
+        <label className="grid gap-1 text-sm font-medium">Period end date<input required type="date" value={endsOn} onChange={(event) => setEndsOn(event.target.value)} className="theme-input rounded border p-2" /></label>
         <button disabled={busy} className="rounded bg-blue-700 px-4 py-2 text-white">Create period</button>
       </form>
       {periods.map((period) => <div key={period.id} className="flex flex-wrap items-center gap-3 border-t pt-3">
@@ -81,7 +81,7 @@ export default function CoordinatorConfiguration() {
       <form onSubmit={(event) => { event.preventDefault(); void run(async () => {
         await tpConfigurationAPI.invite(email); setInvites(await tpConfigurationAPI.invitations()); setEmail('');
       }); }} className="flex gap-2">
-        <input type="email" required aria-label="Lecturer institutional email" value={email} onChange={(event) => setEmail(event.target.value)} className="theme-input rounded border p-2" placeholder="Institutional email" />
+        <label className="grid gap-1 text-sm font-medium">Lecturer institutional email<input type="email" required value={email} onChange={(event) => setEmail(event.target.value)} className="theme-input rounded border p-2" placeholder="Institutional email" /></label>
         <button disabled={busy} className="rounded bg-blue-700 px-4 py-2 text-white">Invite</button>
       </form>
       {invites.map((invite) => <p key={invite.id}>{invite.email} · {invite.status} · expires {invite.expires_at}
@@ -96,11 +96,11 @@ export default function CoordinatorConfiguration() {
         const issued = await tpConfigurationAPI.issueLink(Number(periodId), days);
         setIssuedUrl(issued.enrollment_url); setLinks(await tpConfigurationAPI.links());
       }); }} className="flex flex-wrap gap-2">
-        <select required aria-label="Eligible period" value={periodId} onChange={(event) => setPeriodId(event.target.value)} className="theme-input rounded border p-2">
+        <label className="grid gap-1 text-sm font-medium">Eligible period<select required value={periodId} onChange={(event) => setPeriodId(event.target.value)} className="theme-input rounded border p-2">
           <option value="">Select an open period</option>
           {periods.filter((period) => period.status === 'OPEN').map((period) => <option key={period.id} value={period.id}>{period.name}</option>)}
-        </select>
-        <input aria-label="Validity in days" type="number" min={1} max={30} value={days} onChange={(event) => setDays(Number(event.target.value))} className="theme-input w-24 rounded border p-2" />
+        </select></label>
+        <label className="grid gap-1 text-sm font-medium">Validity in days<input type="number" min={1} max={30} value={days} onChange={(event) => setDays(Number(event.target.value))} className="theme-input w-24 rounded border p-2" /></label>
         <button disabled={busy} className="rounded bg-blue-700 px-4 py-2 text-white">Generate link</button>
       </form>
       {issuedUrl && <div><p>Copy this link now. It cannot be retrieved later.</p><button onClick={() => void navigator.clipboard.writeText(issuedUrl)} className="underline">Copy link</button></div>}

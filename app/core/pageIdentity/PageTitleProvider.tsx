@@ -1,9 +1,9 @@
 'use client';
 
-import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, type ReactNode, useContext, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { usePathname } from 'next/navigation';
 
-import { formatDocumentTitle, resolvePageIdentity } from './pageIdentity';
+import { formatDocumentTitle, getPageIdentityRevision, resolvePageIdentity, subscribePageIdentityRoutes } from './pageIdentity';
 
 interface PageTitleContextValue {
   setTitleOverride: (title: string | null) => void;
@@ -18,6 +18,7 @@ const PageTitleContext = createContext<PageTitleContextValue | null>(null);
 
 export function PageTitleProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  useSyncExternalStore(subscribePageIdentityRoutes, getPageIdentityRevision, getPageIdentityRevision);
   const [titleOverride, setPathScopedTitleOverride] = useState<PathScopedTitleOverride | null>(
     null,
   );

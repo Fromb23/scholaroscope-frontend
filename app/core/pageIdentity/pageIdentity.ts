@@ -11,6 +11,17 @@ interface PageIdentityRoute {
 }
 
 const pluginRoutes: PageIdentityRoute[] = [];
+const listeners = new Set<() => void>();
+let registryRevision = 0;
+
+export function subscribePageIdentityRoutes(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+export function getPageIdentityRevision(): number {
+  return registryRevision;
+}
 
 const ROOT_TITLE = 'Scholaroscope';
 
@@ -27,6 +38,8 @@ export function registerPageIdentityRoute(route: PageIdentityRoute): void {
     return;
   }
   pluginRoutes.push(route);
+  registryRevision += 1;
+  listeners.forEach((listener) => listener());
 }
 
 const staticRoutes: PageIdentityRoute[] = [

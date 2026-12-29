@@ -26,7 +26,7 @@ import { useSidebar } from '@/app/context/SidebarContext';
 import { useTheme } from '@/app/context/ThemeContext';
 import { themeAPI } from '@/app/core/api/theme';
 import { resolveWorkspaceError } from '@/app/core/errors';
-import { operatingContextHomeRoute } from '@/app/utils/routeAccess';
+import { operatingContextHomeRoute, resolveWorkspaceHomeRoute } from '@/app/utils/routeAccess';
 import { themeModeToAppearanceMode } from '@/app/core/theme/effectiveTheme';
 import type { OperatingContext, SwitchOrgResponse } from '@/app/core/types/auth';
 
@@ -38,7 +38,7 @@ function switchedWorkspaceHomeRoute(
   const context = preferredContext && contexts.includes(preferredContext)
     ? preferredContext
     : contexts[0] ?? null;
-  return operatingContextHomeRoute(context);
+  return resolveWorkspaceHomeRoute(response.capabilities, context) ?? '/dashboard';
 }
 
 export default function Header() {

@@ -15,6 +15,7 @@ import {
 } from '@/app/core/lib/academicSetup';
 import {
   getUnauthorizedRouteFallback,
+  resolveWorkspaceHomeRoute,
   routeAllowedForContext,
 } from '@/app/utils/routeAccess';
 import Sidebar from '@/app/components/layout/Sidebar';
@@ -327,12 +328,12 @@ function DashboardLayoutContent({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!routeDenied || (!activeOperatingContext && capabilities.workspace_mode !== 'ADMISSION_ONLY')) return;
     const fallback = capabilities.workspace_mode === 'ADMISSION_ONLY'
-      ? '/teaching-practice'
+      ? resolveWorkspaceHomeRoute(capabilities, activeOperatingContext)
       : getUnauthorizedRouteFallback(activeOperatingContext, currentPath);
-    if (fallback !== pathname) {
+    if (fallback && fallback !== pathname) {
       router.replace(fallback);
     }
-  }, [activeOperatingContext, capabilities.workspace_mode, currentPath, pathname, routeDenied, router]);
+  }, [activeOperatingContext, capabilities, currentPath, pathname, routeDenied, router]);
 
   const showAcademicSetupAccessDenied = (
     !loading
