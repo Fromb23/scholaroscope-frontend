@@ -8,6 +8,7 @@ import {
   resolveWorkspaceHomeRoute,
 } from './routeAccess';
 import type { OperatingContext, WorkspaceCapabilities } from './authorityTypes';
+import '@/app/plugins/teaching_practice/routeAccess';
 
 function capabilities(keys: string[] = [], overrides: Partial<WorkspaceCapabilities> = {}): WorkspaceCapabilities {
   return {
@@ -68,6 +69,22 @@ describe('route access', () => {
     expect(resolveWorkspaceHomeRoute(revokedCapability, null)).toBeNull();
     expect(canAccess('/teaching-practice', null, revokedPermission)).toBe(false);
     expect(canAccess('/teaching-practice', null, revokedCapability)).toBe(false);
+  });
+
+  it('requires exact permissions for coordinator destinations', () => {
+    const tp = capabilities(['teaching_practice.lobby.view'], { workspace_mode: 'ADMISSION_ONLY', product_capabilities: { teaching_practice: { enabled: true } } });
+    const routes = [
+      ['/teaching-practice/periods', 'teaching_practice.programme.manage'],
+      ['/teaching-practice/students', 'teaching_practice.roster.view'],
+      ['/teaching-practice/lecturers', 'teaching_practice.staff.invite'],
+      ['/teaching-practice/regions', 'teaching_practice.allocation.manage'],
+      ['/teaching-practice/supervision', 'teaching_practice.roster.view'],
+      ['/teaching-practice/settings', 'teaching_practice.links.manage'],
+    ];
+    for (const [route, permission] of routes) {
+      expect(canAccess(route, null, tp)).toBe(false);
+      expect(canAccess(route, null, { ...tp, authorization: { ...tp.authorization!, permission_keys: ['teaching_practice.lobby.view', permission] } })).toBe(true);
+    }
   });
 
   it('keeps school, freelance and Principal workspace homes distinct', () => {

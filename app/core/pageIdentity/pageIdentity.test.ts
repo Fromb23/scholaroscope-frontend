@@ -9,7 +9,8 @@ import '@/app/plugins/teaching_practice/pageIdentity';
 
 describe('semantic page identity titles', () => {
   it('identifies TP workspace and public admission pages', () => {
-    expect(formatDocumentTitle(resolvePageIdentity('/teaching-practice').displayLabel)).toBe('Teaching Practice | Scholaroscope');
+    expect(formatDocumentTitle(resolvePageIdentity('/teaching-practice').displayLabel)).toBe('Teaching Practice overview | Scholaroscope');
+    expect(formatDocumentTitle(resolvePageIdentity('/teaching-practice/regions').displayLabel)).toBe('Regions & zones | Scholaroscope');
     expect(formatDocumentTitle(resolvePageIdentity('/teaching-practice/staff').displayLabel)).toBe('Teaching Practice staff admission | Scholaroscope');
     expect(formatDocumentTitle(resolvePageIdentity('/teaching-practice/student').displayLabel)).toBe('Teaching Practice student admission | Scholaroscope');
   });

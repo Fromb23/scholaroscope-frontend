@@ -147,16 +147,18 @@ function PeriodRoster({
   period,
   coordinator,
   historical,
+  initialTab = 'Roster',
 }: {
   period: number;
   coordinator: boolean;
   historical: boolean;
+  initialTab?: string;
 }) {
   const rights = useTPPermissions();
   const manage = coordinator && rights.allocate && !historical;
   const [filters, setFilters] = useState<Filters>({ historical });
   const [cursor, setCursor] = useState<number[]>([0]);
-  const [tab, setTab] = useState('Roster');
+  const [tab, setTab] = useState(initialTab);
   const after = cursor.at(-1) ?? 0;
   const page = useTPRead(
     ['roster', period, filters, after],
@@ -327,12 +329,12 @@ function PeriodRoster({
   );
 }
 
-export default function SupervisionRoster({ periods }: { periods: TPPeriod[] }) {
+export default function SupervisionRoster({ periods, initialTab = 'Roster' }: { periods: TPPeriod[]; initialTab?: string }) {
   const rights = useTPPermissions();
   const coordinator = rights.allocate || rights.history;
   const assigned = useDiscovery('periods', {}, !coordinator && rights.roster);
   const choices = coordinator ? periods : assigned.rows;
-  const [id, setId] = useState(0);
+  const [id, setId] = useState(() => typeof window === 'undefined' ? 0 : Number(new URLSearchParams(window.location.search).get('period')) || 0);
   const [history, setHistory] = useState(false);
   const selected = choices.find((p) => p.id === id);
   const historical =
@@ -375,6 +377,7 @@ export default function SupervisionRoster({ periods }: { periods: TPPeriod[] }) 
           period={id}
           coordinator={coordinator}
           historical={historical}
+          initialTab={initialTab}
         />
       )}
     </Card>

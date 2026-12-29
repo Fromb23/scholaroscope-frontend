@@ -314,7 +314,11 @@ export function routeAllowedForContext(
       && (context.capabilities.product_capabilities?.teaching_practice?.enabled
         ?? context.capabilities.effective_capabilities?.teaching_practice?.enabled) === true
       && (context.capabilities.authorization?.permission_keys ?? []).includes('teaching_practice.lobby.view');
-    return allowed || /^\/(?:profile|settings)(?:\/|$)/.test(url.pathname);
+    if (allowed) {
+      const matched = getPluginRouteAccessRules().find((rule) => rule.pattern.test(url.pathname));
+      return matched ? ruleAllows(matched, { ...context, pathname: url.pathname, url }) : true;
+    }
+    return /^\/(?:profile|settings)(?:\/|$)/.test(url.pathname);
   }
   const matchedRule = getRouteRules().find((rule) => rule.pattern.test(url.pathname));
   if (!matchedRule) return true;

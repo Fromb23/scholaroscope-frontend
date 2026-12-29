@@ -1,5 +1,30 @@
 # Teaching Practice admission UI
 
+## Coordinator overview checkpoint
+
+The admission-only TP plugin registers coordinator navigation and exact-permission
+routes for Overview (`lobby.view`), Practice periods (`programme.manage`),
+Student teachers and Supervision (`roster.view`), Lecturers (`staff.invite`),
+Regions & zones (`allocation.manage`), and Settings (`links.manage`). Every
+route also requires the enabled TP capability and `lobby.view`. The existing
+school shell, mobile navigation, workspace switcher, cards and buttons remain
+shared. Lecturer and student teacher entry stays on the original lobby.
+
+The overview reads existing period, invitation, enrollment-link, region and
+zone APIs. A created period, pending or accepted invitation, configured region
+and zone, and current non-revoked enrollment link describe procedural progress;
+they are not new backend admission prerequisites. The period status and dates
+come from the period response. The roster is paginated and supplies no
+university-wide enrollment or supervisor totals; the overview therefore omits
+numeric totals. There is no authorized TP activity feed, so it shows an
+unavailable state instead of invented events. Failed reads do not become zero.
+
+Operational pages reuse the existing configuration and supervision surfaces.
+The overview passes a selected period and a validated bounded `returnTo` to
+them. The back destination is restricted to the TP overview and its positive
+period ID. Workspace-generation remounting clears local selection on switch or
+revocation. No backend request contract or migration changed.
+
 The customer application uses the existing global account, workspace session and dashboard shell. An `ADMISSION_ONLY` workspace loads the Teaching Practice plugin only when the backend reports its product capability enabled. Exact `teaching_practice.*` permission keys gate lobby and coordinator actions. Ordinary academic routes and academic shell queries are unavailable in this workspace mode.
 
 The authenticated `/teaching-practice` page reads `GET /api/teaching-practice/lobby/`. Its enrollment `state` comes from the backend. Staff may have an empty enrollment list; this is a valid lobby result. The coordinator surface uses the period, lecturer invitation and reusable link endpoints. A generated URL is presented only from the issuance response because list results contain metadata without the raw token.

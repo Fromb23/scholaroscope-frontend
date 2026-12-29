@@ -5,6 +5,7 @@ import { useAuth } from '@/app/context/AuthContext';
 import { Button } from '@/app/components/ui/Button';
 import { getLobby, type Lobby, type LobbyEnrollment } from './api';
 import CoordinatorConfiguration from './CoordinatorConfiguration';
+import CoordinatorOverview from './CoordinatorOverview';
 import { StudentRecords } from './ProfessionalRecords';
 import PlacementSetup from './PlacementSetup';
 
@@ -43,6 +44,8 @@ export default function TeachingPracticePage() {
   const currentLobby = lobby?.organization_id === activeOrg?.id ? lobby : null;
   const selected = currentLobby?.enrollments.find(row => row.id === selectedEnrollment && canOpenPlacementSetup(row));
   const canActivate = capabilities.authorization?.permission_keys?.includes('teaching_practice.academics.operate') === true;
+
+  if (capabilities.authorization?.permission_keys?.includes('teaching_practice.programme.manage')) return <CoordinatorOverview />;
 
   return <div className="space-y-6">
     <section className="theme-card space-y-4 rounded-lg border p-6">
