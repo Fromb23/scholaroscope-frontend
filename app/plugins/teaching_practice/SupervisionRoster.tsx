@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Button } from '@/app/components/ui/Button';
 import { Input } from '@/app/components/ui/Input';
 import { Card } from '@/app/components/ui/Card';
+import { Badge } from '@/app/components/ui/Badge';
 import { DataTable, type Column } from '@/app/components/ui/Table';
 import { AppErrorBanner } from '@/app/components/ui/errors/AppErrorBanner';
 import { Choice, Task, number, value } from './TPControls';
@@ -61,11 +62,21 @@ function Roster({
     id ? (items.find((o) => o.value === id)?.label ?? 'Reference ' + id) : 'Unallocated';
   const identity = (r: RosterRow) => (
     <>
-      <strong>{r.name}</strong>
+      <strong className="block theme-text">{r.name}</strong>
       <p>
         {r.registration_number} · {r.campus}
       </p>
-      <p>{r.teaching_subjects.join(' / ')}</p>
+      <p className="text-sm theme-text-muted">
+        {r.teaching_subjects.join(' / ') || 'Teaching subjects unavailable'}
+      </p>
+      <div className="mt-2 flex flex-wrap gap-1">
+        <Badge variant={r.placement_id ? 'info' : 'warning'}>
+          {r.placement_readiness.replaceAll('_', ' ')}
+        </Badge>
+        <Badge variant={r.assigned ? 'success' : 'default'}>
+          {r.assigned ? 'Supervisor assigned' : 'No supervisor'}
+        </Badge>
+      </div>
     </>
   );
   const location = (r: RosterRow) => (
@@ -95,14 +106,14 @@ function Roster({
   const action = (r: RosterRow) =>
     (coordinator ? rights.history : !!r.placement_id) && (
       <Button size="sm" variant="secondary" onClick={() => setSelected(r.id)}>
-        View records
+        View student teacher
       </Button>
     );
   const columns: Column<RosterRow>[] = [
     { key: 'name', header: 'Student teacher', render: identity },
     { key: 'school', header: 'Placement and area', render: location },
     { key: 'supervision_status', header: 'Progress', render: progress },
-    { key: 'records', header: 'Records', render: action },
+    { key: 'records', header: 'Actions', render: action },
   ];
   return (
     <>
@@ -191,7 +202,14 @@ function PeriodRoster({
       }))
     : areas.rows.map((z) => ({ value: z.id, label: z.name }));
   const write = useAllocation(period, manage);
-  const props = { period, rows, regions, zones, send: write.send };
+  const props = {
+    period,
+    rows,
+    regions,
+    zones,
+    zoneRelations: zonePage.rows.map((zone) => ({ value: zone.id, regionId: zone.region_id })),
+    send: write.send,
+  };
   const identity = JSON.stringify([period, filters, after]);
   return (
     <div className="space-y-4">
@@ -329,12 +347,22 @@ function PeriodRoster({
   );
 }
 
-export default function SupervisionRoster({ periods, initialTab = 'Roster' }: { periods: TPPeriod[]; initialTab?: string }) {
+export default function SupervisionRoster({
+  periods,
+  initialTab = 'Roster',
+}: {
+  periods: TPPeriod[];
+  initialTab?: string;
+}) {
   const rights = useTPPermissions();
   const coordinator = rights.allocate || rights.history;
   const assigned = useDiscovery('periods', {}, !coordinator && rights.roster);
   const choices = coordinator ? periods : assigned.rows;
-  const [id, setId] = useState(() => typeof window === 'undefined' ? 0 : Number(new URLSearchParams(window.location.search).get('period')) || 0);
+  const [id, setId] = useState(() =>
+    typeof window === 'undefined'
+      ? 0
+      : Number(new URLSearchParams(window.location.search).get('period')) || 0,
+  );
   const [history, setHistory] = useState(false);
   const selected = choices.find((p) => p.id === id);
   const historical =
@@ -347,6 +375,7 @@ export default function SupervisionRoster({ periods, initialTab = 'Roster' }: { 
       <Choice
         name="period"
         label="Practice period"
+        initial={selected?.id ?? ''}
         options={choices.map((p) => ({
           value: p.id,
           label: p.name + ' · ' + p.code + ' · ' + p.status,

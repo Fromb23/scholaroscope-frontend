@@ -115,7 +115,7 @@ describe('university supervision', () => {
       params: expect.objectContaining({ search: 'East', after: 0 }),
     });
     expect(view()).not.toContain('Evaluation policy');
-    await click('View records');
+    await click('View student teacher');
     await click('Teaching evidence');
     await choose('class', '12');
     await choose('term', '13');

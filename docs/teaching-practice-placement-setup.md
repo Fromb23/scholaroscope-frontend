@@ -1,5 +1,18 @@
 # Teaching Practice placement setup
 
+## Interface checkpoint
+
+The lobby distinguishes institutional waiting, placement setup and active
+teaching states from the existing enrollment projection. Placement setup shows
+validation blockers next to its live snapshot and requires a confirmation before
+activation locks configuration. Activation errors and exact-command retries stay
+in that foreground action. The activated classroom shows an empty state when
+the saved placement has no class subjects or configured terms. These are
+presentation changes over the existing placement and protected-command APIs;
+they do not add reads or change the environment boundary. Focused placement and
+teaching tests, typecheck and changed-file lint passed. Browser interaction with
+an authenticated university placement remains unverified in this checkpoint.
+
 The authenticated TP lobby opens setup when the enrollment projection reports
 institutional readiness and placement setup availability. The existing workspace
 generation boundary fences responses across workspace changes. The selected

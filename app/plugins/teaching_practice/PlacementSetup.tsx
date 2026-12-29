@@ -2,6 +2,8 @@
 
 import { useEffect, useState, type FormEvent } from 'react';
 import { Button } from '@/app/components/ui/Button';
+import { Badge } from '@/app/components/ui/Badge';
+import { ResponsiveActionSheet } from '@/app/components/ui/actions/ResponsiveActionSheet';
 import { Input } from '@/app/components/ui/Input';
 import { Select } from '@/app/components/ui/Select';
 import { AppErrorBanner } from '@/app/components/ui/errors/AppErrorBanner';
@@ -139,15 +141,16 @@ export default function PlacementSetup({ teachingPeriodId, enrollmentId, placeme
   const [reassigning, setReassigning] = useState(false);
   const [task, setTask] = useState<ConfigurationAction>();
   const { snapshot, error, busy, retry } = setup;
+  const [confirmActivate, setConfirmActivate] = useState(false);
+  useEffect(() => { if (snapshot?.activated_at) setConfirmActivate(false); }, [snapshot?.activated_at]);
   const blockers = error?.serverContext?.blockers;
   const disabled = busy || Boolean(retry);
 
   return <section className="theme-card space-y-4 rounded-lg border p-5" aria-busy={busy}>
-    <h2 className="text-lg font-semibold">{snapshot?.school_name ?? 'Placement school'}</h2>
-    <p className="text-sm">Placement changes require an internet connection.</p>
-    {setup.notice && <p role="status">{setup.notice}</p>}
-    {error && <AppErrorBanner error={error} />}
-    {Array.isArray(blockers) && <ul className="list-disc pl-5">
+    <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-xl font-semibold">{snapshot?.school_name ?? 'Placement school'}</h2><p className="mt-1 text-sm theme-text-muted">Set up and activate your own teaching environment.</p></div><Badge variant={snapshot?.activated_at ? 'success' : snapshot?.validated_at ? 'info' : 'warning'}>{snapshot?.activated_at ? 'Active' : snapshot?.validated_at ? 'Validated' : snapshot ? 'Setup in progress' : 'Placement pending'}</Badge></div>
+    {setup.notice && <p role="status" className="theme-success-surface rounded-lg p-3 text-sm">{setup.notice}</p>}
+    {error && !confirmActivate && <AppErrorBanner error={error} />}
+    {Array.isArray(blockers) && <div className="theme-warning-surface rounded-lg p-4"><h3 className="font-semibold">Complete these requirements before activation</h3><ul className="mt-2 list-disc pl-5">
       {blockers.map(value => {
         const [code, id] = String(value).split(':');
         const row = code.includes('learner') || code === 'subject_enrollment_required'
@@ -156,8 +159,8 @@ export default function PlacementSetup({ teachingPeriodId, enrollmentId, placeme
             ? snapshot?.resources.cohort?.find(item => String(item.id) === id) : undefined;
         return <li key={String(value)}>{row ? `${rowLabel(row)} · ` : ''}{blockerCopy[code] ?? 'Review the required placement configuration.'}</li>;
       })}
-    </ul>}
-    {retry && <Button type="button" disabled={busy} onClick={retry}>Retry the same submission</Button>}
+    </ul></div>}
+    {retry && !confirmActivate && <Button type="button" disabled={busy} onClick={retry}>Retry the same submission</Button>}
     {setup.placementId === null && <SchoolForm disabled={disabled} error={error} onSubmit={setup.begin} />}
     {setup.placementId !== null && !snapshot && (error
       ? <Button type="button" disabled={disabled} onClick={setup.refresh}>Reload placement</Button>
@@ -177,7 +180,7 @@ export default function PlacementSetup({ teachingPeriodId, enrollmentId, placeme
         {snapshot.validated_at && <p>Configuration validated. Activation checks your current practice period and school term.</p>}
         <ConfigurationForm key={snapshot.revision} snapshot={snapshot} disabled={disabled || reassigning}
           error={error} onSave={setup.configure} task={task} onTaskChange={setTask} />
-        {snapshot.validated_at && canActivate && <Button type="button" disabled={disabled} onClick={setup.activate}>Activate placement</Button>}
+        {snapshot.validated_at && canActivate && <Button type="button" disabled={disabled} onClick={() => setConfirmActivate(true)}>Activate placement</Button>}
       </>}
       {teachingPeriodId && snapshot.activated_at && snapshot.placement_id === placementId && !reassigning &&
         <PlacementTeaching snapshot={snapshot} enrollmentId={enrollmentId} periodId={teachingPeriodId} />}
@@ -187,5 +190,6 @@ export default function PlacementSetup({ teachingPeriodId, enrollmentId, placeme
         <Button type="button" variant="secondary" disabled={disabled} onClick={() => setReassigning(false)}>Cancel reassignment</Button>
       </>}
     </>}
+    <ResponsiveActionSheet open={confirmActivate} onClose={() => { if (!busy) setConfirmActivate(false); }} closeDisabled={busy} title="Activate placement" description="Activation locks academic configuration for this placement."><div className="space-y-4">{error && <AppErrorBanner error={error} />}{Array.isArray(blockers) && <ul className="theme-warning-surface list-disc rounded-lg p-4 pl-8 text-sm">{blockers.map(item => { const code = String(item).split(':')[0]; return <li key={String(item)}>{blockerCopy[code] ?? 'Review the required placement configuration.'}</li>; })}</ul>}{retry && <Button variant="secondary" disabled={busy} onClick={retry}>Retry the same activation</Button>}<p>Confirm that the validated academic configuration is ready for teaching.</p><div className="flex justify-end gap-2"><Button variant="secondary" disabled={busy} onClick={() => setConfirmActivate(false)}>Cancel</Button><Button disabled={busy || Boolean(retry)} onClick={setup.activate}>{busy ? 'Activating…' : 'Confirm activation'}</Button></div></div></ResponsiveActionSheet>
   </section>;
 }

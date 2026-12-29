@@ -1,5 +1,13 @@
 # Placement teaching
 
+## Presentation checkpoint
+
+The existing placement classroom keeps its class/term selector, protected
+commands and shared teaching components. It now explains empty class and term
+states. Professional records keep the exact lecturer and student authority
+checks, with clearer tabs and grouped evaluation feedback, observations and
+rubric responses. No teaching or supervision request contract changed.
+
 ## Operational classroom (8D.3)
 
 Requires backend discovery commit b3935bf1 on feat/tp-ui-discovery.

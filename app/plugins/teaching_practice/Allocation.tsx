@@ -10,7 +10,14 @@ import { section, List } from './teachingRecords';
 
 type Send = ReturnType<typeof useAllocation>['send'];
 type Option = { value: number; label: string };
-type Props = { period: number; regions: Option[]; zones: Option[]; rows: RosterRow[]; send: Send };
+type Props = {
+  period: number;
+  regions: Option[];
+  zones: Option[];
+  zoneRelations?: { value: number; regionId: number }[];
+  rows: RosterRow[];
+  send: Send;
+};
 const identity = (
   <>
     <Input name="code" label="Unique code" required maxLength={64} />
@@ -20,32 +27,104 @@ const identity = (
 const named = (f: FormData) => ({ code: value(f, 'code'), name: value(f, 'name') });
 const label = (items: Option[], id: number | null) =>
   items.find((item) => item.value === id)?.label ?? 'Reference ' + id;
-export function Geography({ period, regions, zones, send }: Props) {
+export function Geography({ period, regions, zones, zoneRelations = [], send }: Props) {
   const rules = useConfig(period, 'rules');
+  const [selectedRegion, setSelectedRegion] = useState<number | null>(null);
+  const [form, setForm] = useState<'region' | 'zone' | null>(null);
+  const selected = regions.find((region) => region.value === selectedRegion) ?? regions[0];
+  const visibleZones = selected
+    ? zones.filter((zone) =>
+        zoneRelations.some(
+          (relation) => relation.value === zone.value && relation.regionId === selected.value,
+        ),
+      )
+    : [];
   return (
-    <div className="space-y-3">
-      <details className={section}>
-        <summary>Regions ({regions.length})</summary>
-        {regions.map((r) => (
-          <p key={r.value}>{r.label}</p>
-        ))}
-        <Task label="Create region" submit={(f) => void send('region', named(f))}>
-          {identity}
-        </Task>
-      </details>
-      <details className={section}>
-        <summary>Zones ({zones.length})</summary>
-        {zones.map((z) => (
-          <p key={z.value}>{z.label}</p>
-        ))}
-        <Task
-          label="Create zone"
-          submit={(f) => void send('zone', { ...named(f), region_id: number(f, 'region') })}
-        >
-          <Choice name="region" label="Parent region" options={regions} />
-          {identity}
-        </Task>
-      </details>
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 className="text-lg font-semibold">Regions and zones</h3>
+          <p className="text-sm theme-text-muted">
+            Choose a region to see its zones and configure placement areas.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" onClick={() => setForm('region')}>
+            Create region
+          </Button>
+          <Button disabled={!regions.length} onClick={() => setForm('zone')}>
+            Create zone
+          </Button>
+        </div>
+      </div>
+      <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]">
+        <section className="theme-surface rounded-lg border theme-border p-4">
+          <h4 className="mb-3 font-semibold">Regions ({regions.length})</h4>
+          {!regions.length ? (
+            <p className="text-sm theme-text-muted">No regions configured.</p>
+          ) : (
+            <div className="space-y-2">
+              {regions.map((region) => (
+                <Button
+                  key={region.value}
+                  variant={selected?.value === region.value ? 'primary' : 'secondary'}
+                  className="w-full justify-start"
+                  onClick={() => setSelectedRegion(region.value)}
+                >
+                  {region.label}
+                </Button>
+              ))}
+            </div>
+          )}
+        </section>
+        <section className="theme-surface rounded-lg border theme-border p-4">
+          <h4 className="mb-3 font-semibold">
+            {selected ? 'Zones in ' + selected.label : 'Zones'}
+          </h4>
+          {!selected ? (
+            <p className="text-sm theme-text-muted">Select or create a region first.</p>
+          ) : !visibleZones.length ? (
+            <p className="text-sm theme-text-muted">No zones in this region yet.</p>
+          ) : (
+            <ul className="space-y-2">
+              {visibleZones.map((zone) => (
+                <li key={zone.value} className="theme-surface-muted rounded-lg px-3 py-2">
+                  {zone.label.split(' / ')[0]}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+      {form && (
+        <div className="theme-surface rounded-lg border theme-border p-4">
+          <div className="mb-3 flex items-center justify-between">
+            <h4 className="font-semibold">Create {form}</h4>
+            <Button variant="ghost" size="sm" onClick={() => setForm(null)}>
+              Close form
+            </Button>
+          </div>
+          <Task
+            label={form === 'region' ? 'Save region' : 'Save zone'}
+            submit={(f) =>
+              void send(
+                form,
+                form === 'region' ? named(f) : { ...named(f), region_id: number(f, 'region') },
+              )
+            }
+          >
+            {form === 'zone' && (
+              <Choice
+                name="region"
+                label="Parent region"
+                options={regions}
+                initial={selected?.value}
+              />
+            )}
+            {identity}
+          </Task>
+        </div>
+      )}
       <article className={section}>
         <h4>Exact allocation rules</h4>
         <p>
