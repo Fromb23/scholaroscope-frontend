@@ -157,6 +157,7 @@ export function isNavHrefActive(pathname: string, href: string): boolean {
   const currentPath = pathname.split('?')[0];
   if (!hrefPath) return false;
   if (currentPath === hrefPath) return true;
+  if (hrefPath === '/teaching-practice') return false;
   if (hrefPath.startsWith('/dashboard/')) return false;
   return currentPath.startsWith(`${hrefPath}/`);
 }
