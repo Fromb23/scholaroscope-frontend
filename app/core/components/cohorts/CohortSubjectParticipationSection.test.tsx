@@ -155,6 +155,6 @@ describe('cohort subject participation section actions', () => {
     expect(html).toContain('Set report rules');
     expect(html).toContain('Calculate report');
     expect(html).toContain('/academic/cohorts/9/subjects/26/report-computation');
-    expect(html).not.toContain('More');
+    expect(html).toContain('More actions for Mathematics');
   });
 });

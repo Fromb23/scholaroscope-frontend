@@ -12,7 +12,10 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import {
   BookOpen,
+  ChartNoAxesCombined,
   ChevronDown,
+  FolderKanban,
+  GraduationCap,
   History,
   Menu,
   MessageSquareText,
@@ -23,11 +26,13 @@ import {
   Search,
   Send,
   Trash2,
+  TriangleAlert,
   User,
   X,
 } from 'lucide-react';
 
 import { useAuth } from '@/app/context/AuthContext';
+import { Input } from '@/app/components/ui/Input';
 import { AssistantThinkingIndicator } from '@/app/core/components/assistant/AssistantThinkingIndicator';
 import { useCurrentAcademicYear, useCurrentTerm } from '@/app/core/hooks/useAcademic';
 import { AssistantResponseBlocks } from '@/app/core/components/principal/AssistantResponseBlocks';
@@ -247,7 +252,7 @@ function ConversationSidebar({
         </label>
         <div className="relative mt-2">
           <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 theme-subtle" />
-          <input
+          <Input
             id="principal-conversation-search"
             type="search"
             value={state.searchInput}
@@ -349,6 +354,7 @@ interface ConversationCanvasProps {
   isBlank: boolean;
   canSend: boolean;
   academicYearName?: string | null;
+  isCbcYear: boolean;
   termName?: string | null;
   contextUnavailable: boolean;
   contextLoading: boolean;
@@ -363,6 +369,7 @@ function ConversationCanvas({
   isBlank,
   canSend,
   academicYearName,
+  isCbcYear,
   termName,
   contextUnavailable,
   contextLoading,
@@ -375,6 +382,16 @@ function ConversationCanvas({
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
+  const suggestions = [
+    { title: "Today's Attendance & Absentees", description: 'Review attendance and verified absences today.', question: 'Which learners were absent today?', icon: ChartNoAxesCombined },
+    ...(isCbcYear ? [{ title: 'CBC Assessment Progress', description: 'Review learning progress in the current term.', question: 'Summarize CBC assessment progress for the current term.', icon: GraduationCap }] : []),
+    { title: 'Attention Required', description: 'Find learning or attendance concerns to review.', question: 'What academic matters require my attention today?', icon: TriangleAlert },
+    { title: isCbcYear ? 'Project & Strand Summary' : 'Project Summary', description: isCbcYear ? 'Review available project and strand evidence.' : 'Review available project evidence.', question: isCbcYear ? 'Summarize current projects and strand progress.' : 'Summarize current project progress.', icon: FolderKanban },
+  ];
+  const chooseSuggestion = (question: string) => {
+    setPrompt(question);
+    composerRef.current?.focus();
+  };
   const nearBottomRef = useRef(true);
   const scrollFrameRef = useRef<number | null>(null);
 
@@ -465,9 +482,6 @@ function ConversationCanvas({
               <Trash2 className="h-4 w-4" />
             </button>
           ) : null}
-          <button type="button" disabled title="Sources appear with governed answers" className="theme-focus-ring rounded-lg border theme-border px-3 py-2 text-xs font-medium theme-muted disabled:cursor-not-allowed disabled:opacity-60">
-            Sources
-          </button>
         </div>
       </div>
 
@@ -562,12 +576,20 @@ function ConversationCanvas({
             <div ref={messagesEndRef} />
           </div>
         ) : isBlank ? (
-          <div className="mx-auto flex h-full min-h-72 max-w-2xl flex-col items-center justify-center px-6 py-12 text-center">
+          <div className="mx-auto flex h-full min-h-72 max-w-2xl flex-col items-center justify-center px-4 py-8 text-center sm:px-6">
             <div className="rounded-2xl bg-[color:var(--brand-primary)]/10 p-4 text-[color:var(--brand-primary)]">
               <MessageSquareText className="h-8 w-8" />
             </div>
             <h1 className="mt-5 text-2xl font-semibold theme-text sm:text-3xl">What would you like to know about?</h1>
             <p className="mt-3 max-w-xl text-sm leading-6 theme-muted">Ask about attendance, learning progress, projects, assessments, or anything requiring your attention.</p>
+            {canSend ? <div className="mt-7 grid w-full gap-3 text-left sm:grid-cols-2">
+              {suggestions.map(({ title, description, question, icon: Icon }) => (
+                <button key={title} type="button" onClick={() => chooseSuggestion(question)} className="theme-card theme-focus-ring flex min-h-20 items-start gap-3 rounded-xl p-3 text-left transition-colors theme-hover-surface">
+                  <span className="theme-brand-badge rounded-lg p-2"><Icon className="h-5 w-5" /></span>
+                  <span><span className="block text-sm font-semibold theme-text">{title}</span><span className="mt-1 block text-xs leading-5 theme-muted">{description}</span></span>
+                </button>
+              ))}
+            </div> : null}
           </div>
         ) : state.activeConversation ? (
           <div className="mx-auto flex h-full min-h-72 max-w-3xl flex-col items-center justify-center px-6 py-12 text-center">
@@ -590,11 +612,11 @@ function ConversationCanvas({
       ) : null}
       </div>
 
-      <div className="shrink-0 border-t theme-border bg-[color:var(--color-surface)] p-3 sm:p-4">
+      <div className="shrink-0 bg-[color:var(--color-background)] px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 sm:px-4 sm:pb-4">
         <form onSubmit={(event) => void submit(event)} aria-label="Principal question composer" className="mx-auto max-w-3xl">
           <label htmlFor="principal-prompt" className="sr-only">Ask a school-level question</label>
-          <div className="flex items-end gap-2 rounded-2xl border theme-border bg-[color:var(--color-background)] p-2">
-            <textarea ref={composerRef} id="principal-prompt" rows={2} value={prompt} onChange={(event) => setPrompt(event.target.value)} onKeyDown={onComposerKeyDown} disabled={!canSend || messageState.sending} placeholder={canSend ? 'Ask about your school' : 'Switch to Principal oversight context to ask a question'} className="min-h-14 flex-1 resize-none bg-transparent px-3 py-2 text-sm theme-text outline-none disabled:cursor-not-allowed disabled:opacity-70" />
+          <div className="theme-card flex items-end gap-2 rounded-2xl p-2 shadow-sm">
+            <textarea ref={composerRef} id="principal-prompt" rows={2} value={prompt} onChange={(event) => setPrompt(event.target.value)} onKeyDown={onComposerKeyDown} disabled={!canSend || messageState.sending} placeholder={canSend ? 'Ask about your school, student performance or attendance…' : 'Switch to Principal oversight context to ask a question'} className="min-h-14 min-w-0 flex-1 resize-none bg-transparent px-3 py-2 text-sm theme-text outline-none disabled:cursor-not-allowed disabled:opacity-70" />
             <button type="submit" disabled={!canSend || !prompt.trim() || messageState.sending} aria-label="Send message" className="theme-focus-ring flex h-10 w-10 items-center justify-center rounded-xl bg-[color:var(--brand-primary)] text-white disabled:cursor-not-allowed disabled:opacity-40">
               <Send aria-hidden="true" className="h-4 w-4" />
             </button>
@@ -674,6 +696,7 @@ export function PrincipalWorkspace() {
         isBlank={rawConversationId === undefined}
         canSend={activeOperatingContext === 'INSTITUTION_OVERSIGHT'}
         academicYearName={academicYear.currentYear?.name}
+        isCbcYear={/\b(CBC|CBE|Competency.Based)\b/i.test(academicYear.currentYear?.curriculum_name ?? '')}
         termName={term.currentTerm?.name}
         contextUnavailable={Boolean(academicYear.error || term.error)}
         contextLoading={academicYear.loading || term.loading}

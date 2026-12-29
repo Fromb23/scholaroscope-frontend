@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { BookOpen } from 'lucide-react';
 import { Badge } from '@/app/components/ui/Badge';
 import { Button } from '@/app/components/ui/Button';
-import { Card } from '@/app/components/ui/Card';
+import { ActionMenu } from '@/app/components/ui/ActionMenu';
 import { ClassActionsMobile, type ClassActionsMobileItem } from '@/app/core/components/cohorts/ClassActionsMobile';
 import type { CohortSubject } from '@/app/core/types/academic';
 import type { CohortSubjectParticipationSummary } from '@/app/core/hooks/useCohortSubjectParticipation';
@@ -112,12 +112,8 @@ export function CohortSubjectParticipationSection({
         <section className="space-y-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
                 <div className="space-y-1">
-                    <h2 className="text-xl font-semibold text-gray-900">Subject Participation</h2>
-                    <p className="text-sm text-gray-500">
-                        {showInstructorColumn
-                            ? 'Manage learner participation per cohort subject. Cohort placement only puts learners in the class; subject participation controls which subject sessions, attendance, assessments, and instructors apply to them.'
-                            : 'Manage learner participation per cohort subject. Cohort placement only puts learners in the class; subject participation controls which subject sessions, attendance, and assessments apply to them.'}
-                    </p>
+                    <h2 className="text-xl font-semibold theme-text">Teaching subjects ({cohortSubjects.length})</h2>
+                    <p className="text-sm theme-muted">Manage subject learners and open teaching workflows.</p>
                 </div>
                 {canLinkSubjects && onLinkSubjects ? (
                     <Button
@@ -133,32 +129,28 @@ export function CohortSubjectParticipationSection({
                 ) : null}
             </div>
 
-            <Card className="space-y-4">
-                <div className="rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm text-blue-700">
-                    Cohort placement manages class membership only. Subject participation is managed per cohort subject below.
-                </div>
-
+            <div className="space-y-4">
                 {linkSubjectsDisabledReason ? (
-                    <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+                    <div className="rounded-lg theme-warning-surface p-4 text-sm text-[color:var(--color-warning)]">
                         {linkSubjectsDisabledReason}
                     </div>
                 ) : null}
 
                 {error ? (
-                    <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+                    <div className="rounded-lg theme-danger-surface p-4 text-sm text-[color:var(--color-danger)]">
                         {error}
                     </div>
                 ) : null}
 
                 {loading ? (
-                    <div className="rounded-lg border border-dashed border-gray-200 bg-gray-50 px-4 py-8 text-center text-sm text-gray-500">
+                    <div className="rounded-lg border border-dashed theme-border px-4 py-8 text-center text-sm theme-muted">
                         Loading cohort subjects...
                     </div>
                 ) : null}
 
                 {!loading && cohortSubjects.length === 0 ? (
-                    <div className="rounded-lg border border-dashed border-gray-200 bg-gray-50 px-4 py-8 text-center">
-                        <p className="text-sm text-gray-500">
+                    <div className="rounded-lg border border-dashed theme-border px-4 py-8 text-center">
+                        <p className="text-sm theme-muted">
                             {emptyMessage}
                         </p>
                         {canLinkSubjects && onLinkSubjects && !linkSubjectsDisabled ? (
@@ -172,7 +164,7 @@ export function CohortSubjectParticipationSection({
                 ) : null}
 
                 {!loading && cohortSubjects.length > 0 ? (
-                    <div className="grid gap-4 md:grid-cols-2">
+                    <div className="grid gap-4 lg:grid-cols-2">
                         {cohortSubjects.map((subject) => {
                             const summary = summaries[subject.id];
                             const subjectActions = buildSubjectActions?.(subject) ?? [];
@@ -190,26 +182,20 @@ export function CohortSubjectParticipationSection({
                                 <div
                                     key={subject.id}
                                     id={`subject-${subject.id}`}
-                                    className="rounded-xl border border-gray-200 p-4"
+                                    className="theme-card min-w-0 rounded-xl p-4 sm:p-5"
                                 >
                                     <div className="space-y-4">
                                         <div className="space-y-2">
                                             <div className="flex flex-wrap items-center gap-2">
-                                                <h3 className="text-base font-semibold text-gray-900">{subject.subject_name}</h3>
+                                                <h3 className="text-base font-semibold theme-text">{subject.subject_name}</h3>
                                                 <Badge variant="info">{subject.subject_code}</Badge>
                                                 {subject.is_compulsory ? <Badge variant="default">Compulsory</Badge> : null}
                                             </div>
 
-                                            <div className={`grid gap-2 text-sm text-gray-600 ${showInstructorColumn ? 'sm:grid-cols-2' : ''}`}>
-                                                <div>
-                                                    <p className="text-xs font-medium uppercase tracking-wide text-gray-500">Participating Learners</p>
-                                                    <p className="mt-1 font-semibold text-gray-900">{getParticipationCount(summary)}</p>
-                                                </div>
+                                            <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm theme-muted">
+                                                <p><span className="sr-only">Participating Learners: </span>{getParticipationCount(summary)} learners</p>
                                                 {showInstructorColumn ? (
-                                                    <div>
-                                                        <p className="text-xs font-medium uppercase tracking-wide text-gray-500">Current Instructor</p>
-                                                        <p className="mt-1 font-medium text-gray-900">{getInstructorLabel(summary)}</p>
-                                                    </div>
+                                                    <p><span className="sr-only">Current Instructor: </span>{getInstructorLabel(summary)}</p>
                                                 ) : null}
                                             </div>
                                         </div>
@@ -225,38 +211,38 @@ export function CohortSubjectParticipationSection({
                                                 className="w-auto"
                                             >
                                                 <Button>
-                                                    <BookOpen className="mr-2 h-4 w-4" />
+                                                    <BookOpen className="h-4 w-4" />
                                                     Manage learners
                                                 </Button>
                                             </Link>
-                                            {subjectActions.map((action) => (
-                                                <Link
-                                                    key={`${subject.id}:${action.href}`}
-                                                    href={action.href}
-                                                    className="w-auto"
-                                                >
-                                                    <Button
-                                                        variant={action.variant === 'primary' ? 'primary' : 'secondary'}
-                                                    >
-                                                        {action.label}
-                                                    </Button>
-                                                </Link>
-                                            ))}
-                                            {instructorHref ? (
-                                                <Link href={instructorHref} className="w-auto">
-                                                    <Button variant="secondary">
-                                                        Assign/Manage Instructor
-                                                    </Button>
-                                                </Link>
+                                            {subjectActions.find((action) => action.label === 'Record lesson') ? (
+                                                <Link href={subjectActions.find((action) => action.label === 'Record lesson')!.href}><Button variant="secondary">Record lesson</Button></Link>
+                                            ) : null}
+                                            {subjectActions.length > 0 || instructorHref ? (
+                                                <ActionMenu
+                                                    buttonLabel="More"
+                                                    ariaLabel={`More actions for ${subject.subject_name}`}
+                                                    items={[
+                                                        ...subjectActions.filter((action) => !['Record lesson', 'Assignments', 'Assessments', 'View CBC content', 'Open subject report'].includes(action.label)).map((action) => ({ label: action.label, href: action.href })),
+                                                        ...(instructorHref ? [{ label: 'Assign/Manage Instructor', href: instructorHref }] : []),
+                                                    ]}
+                                                />
                                             ) : null}
                                         </div>
+                                        {subjectActions.length > 0 ? (
+                                            <div className="hidden grid-cols-2 gap-2 md:grid">
+                                                {subjectActions.filter((action) => ['Assignments', 'Assessments', 'View CBC content', 'Open subject report'].includes(action.label)).map((action) => (
+                                                    <Link key={action.href} href={action.href} className="theme-focus-ring rounded-lg border theme-border p-3 text-sm font-medium theme-text transition-colors theme-hover-surface">{action.label === 'Open subject report' ? 'Subject report' : action.label}</Link>
+                                                ))}
+                                            </div>
+                                        ) : null}
                                     </div>
                                 </div>
                             );
                         })}
                     </div>
                 ) : null}
-            </Card>
+            </div>
         </section>
     );
 }
