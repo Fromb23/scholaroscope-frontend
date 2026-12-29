@@ -1,11 +1,20 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  createMemoryClassroomDraftStorage,
+  setClassroomDraftStorageForTests,
+  resetClassroomDraftStorageForTests,
+} from '@/app/core/drafts/classroomDraft';
 import PlacementTeaching from './PlacementTeaching';
 import type { PlacementSnapshot } from './placementApi';
 
-const { capabilities, read } = vi.hoisted(() => ({ capabilities: vi.fn(), read: vi.fn() }));
-vi.mock('./placementApi', () => ({ placementTeachingAPI: { capabilities, read } }));
+const { capabilities, read, command } = vi.hoisted(() => ({
+  command: vi.fn(),
+  capabilities: vi.fn(),
+  read: vi.fn(),
+}));
+vi.mock('./placementApi', () => ({ placementTeachingAPI: { capabilities, read, command } }));
 vi.mock('@/app/context/AuthContext', () => ({
   useAuth: () => ({ activeOrg: { id: 10 }, user: { id: 1 }, workspaceGeneration: 5 }),
 }));
@@ -54,6 +63,7 @@ async function choose() {
 }
 afterEach(async () => {
   await act(async () => root.unmount());
+  resetClassroomDraftStorageForTests();
   vi.resetAllMocks();
 });
 describe('activated placement teaching', () => {
@@ -79,8 +89,48 @@ describe('activated placement teaching', () => {
       classSubjectId: 3,
       termId: 4,
     });
-    expect(read).toHaveBeenCalledWith(capabilities.mock.calls[0][0], 'session', 0);
+    expect(read).toHaveBeenCalledWith(capabilities.mock.calls[0][0], 'schedule', 0, undefined);
     expect(JSON.stringify(root.toJSON())).toContain('Scheduled');
+  });
+  it('limits commands and protects session identity through an uncertain replay', async () => {
+    setClassroomDraftStorageForTests(createMemoryClassroomDraftStorage());
+    capabilities.mockResolvedValue({
+      environment_id: 2,
+      commands: ['session_start'],
+      restricted: {},
+    });
+    read.mockResolvedValue({
+      environment_id: 2,
+      results: [
+        { id: 44, session_date: '2026-12-12', session_type: 'LESSON', status: 'SCHEDULED' },
+      ],
+      next_after: null,
+    });
+    command
+      .mockRejectedValueOnce(new Error('Network unavailable'))
+      .mockResolvedValueOnce({ mutation: { replayed: true } });
+    await choose();
+    expect(JSON.stringify(root.toJSON())).not.toContain('Cancel session');
+    const click = async (label: string) => {
+      await act(async () => {
+        root.root
+          .findAllByType('button')
+          .find((b) => b.props.children === label)!
+          .props.onClick();
+      });
+      await flush();
+    };
+    await click('Start session');
+    expect(command.mock.calls[0]?.[1]).toMatchObject({
+      operation_id: expect.any(String),
+      expected_revision: 0,
+      action: 'session_start',
+      data: { id: 44 },
+    });
+    await click('Retry the same submission');
+    expect(command.mock.calls[1]).toEqual(command.mock.calls[0]);
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(JSON.stringify(root.toJSON())).toContain('Earlier submission accepted');
   });
   it('never reads sessions for a mismatched environment', async () => {
     capabilities.mockResolvedValue({ environment_id: 21, commands: ['session_start'] });

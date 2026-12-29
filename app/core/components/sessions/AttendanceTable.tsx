@@ -45,6 +45,7 @@ interface AttendanceTableProps {
     onDismissError: () => void;
     onPaginationChange?: (page: number, pageSize: number) => void;
     learnerHrefBuilder?: (record: AttendanceRecord) => string;
+    hideLearnerLinks?: boolean;
     draftProtection?: {
         state: DraftStorageState;
         message: string | null;
@@ -63,7 +64,7 @@ export function AttendanceTable({
     records, draft, loading, saving, saveError, isComplete = true, unmarkedLearners = [],
     finalSheet = false, readOnly, pagination,
     onUpdateStatus, onUpdateNotes, onMarkAll, onSave,
-    onDismissError, onPaginationChange, learnerHrefBuilder, draftProtection,
+    onDismissError, onPaginationChange, learnerHrefBuilder, hideLearnerLinks, draftProtection,
 }: AttendanceTableProps) {
     const [localSearch, setLocalSearch] = useState('');
     const filteredRecords = useMemo(() => {
@@ -99,12 +100,12 @@ export function AttendanceTable({
                 const learnerHref = learnerHrefBuilder?.(r) ?? `/learners/${r.student}`;
                 return (
                     <div>
-                        <Link
+                        {hideLearnerLinks ? <span>{r.student_name}</span> : <Link
                             href={learnerHref}
                             className="font-medium text-blue-600 hover:underline"
                         >
                             {r.student_name}
-                        </Link>
+                        </Link>}
                         <div className="text-xs text-gray-500">{r.student_admission}</div>
                     </div>
                 );

@@ -4,7 +4,11 @@ import { useState } from 'react';
 import { Button } from '@/app/components/ui/Button';
 import { Select } from '@/app/components/ui/Select';
 import { AppErrorBanner } from '@/app/components/ui/errors/AppErrorBanner';
-import { SessionStatusBadge } from '@/app/core/components/sessions/SessionStatusBadge';
+import { ClassroomContext, useClassroomCommands, verifyEnvironment } from './teachingRecords';
+import { Schemes, Lessons } from './Planning';
+import { Sessions, Progress } from './Delivery';
+import { Assessments, Assignments } from './Classwork';
+import type { TeachingAction } from './placementApi';
 import { placementTeachingAPI, type PlacementSnapshot, type TeachingContext } from './placementApi';
 import { useTPRead } from './useTPRead';
 
@@ -31,6 +35,7 @@ export function classChoices({ resources: r }: PlacementSnapshot) {
     return [
       {
         value: Number(row.id),
+        music: subject.code === 'MUSIC',
         label: [cohort.name, cohort.stream, subject.name].filter(Boolean).join(' · '),
         terms,
       },
@@ -38,58 +43,60 @@ export function classChoices({ resources: r }: PlacementSnapshot) {
   });
 }
 
-export function verifyEnvironment<T extends { environment_id: number }>(
-  context: Classroom,
-  value: T,
-) {
-  if (value.environment_id !== context.environmentId) throw new Error('Placement changed');
-  return value;
-}
+const features = {
+  Sessions: Sessions,
+  Schemes: Schemes,
+  Lessons: Lessons,
+  Assessments: Assessments,
+  Assignments: Assignments,
+  'CBC progress': Progress,
+};
 
-type SessionRow = { id: number; session_type: string; session_date: string; status: string };
-
-function Sessions({ context }: { context: Classroom }) {
-  const [after, setAfter] = useState(0);
-  const page = useTPRead([context, 'session', after], async () =>
-    verifyEnvironment(
-      context,
-      await placementTeachingAPI.read<SessionRow>(context, 'session', after),
-    ),
-  );
-  if (page.error) return <AppErrorBanner error={page.error} onAction={page.reload} />;
-  if (!page.data) return <p role="status">Loading sessions…</p>;
+function ClassroomTools({
+  context,
+  commands,
+  music,
+}: {
+  context: Classroom;
+  commands: TeachingAction[];
+  music: boolean;
+}) {
+  const [tab, setTab] = useState<keyof typeof features>('Sessions');
+  const tools = useClassroomCommands(context, commands, music);
+  const Feature = features[tab];
   return (
-    <div className="space-y-2">
-      <h4 className="font-semibold">Classroom sessions</h4>
-      {!page.data.results.length && <p>No sessions scheduled for this class and term.</p>}
-      {page.data.results.map((row) => (
-        <div
-          key={row.id}
-          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3"
-        >
-          <span>
-            {row.session_date} · {row.session_type}
-          </span>
-          {row.status === 'CANCELLED' ? (
-            'Cancelled'
-          ) : (
-            <SessionStatusBadge session={row} currentMinutes={0} />
-          )}
-        </div>
-      ))}
-      {after > 0 && (
-        <Button variant="secondary" onClick={() => setAfter(0)}>
-          First sessions
-        </Button>
-      )}
-      {page.data.next_after && (
-        <Button onClick={() => setAfter(page.data!.next_after!)}>Next sessions</Button>
-      )}
-    </div>
+    <ClassroomContext.Provider value={tools}>
+      <div className="flex flex-wrap gap-2">
+        {(Object.keys(features) as Array<keyof typeof features>).map((label) => (
+          <Button
+            key={label}
+            size="sm"
+            aria-pressed={label === tab}
+            variant={tab === label ? 'primary' : 'secondary'}
+            onClick={() => setTab(label)}
+          >
+            {label}
+          </Button>
+        ))}
+      </div>
+      {tools.status}
+      <fieldset disabled={tools.disabled} className="min-w-0 space-y-4">
+        <h4 className="text-lg font-semibold">{tab}</h4>
+        <Feature />
+        {tools.can('school_year_select') && (
+          <details>
+            <summary>School year settings</summary>
+            <Button variant="secondary" onClick={() => void tools.send('school_year_select', {})}>
+              Set this class’s school year as current
+            </Button>
+          </details>
+        )}
+      </fieldset>
+    </ClassroomContext.Provider>
   );
 }
 
-function TeachingWorkspace({ context }: { context: Classroom }) {
+function TeachingWorkspace({ context, music }: { context: Classroom; music: boolean }) {
   const access = useTPRead([context, 'capabilities'], async () =>
     verifyEnvironment(context, await placementTeachingAPI.capabilities(context)),
   );
@@ -98,7 +105,7 @@ function TeachingWorkspace({ context }: { context: Classroom }) {
   if (!access.data.commands.length) return <p>No teaching operations available.</p>;
   return (
     <>
-      <Sessions context={context} />
+      <ClassroomTools context={context} commands={access.data.commands} music={music} />
       <details>
         <summary>Placement restrictions</summary>
         <ul className="list-disc pl-5">
@@ -156,7 +163,7 @@ export default function PlacementTeaching({
         />
       </div>
       {selected?.terms.some((row) => row.value === term) && (
-        <TeachingWorkspace key={JSON.stringify(context)} context={context} />
+        <TeachingWorkspace key={JSON.stringify(context)} context={context} music={selected.music} />
       )}
     </section>
   );

@@ -36,6 +36,7 @@ export interface TeachingContext {
 }
 
 export type TeachingResource =
+  | 'outcome' | 'rubric' | 'participants' | 'entry_detail' | 'schedule' | 'reflection'
   | 'capabilities' | 'scheme' | 'scheme_application' | 'scheme_entry' | 'lesson'
   | 'session' | 'assessment' | 'assignment' | 'submission' | 'attendance'
   | 'scores' | 'evidence' | 'progress' | 'practical_evidence' | 'coverage';
@@ -54,6 +55,15 @@ export interface TeachingPage<T> {
   environment_id: number;
   results: T[];
   next_after: number | null;
+}
+
+export interface TeachingReceipt extends PlacementReceipt {
+  id?:number;
+  acceptance?:string;
+  capacity?:number;
+  planned_use?:number;
+  progression?:Array<{topic:string;focus:string}>;
+  carry_forward?:Array<{topic:string;lessons:number}>;
 }
 
 export interface TeachingCapabilities {
@@ -89,16 +99,16 @@ export const placementTeachingAPI = {
     (await apiClient.get<TeachingCapabilities>(teachingPath(context), { params: {
       class_subject_id: context.classSubjectId, term_id: context.termId, resource: 'capabilities',
     } })).data,
-  read: async <T>(context: TeachingContext, resource: Exclude<TeachingResource, 'capabilities' | 'coverage'>, after = 0) =>
+  read: async <T>(context: TeachingContext, resource: Exclude<TeachingResource, 'capabilities' | 'coverage'>, after = 0, parentId?: number) =>
     (await apiClient.get<TeachingPage<T>>(teachingPath(context), { params: {
-      class_subject_id: context.classSubjectId, term_id: context.termId, resource, after,
+      class_subject_id: context.classSubjectId, term_id: context.termId, resource, after, ...(parentId ? { parent_id: parentId } : {}),
     } })).data,
   coverage: async (context: TeachingContext) =>
-    (await apiClient.get(teachingPath(context), { params: {
+    (await apiClient.get<{environment_id:number; class_subject_id:number; evidence_coverage:{covered:number;total:number;percent:number}}>(teachingPath(context), { params: {
       class_subject_id: context.classSubjectId, term_id: context.termId, resource: 'coverage',
     } })).data,
   command: async (context: TeachingContext, command: PlacementCommand & { action: TeachingAction; data: Record<string, unknown> }) =>
-    (await apiClient.post(teachingPath(context), {
+    (await apiClient.post<TeachingReceipt>(teachingPath(context), {
       class_subject_id: context.classSubjectId,
       term_id: context.termId,
       ...command,

@@ -1,5 +1,37 @@
 # Placement teaching
 
+## Operational classroom (8D.3)
+
+Requires backend discovery commit b3935bf1 on feat/tp-ui-discovery.
+Manual scheme pacing uses the signed preview for the selected canonical range.
+Applications use the destination class. Entry edits and retained transitions use
+scheme revisions. Prepare from an active application, save the lesson, review
+the teaching sections and schedule a lesson or a Music practical. Delivery
+includes manual outcomes, attendance, reflection and numeric evidence. Rubric
+options require an active placement scale. Music uses teacher observation notes.
+The progress view shows the backend class coverage and learner outcome projections.
+These are not formal term reports.
+
+The individual classwork forms support formative tests, scoring, corrections,
+finalization and results, plus assignment drafts, publication to all active or
+selected learners, text responses, marking and closure. Ordinary score tables
+require reporting and approval routes. TP uses only the placement register.
+The shared attendance table suppresses ordinary profile links in this context.
+The UI waits for the complete paginated register before editing. Load more
+follows next_after on demand. Larger sets require additional pages. Save in
+batches of up to 500 changed learners. No background polling or sync.
+
+Each selected classroom uses one existing protected command slot scoped by
+organization, actor, period, enrollment, placement, environment, class and term.
+Submit persists the original command. Reopen the same classroom to retry an
+uncertain submission. A replay refreshes affected resources and does not replace
+live data with a receipt. Conflicts require checking the refreshed register.
+Unsubmitted form edits are local to the open task. There is no offline teaching,
+file upload, AI, project, independent approval, group, combined class, reporting,
+follow-up or learner administration workflow here.
+
+## Entry and work budget
+
 The activated setup view previously stopped at configuration. Instructor schedule cards and
 freelance pages navigate to ordinary academic routes, which reject university sessions.
 The lobby now mounts the class and term selector inside the existing authenticated TP route.
