@@ -23,15 +23,16 @@ export default function CoordinatorSection({ section }: { section: CoordinatorSe
     setBack(/^\/teaching-practice(?:\?period=[1-9]\d*)?$/.test(target) ? target : fallback);
   }, []);
   const keys = capabilities.authorization?.permission_keys ?? [];
-  const periods = useTPRead(['periods'], tpConfigurationAPI.periods, ['students', 'regions', 'supervision'].includes(section) && keys.includes('teaching_practice.programme.manage'));
+  const needsPeriods = ['students', 'regions', 'supervision'].includes(section) && keys.includes('teaching_practice.programme.manage');
+  const periods = useTPRead(['periods'], tpConfigurationAPI.periods, needsPeriods);
   return <div className="space-y-5"><Link href={back} className="theme-link underline">← Teaching Practice overview</Link><h1 className="text-3xl font-semibold">{labels[section]}</h1>
     {section === 'periods' && <CoordinatorConfiguration section="periods" />}
     {section === 'lecturers' && <CoordinatorConfiguration section="lecturers" />}
     {section === 'settings' && <CoordinatorConfiguration section="settings" />}
     {(section === 'students' || section === 'regions' || section === 'supervision') && <>
-      {periods.error && <p role="alert">Practice periods could not be loaded. <button onClick={periods.reload} className="underline">Retry</button></p>}
-      {!periods.data && !periods.error && <p role="status">Loading practice periods…</p>}
-      {periods.data && <SupervisionRoster periods={periods.data} initialTab={section === 'regions' ? 'Areas and rules' : 'Roster'} />}
+      {needsPeriods && periods.error && <p role="alert">Practice periods could not be loaded. <button onClick={periods.reload} className="underline">Retry</button></p>}
+      {needsPeriods && !periods.data && !periods.error && <p role="status">Loading practice periods…</p>}
+      {(!needsPeriods || periods.data) && <SupervisionRoster periods={periods.data ?? []} initialTab={section === 'regions' ? 'Areas and rules' : 'Roster'} />}
     </>}
   </div>;
 }
