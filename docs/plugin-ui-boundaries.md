@@ -47,6 +47,17 @@ route requires the failed plugin; visiting that route retries its load. Backend
 capability and route permission checks remain authoritative. This boundary can
 be diagnosed with the shell regression test and `check:plugin-loading`.
 
+University workspaces disable curriculum queries. The shared curriculum hook
+returns a stable empty collection while such a query has no data, and the plugin
+registry reacts to changes in selected plugin IDs or route-required IDs rather
+than fresh but equivalent context objects. Its loaded, loading, and error state
+updates preserve existing values when the result is equivalent. A mounted
+disabled-query regression reproduces the former unbounded render cycle and
+checks settling, plugin load completion, navigation, page actions, school and
+university switching, and optional-plugin failure isolation. The bounded
+fixture exceeded 30 renders before the fix and settles below that limit after
+it; it measures render work in a test renderer, not browser latency or capacity.
+
 The frontend consumes backend-resolved `product_capabilities` or `effective_capabilities`. It does not decide whether a capability is platform-default, workspace-standard, premium, metered, or an external integration.
 
 An explicit backend capability result is authoritative. When a plugin key is present with `enabled: false`, plugin loading must not be re-enabled by installed plugin keys, route matches, workspace role, or workspace type.

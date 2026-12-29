@@ -37,6 +37,7 @@ import { useAuth } from '@/app/context/AuthContext';
 
 const STABLE_REFERENCE_STALE_TIME = 5 * 60_000;
 const CURRENT_CONTEXT_STALE_TIME = 60_000;
+const EMPTY_CURRICULA: Curriculum[] = [];
 
 interface CohortFilters {
   term?: number;
@@ -768,7 +769,7 @@ export const useCurricula = (options: { enabled?: boolean; activeOnly?: boolean 
   });
 
   return {
-    curricula: query.data ?? [],
+    curricula: query.data ?? EMPTY_CURRICULA,
     loading: query.isLoading,
     error: query.error?.message ?? null,
     refetch: async () => {
