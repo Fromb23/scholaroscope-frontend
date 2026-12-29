@@ -7,9 +7,7 @@ import {
     ArrowLeft,
     AlertCircle,
     BookOpen,
-    ChevronRight,
     ClipboardList,
-    GraduationCap,
     LineChart,
     Settings2,
     Info,
@@ -66,14 +64,13 @@ interface ActionCardProps {
     href?: string;
     onClick?: () => void;
     disabledReason?: string;
-    footerLabel?: string;
 }
 
 function MetadataItem({ label, value }: MetadataItemProps) {
     return (
-        <div className="space-y-1">
-            <dt className="text-xs font-medium uppercase tracking-wide text-gray-500">{label}</dt>
-            <dd className="text-sm font-medium text-gray-900 break-words">{value}</dd>
+        <div className="min-w-0 space-y-1 border-r theme-border pr-3 last:border-0">
+            <dt className="text-xs theme-muted">{label}</dt>
+            <dd className="break-words text-sm font-semibold theme-text">{value}</dd>
         </div>
     );
 }
@@ -85,27 +82,20 @@ function ActionCard({
     href,
     onClick,
     disabledReason,
-    footerLabel,
 }: ActionCardProps) {
     const content = (
         <>
-            <div className="space-y-3">
-                <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
+            <div className="flex items-start gap-3">
+                <div className="theme-info-surface flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-[color:var(--color-info)]">
                     <Icon className="h-5 w-5" />
                 </div>
-                <div className="space-y-1">
-                    <h2 className="text-base font-semibold text-gray-900">{title}</h2>
-                    <p className="text-sm text-gray-600">{description}</p>
+                <div className="min-w-0 space-y-1">
+                    <h2 className="text-sm font-semibold theme-text">{title}</h2>
+                    <p className="text-xs theme-muted">{description}</p>
                     {disabledReason ? (
-                        <p className="text-sm font-medium text-amber-700">{disabledReason}</p>
+                        <p className="text-sm font-medium text-[color:var(--color-warning)]">{disabledReason}</p>
                     ) : null}
                 </div>
-            </div>
-            <div className="mt-6 flex items-center justify-between">
-                <span className={`text-sm font-semibold ${href || onClick ? 'text-blue-600' : 'text-gray-400'}`}>
-                    {footerLabel ?? (href || onClick ? 'Open' : 'Unavailable')}
-                </span>
-                {href || onClick ? <ChevronRight className="h-5 w-5 text-blue-600" /> : null}
             </div>
         </>
     );
@@ -114,14 +104,14 @@ function ActionCard({
         return (
             <div
                 aria-disabled="true"
-                className="flex min-h-[208px] flex-col justify-between rounded-lg border border-dashed border-gray-300 bg-gray-50 p-5 opacity-80"
+                className="theme-card flex min-h-20 flex-col justify-center rounded-lg p-3 opacity-70"
             >
                 {content}
             </div>
         );
     }
 
-    const className = 'flex min-h-[208px] flex-col justify-between rounded-lg border border-gray-200 bg-white p-5 text-left shadow-sm transition-all hover:border-blue-300 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2';
+    const className = 'theme-card theme-focus-ring flex min-h-20 flex-col justify-center rounded-lg p-3 text-left transition-all theme-hover-surface';
 
     if (href) {
         return (
@@ -205,19 +195,19 @@ function CbcSeniorSetupSection({
     return (
         <section className="space-y-4">
             <div className="space-y-1">
-                <h2 className="text-xl font-semibold text-gray-900">{selfManaged ? 'Your teaching subjects' : 'Class Subject Setup'}</h2>
-                <p className="text-sm text-gray-500">{selfManaged ? 'Add the subjects you teach.' : 'Choose the subjects this class will offer.'}</p>
+                <h2 className="text-xl font-semibold theme-text">{selfManaged ? 'Your teaching subjects' : 'Class Subject Setup'}</h2>
+                <p className="text-sm theme-muted">{selfManaged ? 'Add the subjects you teach.' : 'Choose the subjects this class will offer.'}</p>
             </div>
 
             <Card>
                 <div className="space-y-5">
                     <div className="flex items-start gap-3">
-                        <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
+                        <div className="flex h-11 w-11 items-center justify-center rounded-lg theme-info-surface text-[color:var(--color-info)]">
                             <Settings2 className="h-5 w-5" />
                         </div>
                         <div className="space-y-2">
                             <div className="flex flex-wrap items-center gap-2">
-                                <h3 className="text-base font-semibold text-gray-900">
+                                <h3 className="text-base font-semibold theme-text">
                                     Status: {ready ? 'Ready' : 'Needs setup'}
                                 </h3>
                                 <Badge variant={ready ? 'green' : 'warning'}>
@@ -226,59 +216,59 @@ function CbcSeniorSetupSection({
                             </div>
 
                             {selfManaged ? (
-                                <p className="text-sm text-gray-600">{ready ? 'Your selected teaching subjects are ready.' : 'Add the subjects you teach and resolve any setup issues.'}</p>
+                                <p className="text-sm theme-muted">{ready ? 'Your selected teaching subjects are ready.' : 'Add the subjects you teach and resolve any setup issues.'}</p>
                             ) : !pathwayName ? (
                                 <div className="space-y-1">
-                                    <p className="text-sm font-semibold text-amber-800">Pathway setup required</p>
-                                    <p className="text-sm text-gray-600">
+                                    <p className="text-sm font-semibold text-[color:var(--color-warning)]">Pathway setup required</p>
+                                    <p className="text-sm theme-muted">
                                         This senior-school cohort must be assigned to a pathway before subjects or learners can be registered.
                                     </p>
                                 </div>
                             ) : !ready ? (
-                                <p className="text-sm text-gray-600">
+                                <p className="text-sm theme-muted">
                                     This class belongs to {pathwayName}. Add the subjects this class will learn.
                                 </p>
                             ) : (
-                                <p className="text-sm text-gray-600">
+                                <p className="text-sm theme-muted">
                                     Required subjects are added. {subjectCount} subjects are available for teaching.
                                 </p>
                             )}
 
                             {pathwayName ? (
-                                <p className="text-sm font-medium text-gray-900">This class follows {pathwayName}.</p>
+                                <p className="text-sm font-medium theme-text">This class follows {pathwayName}.</p>
                             ) : null}
 
-                            <p className="text-sm text-gray-700">Active learners: {activeLearnerCount}</p>
+                            <p className="text-sm theme-muted">Active learners: {activeLearnerCount}</p>
 
                             {locked ? (
-                                <div className="flex items-start gap-2 rounded-lg border border-blue-100 bg-blue-50 p-3 text-sm text-blue-800">
+                                <div className="flex items-start gap-2 rounded-lg border theme-border theme-info-surface p-3 text-sm text-[color:var(--color-info)]">
                                     <Info className="mt-0.5 h-4 w-4 shrink-0" />
                                     <p>This cohort has active learners. Its pathway is locked for the current academic year. Pathway changes can be made during year-end rollover while historical academic records remain unchanged.</p>
                                 </div>
                             ) : null}
 
                             {pathwayName || trackName || combinationCode || combinationName ? (
-                                <details className="rounded-lg border border-gray-200 bg-gray-50 p-3">
-                                    <summary className="cursor-pointer list-none text-sm font-medium text-gray-800">
+                                <details className="rounded-lg border theme-border bg-[color:var(--color-background)] p-3">
+                                    <summary className="cursor-pointer list-none text-sm font-medium theme-text">
                                         Advanced details
                                     </summary>
-                                    <div className="mt-3 grid gap-3 text-sm text-gray-700 sm:grid-cols-3">
+                                    <div className="mt-3 grid gap-3 text-sm theme-muted sm:grid-cols-3">
                                         {pathwayName ? (
                                             <div>
-                                                <p className="text-xs font-medium uppercase tracking-wide text-gray-500">Pathway</p>
-                                                <p className="mt-1 font-semibold text-gray-900">{pathwayName}</p>
+                                                <p className="text-xs font-medium uppercase tracking-wide theme-muted">Pathway</p>
+                                                <p className="mt-1 font-semibold theme-text">{pathwayName}</p>
                                             </div>
                                         ) : null}
                                         {trackName ? (
                                             <div>
-                                                <p className="text-xs font-medium uppercase tracking-wide text-gray-500">Track</p>
-                                                <p className="mt-1 font-semibold text-gray-900">{trackName}</p>
+                                                <p className="text-xs font-medium uppercase tracking-wide theme-muted">Track</p>
+                                                <p className="mt-1 font-semibold theme-text">{trackName}</p>
                                             </div>
                                         ) : null}
                                         {combinationCode || combinationName ? (
                                             <div>
-                                                <p className="text-xs font-medium uppercase tracking-wide text-gray-500">Official grouping</p>
-                                                <p className="mt-1 font-semibold text-gray-900">
+                                                <p className="text-xs font-medium uppercase tracking-wide theme-muted">Official grouping</p>
+                                                <p className="mt-1 font-semibold theme-text">
                                                     {combinationName || combinationCode}
                                                 </p>
                                             </div>
@@ -288,7 +278,7 @@ function CbcSeniorSetupSection({
                             ) : null}
 
                             {!hasCBCPlugin ? (
-                                <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+                                <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-[color:var(--color-warning)]">
                                     <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                                     <p>CBC tools are not available for this organization yet.</p>
                                 </div>
@@ -297,7 +287,7 @@ function CbcSeniorSetupSection({
                     </div>
 
                     {canConfigure && hasCBCPlugin ? (
-                        <div className="flex flex-wrap gap-3 border-t border-gray-100 pt-4">
+                        <div className="flex flex-wrap gap-3 border-t theme-border pt-4">
                             {!pathwayName ? (
                                 <Button onClick={onConfigurePathway}>Configure pathway</Button>
                             ) : (
@@ -332,19 +322,19 @@ function StandardClassSetupSection({
     return (
         <section className="space-y-4">
             <div className="space-y-1">
-                <h2 className="text-xl font-semibold text-gray-900">Class Subject Setup</h2>
-                <p className="text-sm text-gray-500">Link the subjects this class will offer.</p>
+                <h2 className="text-xl font-semibold theme-text">Class Subject Setup</h2>
+                <p className="text-sm theme-muted">Link the subjects this class will offer.</p>
             </div>
 
             <Card>
                 <div className="space-y-5">
                     <div className="flex items-start gap-3">
-                        <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
+                        <div className="flex h-11 w-11 items-center justify-center rounded-lg theme-info-surface text-[color:var(--color-info)]">
                             <Settings2 className="h-5 w-5" />
                         </div>
                         <div className="space-y-2">
                             <div className="flex flex-wrap items-center gap-2">
-                                <h3 className="text-base font-semibold text-gray-900">
+                                <h3 className="text-base font-semibold theme-text">
                                     Status: {ready ? 'Ready' : 'Needs setup'}
                                 </h3>
                                 <Badge variant={ready ? 'green' : 'warning'}>
@@ -352,14 +342,14 @@ function StandardClassSetupSection({
                                 </Badge>
                             </div>
 
-                            <p className="text-sm text-gray-600">
+                            <p className="text-sm theme-muted">
                                 {ready
                                     ? `This class has ${subjectCount} linked subject${subjectCount === 1 ? '' : 's'} and is ready for delivery workflows.`
                                     : 'Choose the subjects this class will offer before moving into delivery workflows.'}
                             </p>
 
                             {isCbcLowerLevel ? (
-                                <div className="rounded-lg border border-blue-100 bg-blue-50 px-3 py-3 text-sm text-blue-800">
+                                <div className="rounded-lg border theme-border theme-info-surface px-3 py-3 text-sm text-[color:var(--color-info)]">
                                     Pathway setup only applies to Grade 10, Grade 11, and Grade 12.
                                 </div>
                             ) : null}
@@ -368,7 +358,7 @@ function StandardClassSetupSection({
                     </div>
 
                     {canConfigure ? (
-                        <div className="flex flex-wrap gap-3 border-t border-gray-100 pt-4">
+                        <div className="flex flex-wrap gap-3 border-t theme-border pt-4">
                             <Button onClick={onManageSubjects}>
                                 {manageSubjectsLabel}
                             </Button>
@@ -555,6 +545,15 @@ export default function CohortHubPage() {
     const cohortReturnTo = cohortReturnParams.toString()
         ? `${defaultCohortHref}?${cohortReturnParams.toString()}`
         : defaultCohortHref;
+    const requestedTab = searchParams.get('tab');
+    const activeTab = ['subjects', 'roster', 'delivery', 'settings'].includes(requestedTab ?? '')
+        ? requestedTab
+        : 'subjects';
+    const tabHref = (tab: string) => {
+        const next = new URLSearchParams(searchParams.toString());
+        next.set('tab', tab);
+        return `${defaultCohortHref}?${next.toString()}`;
+    };
     const cohortSubjectSetupReturnParams = new URLSearchParams(cohortReturnParams);
     cohortSubjectSetupReturnParams.set('open', 'subjects');
     const cohortSubjectSetupReturnTo = `${defaultCohortHref}?${cohortSubjectSetupReturnParams.toString()}`;
@@ -563,7 +562,7 @@ export default function CohortHubPage() {
     const instructorClassesLabel = getInstructorClassesLabel(instructorAccess.cohortIds.length);
     const backLabel = safeReturnTo
         ? 'Back'
-        : (isTeachingActor ? `Back to ${instructorClassesLabel}` : 'Back to Cohorts');
+        : (isTeachingActor ? `Back to ${instructorClassesLabel}` : 'Back to My Classes');
     const cbcBrowserHref = `${'/cbc/browser'}?${new URLSearchParams({
         cohort: String(cohortId),
         returnTo: cohortReturnTo,
@@ -586,7 +585,10 @@ export default function CohortHubPage() {
         isTeachingActor,
         isSelfManagedTeachingWorkspace: isPersonalTeachingWorkspace,
     });
-    const showCohortActionsSection = canViewCohortLearners || showSubjectTeachingActions;
+    const displayedTab = activeTab === 'roster' && !canViewCohortLearners
+        || activeTab === 'delivery' && !showSubjectTeachingActions
+        || activeTab === 'settings' && !canLinkSubjects && !canManageCohortSetup
+        ? 'subjects' : activeTab;
     const workflowSubjectCount = isTeachingActor ? visibleCohortSubjects.length : subjectCount;
     const buildSubjectReturnTo = useCallback(
         (subjectId: number) => buildCohortSubjectReturnTo(cohortReturnTo, subjectId),
@@ -806,12 +808,6 @@ export default function CohortHubPage() {
     const curriculumName = getCurriculumBridgeName(cohort);
     const learnerCountLabel = String(learnerCount);
     const cohortLearnersHref = `/academic/cohorts/${cohort.id}/students`;
-    const unknownCurriculumReason = `No workflow is configured yet for ${curriculumName}.`;
-    const cbcWorkflowDisabledReason = !hasCBCPlugin
-        ? cbcUnavailableMessage ?? 'CBC tools are still loading.'
-        : workflowSubjectCount === 0
-            ? 'No CBC subjects assigned to this cohort yet.'
-            : undefined;
     const teachingSetupDisabledReason = !cohortSetupReady
         ? 'Complete class-subject setup before using teaching workflows for this class.'
         : undefined;
@@ -822,47 +818,35 @@ export default function CohortHubPage() {
     };
 
     return (
-        <div className="mx-auto max-w-6xl space-y-6">
-            <div>
-                <Link href={backHref}>
-                    <Button variant="ghost" size="sm">
-                        <ArrowLeft className="mr-2 h-4 w-4" />
-                        {backLabel}
-                    </Button>
-                </Link>
-            </div>
+        <div className="mx-auto max-w-6xl min-w-0 space-y-5 pb-8">
+            <Link href={backHref} className="theme-focus-ring inline-flex min-h-10 items-center gap-2 rounded-lg text-sm theme-muted hover:underline">
+                <ArrowLeft className="h-4 w-4" />{backLabel}
+            </Link>
 
-            <div className="space-y-2">
-                <div className="flex flex-wrap items-center gap-2">
-                    <Badge variant="info">{curriculumName}</Badge>
-                    <Badge variant="default">{cohort.academic_year_name}</Badge>
+            <header className="flex flex-wrap items-start justify-between gap-4">
+                <div className="min-w-0 space-y-2">
+                    <h1 className="break-words text-2xl font-bold theme-text sm:text-3xl">{cohort.name}</h1>
+                    <div className="flex flex-wrap items-center gap-2">
+                        <Badge variant="info">{curriculumName}</Badge>
+                        <Badge variant="default">{cohort.academic_year_name}</Badge>
+                        {isCbcSeniorCohort && cohort.cbc_profile?.pathway_name ? <Badge variant="blue">{cohort.cbc_profile.pathway_name}</Badge> : null}
+                        <Badge variant={cohort.is_current_year ? 'success' : 'default'}>{cohort.is_current_year ? 'Current' : 'Historical'}</Badge>
+                    </div>
                 </div>
-                <div className="space-y-1">
-                    <h1 className="text-3xl font-bold text-gray-900">{cohort.name}</h1>
-                    <p className="text-sm text-gray-500">
-                        {canViewCohortLearners
-                            ? 'Use this cohort control center to manage placement, create cohort subject offerings, and open subject-specific learner workflows.'
-                            : isInstitutionInstructorWorkspace
-                                ? 'View the cohort subjects assigned to you below. Use the sidebar for lesson plans, sessions, assignments, assessments, reports, CBC content, and progress.'
-                                : 'Use this cohort control center to open subject-specific learner workflows for your teaching assignments.'}
-                    </p>
+                <div className="flex flex-wrap gap-2">
+                    {canLinkSubjects && !linkSubjectsDisabledReason ? <Button onClick={openAssignSubjects}>{linkSubjectsLabel}</Button> : null}
+                    {canViewCohortLearners ? <Link href={cohortLearnersHref}><Button variant="secondary"><Users className="h-4 w-4" /> Class List ({learnerCountLabel})</Button></Link> : null}
                 </div>
-            </div>
+            </header>
 
-            <Card>
-                <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                    <MetadataItem label="Cohort" value={cohort.name} />
-                    <MetadataItem label="Academic Year" value={cohort.academic_year_name} />
-                    <MetadataItem label="Curriculum" value={curriculumName} />
+            <Card className="p-4">
+                <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
                     <MetadataItem label="Level" value={getAcademicLevelLabel(cohort.level, cohort.curriculum_type)} />
                     <MetadataItem label="Stream" value={cohort.stream || '—'} />
                     {isCbcSeniorCohort ? <MetadataItem label="Pathway" value={cohort.cbc_profile?.pathway_name ?? 'Not configured'} /> : null}
-                    {isCbcSeniorCohort && cohort.cbc_profile?.track_name ? <MetadataItem label="Track" value={cohort.cbc_profile.track_name} /> : null}
-                    {isCbcSeniorCohort && (cohort.cbc_profile?.combination_name || cohort.cbc_profile?.combination_code) ? (
-                        <MetadataItem label="Combination" value={cohort.cbc_profile?.combination_name ?? cohort.cbc_profile?.combination_code ?? '—'} />
-                    ) : null}
-                    {isCbcSeniorCohort ? <MetadataItem label="Configuration" value={cohort.configuration_status ?? (hasCbcProfile ? 'CONFIGURED' : 'DRAFT')} /> : null}
-                    <MetadataItem label={isCbcSeniorCohort ? 'Active learners' : 'Learners'} value={isCbcSeniorCohort ? String(activeLearnerCount) : learnerCountLabel} />
+                    <MetadataItem label="Active learners" value={String(activeLearnerCount)} />
+                    <MetadataItem label="Teaching subjects" value={String(workflowSubjectCount)} />
+                    <MetadataItem label="Academic year" value={cohort.academic_year_name} />
                 </dl>
             </Card>
 
@@ -879,273 +863,108 @@ export default function CohortHubPage() {
                 />
             ) : null}
 
-            {isCbcSeniorCohort ? (
-                <CbcSeniorSetupSection
-                    selfManaged={isPersonalTeachingWorkspace}
-                    ready={isCbcSetupReady}
-                    hasCBCPlugin={hasCBCPlugin}
-                    canConfigure={canManageCohortSetup}
-                    manageSubjectsLabel={classSubjectsLabel}
-                    pathwayName={cohort.cbc_profile?.pathway_name}
-                    trackName={cohort.cbc_profile?.track_name ?? undefined}
-                    combinationCode={cohort.cbc_profile?.combination_code ?? undefined}
-                    combinationName={cohort.cbc_profile?.combination_name ?? undefined}
-                    subjectCount={subjectCount}
-                    onManageSubjects={openAssignSubjects}
-                    onConfigurePathway={() => setPathwayConfigurationOpen(true)}
-                    activeLearnerCount={activeLearnerCount}
-                    locked={pathwayLocked}
-                />
-            ) : (
-                <StandardClassSetupSection
-                    ready={isClassSetupReady}
-                    isCbcLowerLevel={isCbcLowerLevel}
-                    canConfigure={canLinkSubjects}
-                    manageSubjectsLabel={linkSubjectsLabel}
-                    subjectCount={subjectCount}
-                    onManageSubjects={openAssignSubjects}
-                />
-            )}
+            <nav aria-label="Class detail sections" className="flex gap-1 overflow-x-auto border-b theme-border">
+                {[
+                    { id: 'subjects', label: 'Subjects & Teaching', visible: true },
+                    { id: 'roster', label: 'Class Roster', visible: canViewCohortLearners },
+                    { id: 'delivery', label: 'Delivery & Reports', visible: showSubjectTeachingActions },
+                    { id: 'settings', label: 'Cohort Settings', visible: canLinkSubjects || canManageCohortSetup },
+                ].filter((tab) => tab.visible).map((tab) => (
+                    <Link key={tab.id} href={tabHref(tab.id)} aria-current={displayedTab === tab.id ? 'page' : undefined}
+                        className={`theme-focus-ring min-h-11 shrink-0 rounded-t-lg border-b-2 px-3 py-3 text-sm font-medium transition-colors ${displayedTab === tab.id ? 'border-[color:var(--brand-primary)] text-[color:var(--brand-primary)]' : 'border-transparent theme-muted theme-hover-surface'}`}>
+                        {tab.label}{tab.id === 'subjects' ? ` (${workflowSubjectCount})` : tab.id === 'roster' ? ` (${learnerCount})` : ''}
+                    </Link>
+                ))}
+            </nav>
 
-            <section className="space-y-4">
-                <div className="space-y-1">
-                    <h2 className="text-xl font-semibold text-gray-900">Cohort Actions</h2>
-                    <p className="text-sm text-gray-500">
-                        {isInstitutionInstructorWorkspace
-                            ? 'Assigned cohort subjects are listed below. Use the sidebar for lesson plans, sessions, assignments, assessments, reports, CBC content, and progress.'
-                            : isCbcSeniorCohort
-                                ? 'Use the class list and delivery tools after class subject setup.'
-                                : 'Choose the workflow you want to open for this cohort.'}
-                    </p>
-                </div>
-
-                <div className={showCohortActionsSection ? 'grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4' : 'hidden'}>
-                    {isCbcSeniorCohort ? (
-                        <>
-                            {canViewCohortLearners ? (
-                                <ActionCard
-                                    title="Class List"
-                                    description="Open cohort learners to view enrolled learners and manage cohort placement. Subject participation stays scoped to each cohort subject."
-                                    icon={Users}
-                                    href={cohortLearnersHref}
-                                    footerLabel="View class list"
-                                />
-                            ) : null}
-                        </>
-                    ) : (
-                        <>
-                            {canViewCohortLearners ? (
-                                <ActionCard
-                                    title="Class List"
-                                    description="Open cohort learners to view enrolled learners and manage cohort placement. Subject participation stays scoped to each cohort subject."
-                                    icon={Users}
-                                    href={cohortLearnersHref}
-                                    footerLabel="View class list"
-                                />
-                            ) : null}
-                            {showSubjectTeachingActions ? (
-                                <>
-                                    <ActionCard
-                                        title="Sessions"
-                                        description="Open sessions filtered to this cohort."
-                                        icon={Calendar}
-                                        href={cohortSetupReady ? sessionsHref : undefined}
-                                        disabledReason={teachingSetupDisabledReason}
-                                        footerLabel="Open sessions"
-                                    />
-                                    <ActionCard
-                                        title="Assignments"
-                                        description="Open cohort-scoped assignments while keeping creation authority pinned to cohort subjects."
-                                        icon={ClipboardList}
-                                        href={cohortSetupReady ? `/academic/cohorts/${cohort.id}/assignments` : undefined}
-                                        disabledReason={teachingSetupDisabledReason}
-                                        footerLabel="Manage assignments"
-                                    />
-                                </>
-                            ) : null}
-
-                            {showSubjectTeachingActions && isCBC ? (
-                                <>
-                                    {isPersonalTeachingWorkspace && hasCBCPlugin ? (
-                                        <>
-                                            <ActionCard
-                                                title="Configure class report policy"
-                                                description="Class configuration for CBC report interpretation."
-                                                icon={Settings2}
-                                                href={classReportSetupHref}
-                                                footerLabel="Open setup"
-                                            />
-                                            <ActionCard
-                                                title="Compute class results"
-                                                description="Run CBC report computation for this class scope."
-                                                icon={LineChart}
-                                                href={classReportComputationHref}
-                                                footerLabel="Compute"
-                                            />
-                                        </>
-                                    ) : null}
-                                    <ActionCard
-                                        title="CBC Subjects & Outcomes"
-                                        description="Browse strands, sub-strands, and outcomes taught in this cohort."
-                                        icon={BookOpen}
-                                        href={hasCBCPlugin && workflowSubjectCount > 0 ? cbcBrowserHref : undefined}
-                                        disabledReason={cbcWorkflowDisabledReason}
-                                        footerLabel={workflowSubjectCount > 0 ? `${workflowSubjectCount} subject${workflowSubjectCount === 1 ? '' : 's'}` : undefined}
-                                    />
-                                    <ActionCard
-                                        title="CBC Progress"
-                                        description="Track CBC progress and coverage for this cohort."
-                                        icon={LineChart}
-                                        href={hasCBCPlugin && workflowSubjectCount > 0 ? cbcProgressHref : undefined}
-                                        disabledReason={cbcWorkflowDisabledReason}
-                                        footerLabel={workflowSubjectCount > 0 ? 'View progress' : undefined}
-                                    />
-                                </>
-                            ) : showSubjectTeachingActions && isCambridge ? (
-                                hasCambridgePlugin && cohortDetailCardExtensions.length > 0 ? (
-                                    cohortDetailCardExtensions.map((extension) => (
-                                        <extension.Component key={extension.key} cohortId={cohort.id} />
-                                    ))
-                                ) : (
-                                    <>
-                                        <ActionCard
-                                            title="Cambridge Subjects"
-                                            description="Open Cambridge subject offerings and cohort delivery for this cohort."
-                                            icon={BookOpen}
-                                            disabledReason="Cambridge tools are not available for this organization yet."
-                                        />
-                                        <ActionCard
-                                            title="Cambridge Progress"
-                                            description="Review Cambridge subject progress available to this cohort."
-                                            icon={LineChart}
-                                            disabledReason="Cambridge tools are not available for this organization yet."
-                                        />
-                                    </>
-                                )
-                            ) : showSubjectTeachingActions ? (
-                                <>
-                                    <ActionCard
-                                        title={`${curriculumName} Content`}
-                                        description="Curriculum content routes are not configured for this cohort yet."
-                                        icon={BookOpen}
-                                        disabledReason={unknownCurriculumReason}
-                                    />
-                                    <ActionCard
-                                        title={`${curriculumName} Progress`}
-                                        description="Curriculum progress routes are not configured for this cohort yet."
-                                        icon={LineChart}
-                                        disabledReason={unknownCurriculumReason}
-                                    />
-                                </>
-                            ) : null}
-                        </>
-                    )}
-                </div>
-            </section>
-
-            <CohortSubjectParticipationSection
-                cohortSubjects={visibleCohortSubjects}
-                summaries={subjectParticipationQuery.summaries}
-                loading={cohortSubjectsLoading || subjectParticipationQuery.loading}
-                error={cohortSubjectsError ?? subjectParticipationQuery.error}
-                emptyMessage={isTeachingActor
-                    ? 'No class subjects are assigned to you yet.'
-                    : subjectCount === 0
-                        ? 'No class subjects have been added yet. Start with class subject setup.'
-                        : undefined}
-                canManageInstructors={canManageInstructors}
-                canLinkSubjects={canLinkSubjects}
-                linkSubjectsLabel={linkSubjectsLabel}
-                linkSubjectsDisabledReason={linkSubjectsDisabledReason}
-                onLinkSubjects={openAssignSubjects}
-                buildInstructorHref={canManageInstructors
-                    ? (subject) => buildInstructorManagementHref(cohort.id, cohort.name, subject)
-                    : undefined}
-                buildSubjectLearnersHref={buildSubjectLearnersHref}
-                buildSubjectActions={showSubjectTeachingActions ? buildSubjectActions : undefined}
-                showInstructorColumn={canManageInstructors}
-            />
-
-            {isCbcSeniorCohort && showSubjectTeachingActions ? (
-                <section className="space-y-4">
-                    <div className="space-y-1">
-                        <h2 className="text-xl font-semibold text-gray-900">Delivery Workflows</h2>
-                        <p className="text-sm text-gray-500">
-                            Open teaching, assignments, and CBC tracking after class subject setup.
-                        </p>
+            {displayedTab === 'subjects' ? (
+                <div className="space-y-5">
+                    <div role="status" className={`flex items-start gap-3 rounded-lg border p-3 text-sm ${!cohort.is_current_year ? 'theme-border theme-muted' : cohort.setup_status === 'READY' ? 'theme-success-surface text-[color:var(--color-success)]' : cohort.is_operational === false ? 'theme-warning-surface text-[color:var(--color-warning)]' : 'theme-info-surface text-[color:var(--color-info)]'}`}>
+                        <Info className="mt-0.5 h-4 w-4 shrink-0" />
+                        <div>
+                            <p className="font-semibold">{!cohort.is_current_year ? 'Historical class' : cohort.setup_status === 'READY' ? 'Ready for teaching' : cohort.is_operational === false ? 'Teaching restricted' : 'Configuration required'}</p>
+                            {cohort.setup_incomplete_reason ? <p className="mt-1">{cohort.setup_incomplete_reason}</p> : null}
+                            {isCBC && !hasCBCPlugin && cbcUnavailableMessage ? <p className="mt-1">{cbcUnavailableMessage}</p> : null}
+                        </div>
                     </div>
+                    <CohortSubjectParticipationSection
+                        cohortSubjects={visibleCohortSubjects}
+                        summaries={subjectParticipationQuery.summaries}
+                        loading={cohortSubjectsLoading || subjectParticipationQuery.loading}
+                        error={cohortSubjectsError ?? subjectParticipationQuery.error}
+                        emptyMessage={isTeachingActor ? 'No class subjects are assigned to you yet.' : 'No class subjects have been added yet.'}
+                        canManageInstructors={canManageInstructors}
+                        canLinkSubjects={false}
+                        linkSubjectsLabel={linkSubjectsLabel}
+                        linkSubjectsDisabledReason={linkSubjectsDisabledReason}
+                        onLinkSubjects={openAssignSubjects}
+                        buildInstructorHref={canManageInstructors ? (subject) => buildInstructorManagementHref(cohort.id, cohort.name, subject) : undefined}
+                        buildSubjectLearnersHref={buildSubjectLearnersHref}
+                        buildSubjectActions={showSubjectTeachingActions ? buildSubjectActions : undefined}
+                        showInstructorColumn={canManageInstructors}
+                    />
+                </div>
+            ) : null}
 
-                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-                        {isPersonalTeachingWorkspace && hasCBCPlugin ? (
+            {displayedTab === 'roster' && canViewCohortLearners ? (
+                <Card className="flex flex-wrap items-center justify-between gap-4">
+                    <div><h2 className="font-semibold theme-text">Class roster</h2><p className="text-sm theme-muted">{learnerCount} learners in this class</p></div>
+                    <Link href={cohortLearnersHref}><Button>Open Class List</Button></Link>
+                </Card>
+            ) : null}
+
+            {displayedTab === 'delivery' && showSubjectTeachingActions ? (
+                <section className="space-y-4">
+                    <h2 className="text-lg font-semibold theme-text">Class-wide delivery & workflows</h2>
+                    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                        <ActionCard title="Filtered sessions" description="View teaching sessions for this class." icon={Calendar} href={cohortSetupReady ? sessionsHref : undefined} disabledReason={teachingSetupDisabledReason} />
+                        <ActionCard title="Cohort assignments" description="Open assignments for this class." icon={ClipboardList} href={cohortSetupReady ? `/academic/cohorts/${cohort.id}/assignments` : undefined} disabledReason={teachingSetupDisabledReason} />
+                        {isCBC && hasCBCPlugin && isPersonalTeachingWorkspace ? (
                             <>
-                                <ActionCard
-                                    title="Configure class report policy"
-                                    description="Class configuration for CBC report interpretation."
-                                    icon={Settings2}
-                                    href={classReportSetupHref}
-                                    footerLabel="Open setup"
-                                />
-                                <ActionCard
-                                    title="Compute class results"
-                                    description="Run CBC report computation for this class scope."
-                                    icon={LineChart}
-                                    href={classReportComputationHref}
-                                    footerLabel="Compute"
-                                />
+                                <ActionCard title="Class report policy" description="Configure CBC report rules." icon={Settings2} href={classReportSetupHref} />
+                                <ActionCard title="Compute results" description="Run class report computation." icon={LineChart} href={classReportComputationHref} />
                             </>
                         ) : null}
-                        <ActionCard
-                            title="Sessions"
-                            description="Open sessions filtered to this cohort."
-                            icon={Calendar}
-                            href={cohortSetupReady ? sessionsHref : undefined}
-                            disabledReason={teachingSetupDisabledReason}
-                            footerLabel="Open sessions"
-                        />
-                        <ActionCard
-                            title="Assignments"
-                            description="Open cohort-scoped assignments while keeping creation authority pinned to cohort subjects."
-                            icon={ClipboardList}
-                            href={cohortSetupReady ? `/academic/cohorts/${cohort.id}/assignments` : undefined}
-                            disabledReason={teachingSetupDisabledReason}
-                            footerLabel="Manage assignments"
-                        />
-                        <ActionCard
-                            title="CBC Subjects & Outcomes"
-                            description="Browse strands, sub-strands, and outcomes taught in this cohort."
-                            icon={BookOpen}
-                            href={hasCBCPlugin && workflowSubjectCount > 0 ? cbcBrowserHref : undefined}
-                            disabledReason={cbcWorkflowDisabledReason}
-                            footerLabel={workflowSubjectCount > 0 ? `${workflowSubjectCount} subject${workflowSubjectCount === 1 ? '' : 's'}` : undefined}
-                        />
-                        <ActionCard
-                            title="CBC Progress"
-                            description="Track CBC progress and coverage for this cohort."
-                            icon={LineChart}
-                            href={hasCBCPlugin && workflowSubjectCount > 0 ? cbcProgressHref : undefined}
-                            disabledReason={cbcWorkflowDisabledReason}
-                            footerLabel={workflowSubjectCount > 0 ? 'View progress' : undefined}
-                        />
+                        {isCBC && hasCBCPlugin && workflowSubjectCount > 0 ? (
+                            <>
+                                <ActionCard title="CBC Subjects & Outcomes" description="Browse strands and outcomes." icon={BookOpen} href={cbcBrowserHref} />
+                                <ActionCard title="CBC Progress" description="Review coverage and progress." icon={LineChart} href={cbcProgressHref} />
+                            </>
+                        ) : null}
+                        {(!isCambridge || hasCambridgePlugin) ? cohortDetailCardExtensions.map((extension) => <extension.Component key={extension.key} cohortId={cohort.id} />) : null}
                     </div>
                 </section>
             ) : null}
 
-            <Card>
-                <div className="flex items-start gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
-                        <GraduationCap className="h-5 w-5" />
-                    </div>
-                    <div className="space-y-1">
-                        <h2 className="text-base font-semibold text-gray-900">Cohort Context</h2>
-                        <p className="text-sm text-gray-600">
-                            {isInstitutionInstructorWorkspace
-                                ? 'Assigned cohort subjects stay visible here for context. Use the sidebar workflows for lesson plans, sessions, assignments, assessments, reports, CBC content, and progress.'
-                                : 'Learners are only one part of this cohort. Use the actions above to move between cohort roster, scheduling, and curriculum delivery without losing context.'}
-                        </p>
-                    </div>
-                </div>
-            </Card>
-
+            {displayedTab === 'settings' && (canLinkSubjects || canManageCohortSetup) ? (
+                isCbcSeniorCohort ? (
+                    <CbcSeniorSetupSection
+                        selfManaged={isPersonalTeachingWorkspace}
+                        ready={isCbcSetupReady}
+                        hasCBCPlugin={hasCBCPlugin}
+                        canConfigure={canManageCohortSetup}
+                        manageSubjectsLabel={classSubjectsLabel}
+                        pathwayName={cohort.cbc_profile?.pathway_name}
+                        trackName={cohort.cbc_profile?.track_name ?? undefined}
+                        combinationCode={cohort.cbc_profile?.combination_code ?? undefined}
+                        combinationName={cohort.cbc_profile?.combination_name ?? undefined}
+                        subjectCount={subjectCount}
+                        onManageSubjects={openAssignSubjects}
+                        onConfigurePathway={() => setPathwayConfigurationOpen(true)}
+                        activeLearnerCount={activeLearnerCount}
+                        locked={pathwayLocked}
+                    />
+                ) : (
+                    <StandardClassSetupSection
+                        ready={isClassSetupReady}
+                        isCbcLowerLevel={isCbcLowerLevel}
+                        canConfigure={canLinkSubjects}
+                        manageSubjectsLabel={linkSubjectsLabel}
+                        subjectCount={subjectCount}
+                        onManageSubjects={openAssignSubjects}
+                    />
+                )
+            ) : null}
             {canLinkSubjects ? (
                 <ManageCohortSubjectsModal
                     isOpen={assignSubjectsOpen}

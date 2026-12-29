@@ -125,6 +125,10 @@ certification, full KICD compliance, national adoption counts, Cambridge
 alignment while pending, or statements implying Scholaroscope is an official
 government system.
 
+## Class detail presentation
+
+Class detail uses the existing cohort, enrolled learner, and subject participation reads. Its header and compact summary show returned values. Tabs keep the current URL query and existing return destinations. Subjects use the established subject action builder and mobile action sheet; delivery cards reuse the class routes and cohort detail extension registry. The readiness panel displays cohort setup status and incomplete reason supplied by the backend. No extra requests or client policy calculation were added. A missing or failed response remains visible through the existing loading and error surfaces. Revert the class detail presentation commit to restore the prior arrangement.
+
 ## Shared scheme presentation
 
 Scheme cards show subject/level, term/year, lifecycle and planned lesson count.

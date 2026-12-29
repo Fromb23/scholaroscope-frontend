@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
+  tab: 'subjects' as string,
   auth: {
     user: { id: 5, email: 'teacher@example.com' },
     activeRole: 'INSTRUCTOR' as 'ADMIN' | 'INSTRUCTOR',
@@ -70,7 +71,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('next/navigation', () => ({
   useParams: () => ({ id: '9' }),
   useRouter: () => ({ replace: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams({ tab: mocks.tab }),
 }));
 
 vi.mock('@/app/context/AuthContext', () => ({
@@ -210,6 +211,7 @@ describe('CohortDetailPage instructor and CBC capability presentation', () => {
     mocks.instructorAccess.cohortIds = [9];
     mocks.instructorAccess.cohortSubjectIds = [26];
     mocks.useCohortSubjectParticipation.mockReset();
+    mocks.tab = 'subjects';
     Object.assign(mocks.cohort, {
       name: 'Grade 7',
       level: 'Grade 7',
@@ -279,6 +281,7 @@ describe('CohortDetailPage instructor and CBC capability presentation', () => {
   });
 
   it('enables CBC subjects and progress when plugin capability is available', () => {
+    mocks.tab = 'delivery';
     const html = renderPage();
 
     expect(html).toContain('CBC Subjects &amp; Outcomes');
@@ -294,7 +297,6 @@ describe('CohortDetailPage instructor and CBC capability presentation', () => {
 
     const html = renderPage();
 
-    expect(html).toContain('CBC Subjects &amp; Outcomes');
     expect(html).toContain('You are not authorized to verify CBC tools for this organization.');
     expect(html).not.toContain('/cbc/browser?cohort=9');
     expect(html).not.toContain('/cbc/progress?cohort=9');
@@ -315,6 +317,7 @@ describe('CohortDetailPage setup readiness contract', () => {
   });
 
   it('shows pathway setup and hides subject management for an unconfigured senior cohort', () => {
+    mocks.tab = 'settings';
     mocks.pluginState.state = 'available';
     mocks.pluginState.message = null;
     mocks.auth.activeRole = 'ADMIN';
@@ -347,6 +350,7 @@ describe('CohortDetailPage setup readiness contract', () => {
   });
 
   it('shows subject management only after senior pathway configuration', () => {
+    mocks.tab = 'settings';
     mocks.pluginState.state = 'available';
     mocks.pluginState.message = null;
     mocks.auth.activeRole = 'ADMIN';
@@ -386,6 +390,7 @@ describe('CohortDetailPage setup readiness contract', () => {
   });
 
   it.each([true, false])('renders authoritative freelance readiness: %s', (ready) => {
+    mocks.tab = 'settings';
     mocks.pluginState.state = 'available';
     mocks.pluginState.message = null;
     mocks.auth.activeRole = 'ADMIN';
@@ -427,6 +432,7 @@ describe('CohortDetailPage setup readiness contract', () => {
   });
 
   it('explains the pathway lock and hides editing for an active senior cohort', () => {
+    mocks.tab = 'settings';
     mocks.pluginState.state = 'available';
     mocks.pluginState.message = null;
     mocks.auth.activeRole = 'ADMIN';
