@@ -12,6 +12,7 @@ import { AlertCircle } from 'lucide-react';
 import Modal from '@/app/components/ui/Modal';
 import { Button } from '@/app/components/ui/Button';
 import { Input } from '@/app/components/ui/Input';
+import { AcademicDateFields } from './AcademicDateFields';
 import { Select } from '@/app/components/ui/Select';
 import { ErrorBanner } from '@/app/components/ui/ErrorBanner';
 import { resolveAppError } from '@/app/core/errors';
@@ -170,24 +171,7 @@ export function TermFormModal({
                     ]}
                 />
 
-                <div className="grid grid-cols-2 gap-4">
-                    <Input
-                        label="Start Date"
-                        type="date"
-                        value={form.start_date}
-                        onChange={(e) => updateField('start_date', e.target.value)}
-                        error={fieldError('start_date')}
-                        required
-                    />
-                    <Input
-                        label="End Date"
-                        type="date"
-                        value={form.end_date}
-                        onChange={(e) => updateField('end_date', e.target.value)}
-                        error={fieldError('end_date')}
-                        required
-                    />
-                </div>
+                <AcademicDateFields values={form} onChange={updateField} error={fieldError} />
 
                 <div className="flex justify-end gap-3 border-t pt-2 theme-border">
                     <Button variant="secondary" onClick={handleClose} disabled={saving}>

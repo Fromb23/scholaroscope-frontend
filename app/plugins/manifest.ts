@@ -8,7 +8,7 @@ import {
   supportsInternalRequests,
 } from '@/app/core/lib/workspaceGovernance';
 
-export type PluginId = 'cbc' | 'cambridge' | 'announcements' | 'requests' | 'schemes' | 'themes' | 'timetable';
+export type PluginId = 'cbc' | 'cambridge' | 'announcements' | 'requests' | 'schemes' | 'themes' | 'timetable' | 'teaching_practice';
 
 export type PluginLoadContext = {
   activeOrg?: ActiveOrg | null;
@@ -92,6 +92,19 @@ function shouldLoadTimetable(context: PluginLoadContext): boolean {
 }
 
 const pluginManifest: PluginManifestEntry[] = [
+  {
+    id: 'teaching_practice',
+    label: 'Teaching Practice',
+    routePatterns: [/^\/teaching-practice(?:\/|$)/],
+    navigationSlots: ['admin.primary.afterDashboard', 'instructor.primary.afterDashboard'],
+    shouldLoad: (context) => context.capabilities.workspace_mode === 'ADMISSION_ONLY'
+      && context.capabilities.workspace_behavior === 'ADMISSION_ONLY'
+      && getProductCapability(context.capabilities, 'teaching_practice')?.enabled === true,
+    load: async () => {
+      const { registerTeachingPracticePlugin } = await import('./teaching_practice/register');
+      await registerTeachingPracticePlugin();
+    },
+  },
   {
     id: 'cbc',
     label: 'CBC',

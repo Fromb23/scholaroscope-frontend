@@ -250,6 +250,12 @@ export function resolveNavConfig({
   if (!user) return { primary: [] };
   if (user.is_superadmin) return { primary: [] };
   activeOperatingContext = activeOperatingContext ?? null;
+  if (capabilities?.workspace_mode === 'ADMISSION_ONLY') {
+    return {
+      primary: getPluginNavigationItems('admin.primary.afterDashboard', pluginNavigationContext)
+        .filter((item) => routeAllowedForContext(item.href, { capabilities, operatingContext: activeOperatingContext, orgType })),
+    };
+  }
 
   if (isSelfManagedTeachingWorkspace({ orgType, capabilities }) && capabilities?.can_teach) {
     return filterNavigationConfigForRouteAuthority(
