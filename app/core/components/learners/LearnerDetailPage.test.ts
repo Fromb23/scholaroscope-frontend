@@ -14,7 +14,9 @@ describe('LearnerDetailPage instructor-safe loading', () => {
     expect(pageSource).toContain('useStudent(studentId)');
     expect(pageSource).toContain("sectionState.attendance ? studentId : null");
     expect(pageSource).toContain('canGenerateSubjectReport && sectionState.reports');
-    expect(pageSource).toContain('canRecordAssessment && sectionState.assessment');
+    expect(pageSource).toContain('canRecordAssessment && (sectionState.assessment || assessmentRequested)');
+    expect(pageSource).toContain("reports: activeTab === 'assessments' || activeTab === 'overview'");
+    expect(pageSource).toContain("subjectParticipation: activeTab === 'subjects'");
   });
 
   it('does not call management cohort hooks for ordinary instructor rendering', () => {
