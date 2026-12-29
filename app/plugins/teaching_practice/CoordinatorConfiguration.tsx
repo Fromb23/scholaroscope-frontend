@@ -5,8 +5,9 @@ import SupervisionRoster from './SupervisionRoster';
 import { useAuth } from '@/app/context/AuthContext';
 import { tpConfigurationAPI, type TPInvitation, type TPLink, type TPPeriod } from './api';
 import { resolveErrorMessage, type ApiError } from '@/app/core/types/errors';
+import { Button } from '@/app/components/ui/Button';
 
-export default function CoordinatorConfiguration() {
+export default function CoordinatorConfiguration({ section }: { section?: 'periods' | 'lecturers' | 'settings' | 'supervision' }) {
   const { capabilities } = useAuth();
   const keys = capabilities.authorization?.permission_keys ?? [];
   const canProgramme = keys.includes('teaching_practice.programme.manage');
@@ -45,7 +46,7 @@ export default function CoordinatorConfiguration() {
 
   return <div className="space-y-6">
     {error && <p role="alert" className="text-red-600">{error}</p>}
-    {canProgramme && <section className="theme-card rounded-lg border p-6 space-y-4">
+    {canProgramme && (!section || section === 'periods') && <section className="theme-card rounded-lg border p-6 space-y-4">
       <h2 className="text-xl font-semibold">Teaching Practice periods</h2>
       <form className="grid gap-3 sm:grid-cols-2" onSubmit={(event) => { event.preventDefault(); void run(async () => {
         const period = await tpConfigurationAPI.createPeriod({ name, code, starts_on: startsOn, ends_on: endsOn });
@@ -55,7 +56,7 @@ export default function CoordinatorConfiguration() {
         <label className="grid gap-1 text-sm font-medium">Unique period code<input required value={code} onChange={(event) => setCode(event.target.value)} placeholder="Unique code" className="theme-input rounded border p-2" /></label>
         <label className="grid gap-1 text-sm font-medium">Period start date<input required type="date" value={startsOn} onChange={(event) => setStartsOn(event.target.value)} className="theme-input rounded border p-2" /></label>
         <label className="grid gap-1 text-sm font-medium">Period end date<input required type="date" value={endsOn} onChange={(event) => setEndsOn(event.target.value)} className="theme-input rounded border p-2" /></label>
-        <button disabled={busy} className="rounded bg-blue-700 px-4 py-2 text-white">Create period</button>
+        <Button disabled={busy}>Create period</Button>
       </form>
       {periods.map((period) => <div key={period.id} className="flex flex-wrap items-center gap-3 border-t pt-3">
         <span>{period.name} ({period.code}) · {period.status} · {period.starts_on} to {period.ends_on}</span>
@@ -75,14 +76,14 @@ export default function CoordinatorConfiguration() {
         </>}
       </div>)}
     </section>}
-    {keys.includes('teaching_practice.roster.view') && <SupervisionRoster periods={periods}/>}
-    {canInvite && <section className="theme-card rounded-lg border p-6 space-y-4">
+    {keys.includes('teaching_practice.roster.view') && (!section || section === 'supervision') && <SupervisionRoster periods={periods}/>}
+    {canInvite && (!section || section === 'lecturers') && <section className="theme-card rounded-lg border p-6 space-y-4">
       <h2 className="text-xl font-semibold">Lecturer invitations</h2>
       <form onSubmit={(event) => { event.preventDefault(); void run(async () => {
         await tpConfigurationAPI.invite(email); setInvites(await tpConfigurationAPI.invitations()); setEmail('');
       }); }} className="flex gap-2">
         <label className="grid gap-1 text-sm font-medium">Lecturer institutional email<input type="email" required value={email} onChange={(event) => setEmail(event.target.value)} className="theme-input rounded border p-2" placeholder="Institutional email" /></label>
-        <button disabled={busy} className="rounded bg-blue-700 px-4 py-2 text-white">Invite</button>
+        <Button disabled={busy}>Invite</Button>
       </form>
       {invites.map((invite) => <p key={invite.id}>{invite.email} · {invite.status} · expires {invite.expires_at}
         {invite.status === 'PENDING' && <button disabled={busy} className="ml-3 underline" onClick={() => void run(async () => {
@@ -90,7 +91,7 @@ export default function CoordinatorConfiguration() {
         })}>Revoke</button>}
       </p>)}
     </section>}
-    {canLink && <section className="theme-card rounded-lg border p-6 space-y-4">
+    {canLink && (!section || section === 'settings') && <section className="theme-card rounded-lg border p-6 space-y-4">
       <h2 className="text-xl font-semibold">Student enrollment links</h2>
       <form onSubmit={(event) => { event.preventDefault(); void run(async () => {
         const issued = await tpConfigurationAPI.issueLink(Number(periodId), days);
@@ -101,7 +102,7 @@ export default function CoordinatorConfiguration() {
           {periods.filter((period) => period.status === 'OPEN').map((period) => <option key={period.id} value={period.id}>{period.name}</option>)}
         </select></label>
         <label className="grid gap-1 text-sm font-medium">Validity in days<input type="number" min={1} max={30} value={days} onChange={(event) => setDays(Number(event.target.value))} className="theme-input w-24 rounded border p-2" /></label>
-        <button disabled={busy} className="rounded bg-blue-700 px-4 py-2 text-white">Generate link</button>
+        <Button disabled={busy}>Generate link</Button>
       </form>
       {issuedUrl && <div><p>Copy this link now. It cannot be retrieved later.</p><button onClick={() => void navigator.clipboard.writeText(issuedUrl)} className="underline">Copy link</button></div>}
       {links.map((link) => <p key={link.id}>Link {link.id} · Period {link.period_id} · expires {link.expires_at} · {link.revoked_at ? 'Revoked' : 'Active'}
