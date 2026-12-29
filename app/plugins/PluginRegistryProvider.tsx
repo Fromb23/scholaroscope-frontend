@@ -47,6 +47,10 @@ function activePluginKeys(plugins: ReturnType<typeof usePlugins>['plugins']): st
     .map((plugin) => plugin.key);
 }
 
+function samePluginIds(left: PluginId[], right: PluginId[]): boolean {
+  return left.length === right.length && left.every((id, index) => id === right[index]);
+}
+
 export function PluginRegistryProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { activeOrg, capabilities, loading: authLoading, user } = useAuth();
@@ -89,14 +93,24 @@ export function PluginRegistryProvider({ children }: { children: ReactNode }) {
     () => getRequiredPluginIdsForPath(pathname),
     [pathname],
   );
+  const routeRequiredPluginIdsKey = routeRequiredPluginIds.join('|');
 
   useEffect(() => {
     let cancelled = false;
-    const entriesToLoad = selectedEntries.filter((entry) => !isPluginLoaded(entry.id));
+    const entriesToLoad = selectedPluginIdsKey
+      ? selectedPluginIdsKey.split('|').map((id) => pluginManifestById[id as PluginId])
+        .filter((entry) => !isPluginLoaded(entry.id))
+      : [];
 
-    setLoadedPluginIds(getLoadedPluginIds());
-    setLoadingPluginIds(entriesToLoad.map((entry) => entry.id));
-    setError(null);
+    setLoadedPluginIds((previous) => {
+      const current = getLoadedPluginIds();
+      return samePluginIds(previous, current) ? previous : current;
+    });
+    setLoadingPluginIds((previous) => {
+      const current = entriesToLoad.map((entry) => entry.id);
+      return samePluginIds(previous, current) ? previous : current;
+    });
+    setError((previous) => previous === null ? previous : null);
 
     if (entriesToLoad.length === 0) {
       return () => {
@@ -107,20 +121,25 @@ export function PluginRegistryProvider({ children }: { children: ReactNode }) {
     void Promise.allSettled(entriesToLoad.map((entry) => loadPlugin(entry)))
       .then((results) => {
         if (cancelled) return;
-        setLoadedPluginIds(getLoadedPluginIds());
-        setLoadingPluginIds([]);
+        setLoadedPluginIds((previous) => {
+          const current = getLoadedPluginIds();
+          return samePluginIds(previous, current) ? previous : current;
+        });
+        setLoadingPluginIds((previous) => previous.length === 0 ? previous : []);
         const failed = results.flatMap((result, index) => result.status === 'rejected'
           ? [result.reason instanceof PluginLoadError
             ? result.reason
             : new PluginLoadError(entriesToLoad[index], result.reason)]
           : []);
-        setError(failed.find((failure) => routeRequiredPluginIds.includes(failure.pluginId)) ?? failed[0] ?? null);
+        const failure = failed.find((item) => routeRequiredPluginIdsKey.split('|').includes(item.pluginId)) ?? failed[0] ?? null;
+        setError((previous) => previous?.pluginId === failure?.pluginId
+          && previous?.cause === failure?.cause ? previous : failure);
       });
 
     return () => {
       cancelled = true;
     };
-  }, [loadContext, routeRequiredPluginIds, selectedEntries, selectedPluginIdsKey]);
+  }, [routeRequiredPluginIdsKey, selectedPluginIdsKey]);
 
   const pendingRoutePluginIds = routeRequiredPluginIds.filter((pluginId) => !loadedPluginIds.includes(pluginId));
   const value = useMemo<PluginRegistryStatus>(() => ({
