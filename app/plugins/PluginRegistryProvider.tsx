@@ -12,6 +12,7 @@ import { usePathname } from 'next/navigation';
 import { AlertTriangle } from 'lucide-react';
 
 import { useAuth } from '@/app/context/AuthContext';
+import { isPluginWorkspaceMode } from './manifest';
 import { useCurricula } from '@/app/core/hooks/useAcademic';
 import { usePlugins } from '@/app/core/hooks/usePlugins';
 import { PermissionResolvingState } from '@/app/components/ui/loading';
@@ -50,8 +51,8 @@ export function PluginRegistryProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { activeOrg, capabilities, loading: authLoading, user } = useAuth();
   const canLoadPlugins = Boolean(user) && !authLoading && Boolean(activeOrg);
-  const { plugins } = usePlugins({ enabled: canLoadPlugins && capabilities.workspace_mode !== 'ADMISSION_ONLY' });
-  const { curricula } = useCurricula({ enabled: canLoadPlugins && capabilities.workspace_mode !== 'ADMISSION_ONLY' });
+  const { plugins } = usePlugins({ enabled: canLoadPlugins && !isPluginWorkspaceMode(capabilities.workspace_mode) });
+  const { curricula } = useCurricula({ enabled: canLoadPlugins && !isPluginWorkspaceMode(capabilities.workspace_mode) });
   const [loadedPluginIds, setLoadedPluginIds] = useState<PluginId[]>(() => getLoadedPluginIds());
   const [loadingPluginIds, setLoadingPluginIds] = useState<PluginId[]>([]);
   const [error, setError] = useState<PluginLoadError | null>(null);

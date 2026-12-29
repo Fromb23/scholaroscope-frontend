@@ -1,7 +1,7 @@
 import { CalendarDays, ClipboardCheck, GraduationCap, Home, MapPin, Settings, Users } from 'lucide-react';
 import { registerPluginNavigationEntry } from '@/app/core/registry/pluginNavigation';
 
-for (const slot of ['admin.primary.afterDashboard', 'instructor.primary.afterDashboard'] as const) {
+for (const slot of ['workspace.primary'] as const) {
   registerPluginNavigationEntry({
     key: `teaching-practice-${slot}`,
     slot,

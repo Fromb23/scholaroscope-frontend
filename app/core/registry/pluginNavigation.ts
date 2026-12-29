@@ -13,6 +13,7 @@ export interface NavItem {
 }
 
 type PluginNavigationSlot =
+    | 'workspace.primary'
     | 'admin.primary.afterDashboard'
     | 'admin.primary.afterAssessments'
     | 'admin.secondary.beforeSettings'

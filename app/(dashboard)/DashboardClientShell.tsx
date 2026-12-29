@@ -49,6 +49,7 @@ import { redirectToLogin } from '@/app/core/auth/navigation';
 import { redirectToPlatformConsole } from '@/app/core/auth/platformRedirect';
 import { OfflineRetryState } from '@/app/offline/OfflineRetryState';
 import { WorkspaceGenerationBoundary } from '@/app/core/runtime/workspaceGeneration';
+import { isPluginWorkspaceMode } from '@/app/extensions/pluginManifest';
 
 const GUIDE_ENABLED = process.env.NEXT_PUBLIC_ENABLE_GUIDE === 'true';
 
@@ -78,15 +79,15 @@ function DashboardContent({
   onDismissNotice: () => void;
 }) {
   const { user, activeOrg, activeOperatingContext, capabilities } = useAuth();
-  const { plugins, hasPlugin } = usePlugins({ enabled: capabilities.workspace_mode !== 'ADMISSION_ONLY' });
-  const { curricula } = useCurricula({ enabled: capabilities.workspace_mode !== 'ADMISSION_ONLY' });
+  const { plugins, hasPlugin } = usePlugins({ enabled: !isPluginWorkspaceMode(capabilities.workspace_mode) });
+  const { curricula } = useCurricula({ enabled: !isPluginWorkspaceMode(capabilities.workspace_mode) });
   const academicSetupQuery = useAcademicSetupStatus({
-    enabled: capabilities.workspace_mode !== 'ADMISSION_ONLY' && capabilities.can_manage_academic_setup && Boolean(activeOrg),
+    enabled: !isPluginWorkspaceMode(capabilities.workspace_mode) && capabilities.can_manage_academic_setup && Boolean(activeOrg),
   });
   const academicTodayModeQuery = useAcademicTodayMode({
-    enabled: capabilities.workspace_mode !== 'ADMISSION_ONLY' && activeOperatingContext === 'MY_TEACHING' && Boolean(activeOrg),
+    enabled: !isPluginWorkspaceMode(capabilities.workspace_mode) && activeOperatingContext === 'MY_TEACHING' && Boolean(activeOrg),
   });
-  const instructorAccess = useInstructorCohortAccess({ enabled: capabilities.workspace_mode !== 'ADMISSION_ONLY' });
+  const instructorAccess = useInstructorCohortAccess({ enabled: !isPluginWorkspaceMode(capabilities.workspace_mode) });
   const badges = useNavBadges();
   const pathname = usePathname();
   const isPrincipalConversationWorkspace = activeOperatingContext === 'INSTITUTION_OVERSIGHT'
@@ -191,7 +192,7 @@ function DashboardLayoutContent({ children }: { children: ReactNode }) {
     : null;
   const academicSetupQuery = useAcademicSetupStatus({
     enabled: (
-      capabilities.workspace_mode !== 'ADMISSION_ONLY'
+      !isPluginWorkspaceMode(capabilities.workspace_mode)
       && capabilities.can_manage_academic_setup
       && Boolean(activeOrg)
       && !user?.is_superadmin
@@ -211,14 +212,14 @@ function DashboardLayoutContent({ children }: { children: ReactNode }) {
     && Boolean(user)
     && !user?.is_superadmin
     && !isLegacyWorkspaceCreationRedirectRoute
-    && (!activeOrg || (availableOperatingContexts.length === 0 && capabilities.workspace_mode !== 'ADMISSION_ONLY'))
+    && (!activeOrg || (availableOperatingContexts.length === 0 && !isPluginWorkspaceMode(capabilities.workspace_mode)))
   );
   const routeDenied = (
     !loading
     && Boolean(user)
     && !user?.is_superadmin
     && Boolean(activeOrg)
-    && (availableOperatingContexts.length > 0 || capabilities.workspace_mode === 'ADMISSION_ONLY')
+    && (availableOperatingContexts.length > 0 || isPluginWorkspaceMode(capabilities.workspace_mode))
     && !pluginRegistry.isRoutePluginLoading
     && !routePluginError
     && !routeAllowedForContext(currentPath, {
@@ -329,8 +330,8 @@ function DashboardLayoutContent({ children }: { children: ReactNode }) {
   ]);
 
   useEffect(() => {
-    if (!routeDenied || (!activeOperatingContext && capabilities.workspace_mode !== 'ADMISSION_ONLY')) return;
-    const fallback = capabilities.workspace_mode === 'ADMISSION_ONLY'
+    if (!routeDenied || (!activeOperatingContext && !isPluginWorkspaceMode(capabilities.workspace_mode))) return;
+    const fallback = isPluginWorkspaceMode(capabilities.workspace_mode)
       ? resolveWorkspaceHomeRoute(capabilities, activeOperatingContext)
       : getUnauthorizedRouteFallback(activeOperatingContext, currentPath);
     if (fallback && fallback !== pathname) {

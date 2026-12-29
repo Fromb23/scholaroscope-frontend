@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { selectPluginManifestEntries } from '@/app/plugins/manifest';
 import { routeAllowedForContext } from '@/app/utils/routeAccess';
+import './routeAccess';
 import type { WorkspaceCapabilities } from '@/app/core/types/auth';
 
 const capabilities = {

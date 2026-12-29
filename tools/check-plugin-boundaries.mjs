@@ -53,6 +53,11 @@ function isAllowedPluginInfrastructure(specifier) {
   return allowedPluginInfrastructureImports.has(specifier);
 }
 
+function isManifestPluginEntry(relativePath, specifier) {
+  return relativePath === 'app/extensions/pluginManifest.ts'
+    && /^\.\.\/plugins\/[a-z_]+\/register$/.test(specifier);
+}
+
 function resolvesToPluginPath(filePath, specifier) {
   if (specifier.startsWith('@/app/plugins/')) return true;
   if (!specifier.startsWith('.')) return false;
@@ -85,7 +90,7 @@ function findBoundaryViolations() {
       const source = readFileSync(filePath, 'utf8');
       return extractImports(source)
         .filter((specifier) => resolvesToPluginPath(filePath, specifier))
-        .filter((specifier) => !isAllowedPluginInfrastructure(specifier))
+        .filter((specifier) => !isAllowedPluginInfrastructure(specifier) && !isManifestPluginEntry(relativePath, specifier))
         .map((specifier) => ({
           file: relativePath,
           import: specifier,
