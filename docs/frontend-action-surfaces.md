@@ -47,6 +47,13 @@ On mobile, `ResponsiveActionSheet` renders as a bottom sheet with:
 On desktop, the same component renders as a centered modal by default, or as a panel with `desktopMode="panel"`.
 `ActionMenu` keeps its desktop dropdown behavior and renders the same actions in a mobile `ResponsiveActionSheet`.
 
+The learner profile groups authorized lifecycle actions in `ActionMenu` and keeps
+permanent deletion behind the existing eligibility review modal. Profile tabs
+retain `section` deep links and use the selected tab to enable detailed
+attendance, report, assessment and subject requests. The header assessment
+action can request open assessments from any tab; the learner detail projection
+continues to govern which personal fields are rendered.
+
 ## Current Examples
 
 - `/reports/compute`: `ComputeReportsSheet` owns queued, SSE progress, polling fallback, blocked, error, and success states for official report computation.

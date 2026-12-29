@@ -5,8 +5,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { useParams, useRouter, useSearchParams, type ReadonlyURLSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import {
-    ArrowLeft, Edit, Mail, Phone,
-    ChevronDown, ChevronRight, ClipboardList, FileBarChart, FileText, GraduationCap,
+    ArrowLeft, Edit,
+    ClipboardList, FileBarChart, FileText, GraduationCap,
     Archive, ArrowRightLeft, Trash2, UserPlus, UserMinus, Users, BookOpen,
 } from 'lucide-react';
 import { useStudent } from '@/app/core/hooks/useStudents';
@@ -86,6 +86,13 @@ type LearnerSectionKey =
     | 'cbc'
     | 'history';
 
+type ProfileTab = 'overview' | 'subjects' | 'assessments' | 'history';
+const SECTION_TAB: Record<LearnerSectionKey, ProfileTab> = {
+    reports: 'assessments', enrollments: 'history', contact: 'overview',
+    subjectParticipation: 'subjects', attendance: 'assessments',
+    assessment: 'assessments', cbc: 'subjects', history: 'history',
+};
+
 const DEFAULT_SECTION_STATE: Record<LearnerSectionKey, boolean> = {
     reports: false,
     enrollments: false,
@@ -130,47 +137,21 @@ function LearnerSectionCard({
     sectionId,
     title,
     summary,
-    open,
     badge,
-    onToggle,
     children,
 }: {
     sectionId: string;
     title: string;
     summary: string;
-    open: boolean;
     badge?: ReactNode;
-    onToggle: () => void;
     children: ReactNode;
 }) {
     return (
         <div id={sectionId} className="scroll-mt-24">
-            <Card className="overflow-hidden p-0">
-                <button
-                    type="button"
-                    onClick={onToggle}
-                    className="theme-focus-ring flex w-full items-start gap-3 px-5 py-4 text-left transition-colors theme-hover-surface"
-                >
-                    <div className="theme-surface-elevated mt-0.5 shrink-0 rounded-lg border p-1.5 theme-border">
-                        {open ? (
-                            <ChevronDown className="h-4 w-4 text-blue-600" />
-                        ) : (
-                            <ChevronRight className="h-4 w-4 theme-subtle" />
-                        )}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                            <h2 className="text-base font-semibold theme-text sm:text-lg">{title}</h2>
-                            {badge}
-                        </div>
-                        <p className="mt-1 text-sm theme-muted">{summary}</p>
-                    </div>
-                </button>
-                {open ? (
-                    <div className="border-t px-5 py-5 theme-border">
-                        {children}
-                    </div>
-                ) : null}
+            <Card className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2"><h2 className="text-base font-semibold theme-text">{title}</h2>{badge}</div>
+                <p className="mt-1 mb-4 text-sm theme-muted">{summary}</p>
+                {children}
             </Card>
         </div>
     );
@@ -208,11 +189,19 @@ export default function LearnerDetailPage() {
     const [enrollOpen, setEnrollOpen] = useState(false);
     const [deleteOpen, setDeleteOpen] = useState(false);
     const [assessmentPickerOpen, setAssessmentPickerOpen] = useState(false);
-    const [sectionState, setSectionState] = useState<Record<LearnerSectionKey, boolean>>(DEFAULT_SECTION_STATE);
-    const sectionStorageKey = useMemo(
-        () => `learner-profile-sections:${studentId}`,
-        [studentId],
-    );
+    const requestedSection = parseLearnerSection(searchParams.get('section'));
+    const tabParam = searchParams.get('tab');
+    const activeTab: ProfileTab = requestedSection ? SECTION_TAB[requestedSection]
+        : tabParam === 'subjects' || tabParam === 'assessments' || tabParam === 'history' ? tabParam : 'overview';
+    const sectionState = useMemo(() => ({
+        reports: activeTab === 'assessments' || activeTab === 'overview',
+        enrollments: activeTab === 'history', contact: activeTab === 'overview',
+        subjectParticipation: activeTab === 'subjects', attendance: activeTab === 'assessments' || activeTab === 'overview',
+        assessment: activeTab === 'assessments', cbc: activeTab === 'subjects', history: activeTab === 'history',
+    }), [activeTab]);
+    const [assessmentRequested, setAssessmentRequested] = useState(false);
+    const [assessmentRequestStarted, setAssessmentRequestStarted] = useState(false);
+    const [assessmentChecked, setAssessmentChecked] = useState(false);
     const scrollStorageKey = useMemo(
         () => `learner-profile-scroll:${studentId}`,
         [studentId],
@@ -254,7 +243,7 @@ export default function LearnerDetailPage() {
         assessments: openAssessments,
         loading: openAssessmentsLoading,
         error: openAssessmentsError,
-    } = useOpenAssessmentsForStudent(studentId, { enabled: canRecordAssessment && sectionState.assessment });
+    } = useOpenAssessmentsForStudent(studentId, { enabled: canRecordAssessment && (sectionState.assessment || assessmentRequested) });
 
     const availableCohorts = useMemo(() => {
         if (!cohorts || !managementStudent) return [];
@@ -330,7 +319,6 @@ export default function LearnerDetailPage() {
         () => buildLearnerDetailHref(studentId, searchParams, 'reports'),
         [searchParams, studentId],
     );
-    const requestedSection = parseLearnerSection(searchParams.get('section'));
     const learnerReturnTo = useMemo(
         () => buildLearnerDetailHref(studentId, searchParams),
         [searchParams, studentId],
@@ -365,26 +353,6 @@ export default function LearnerDetailPage() {
     const hasReportActions = canGenerateSubjectReport && reportableSubjectScopes.length > 0;
     const showMobileReportBar = hasReportActions;
 
-    const primaryHeaderAction = useMemo(() => {
-        if (hasReportActions) {
-            return {
-                label: 'Open Report',
-                href: defaultSubjectReportHref,
-                mobileClassName: 'hidden md:inline-flex',
-            };
-        }
-
-        if (canEdit) {
-            return {
-                label: 'Edit',
-                href: `/learners/${studentId}/edit`,
-                mobileClassName: '',
-            };
-        }
-
-        return null;
-    }, [canEdit, defaultSubjectReportHref, hasReportActions, studentId]);
-
     const openAssessmentCount = openAssessments.length;
     const hasOpenAssessments = openAssessmentCount > 0;
     const recordAssessmentSummary = !canRecordAssessment
@@ -399,18 +367,25 @@ export default function LearnerDetailPage() {
                         : `Choose from ${openAssessmentCount} open assessments for this learner.`
                     : 'No open assessments are available for this learner.';
 
-    const toggleSection = useCallback((section: LearnerSectionKey) => {
-        setSectionState((current) => ({
-            ...current,
-            [section]: !current[section],
-        }));
-    }, []);
+    const selectTab = useCallback((tab: ProfileTab) => {
+        const next = new URLSearchParams(searchParams.toString());
+        next.delete('section');
+        if (tab === 'overview') next.delete('tab'); else next.set('tab', tab);
+        router.push(`/learners/${studentId}${next.size ? `?${next}` : ''}`);
+    }, [router, searchParams, studentId]);
 
     const navigateToAssessmentScoreEntry = useCallback((assessmentId: number) => {
         router.push(`/assessments/${assessmentId}?student=${studentId}&focus=score-entry`);
     }, [router, studentId]);
 
     const handleRecordAssessment = useCallback(() => {
+        if (assessmentChecked && !hasOpenAssessments) return;
+        if (!sectionState.assessment && !assessmentChecked) {
+            setAssessmentRequestStarted(false);
+            setAssessmentRequested(true);
+            return;
+        }
+        setAssessmentRequested(true);
         if (openAssessmentsLoading || !hasOpenAssessments) {
             return;
         }
@@ -427,30 +402,22 @@ export default function LearnerDetailPage() {
         openAssessmentCount,
         openAssessments,
         openAssessmentsLoading,
+        assessmentChecked,
+        sectionState.assessment,
     ]);
 
     useEffect(() => {
-        const stored = window.sessionStorage.getItem(sectionStorageKey);
-        if (!stored) {
-            setSectionState(DEFAULT_SECTION_STATE);
-            return;
-        }
-
-        try {
-            const parsed = JSON.parse(stored) as Partial<Record<LearnerSectionKey, boolean>>;
-            setSectionState({
-                ...DEFAULT_SECTION_STATE,
-                ...parsed,
-            });
-        } catch {
-            window.sessionStorage.removeItem(sectionStorageKey);
-            setSectionState(DEFAULT_SECTION_STATE);
-        }
-    }, [sectionStorageKey]);
+        if (assessmentRequested && openAssessmentsLoading) setAssessmentRequestStarted(true);
+    }, [assessmentRequested, openAssessmentsLoading]);
 
     useEffect(() => {
-        window.sessionStorage.setItem(sectionStorageKey, JSON.stringify(sectionState));
-    }, [sectionState, sectionStorageKey]);
+        if (!assessmentRequested || !assessmentRequestStarted || openAssessmentsLoading) return;
+        setAssessmentChecked(true);
+        if (openAssessmentsError) { setAssessmentRequested(false); return; }
+        if (openAssessments.length === 1) navigateToAssessmentScoreEntry(openAssessments[0].id);
+        else if (openAssessments.length > 1) setAssessmentPickerOpen(true);
+        setAssessmentRequested(false);
+    }, [assessmentRequested, assessmentRequestStarted, openAssessments, openAssessmentsError, openAssessmentsLoading, navigateToAssessmentScoreEntry]);
 
     useEffect(() => {
         const scrollRoot = document.getElementById('dashboard-scroll-root');
@@ -502,11 +469,6 @@ export default function LearnerDetailPage() {
         if (!requestedSection) {
             return;
         }
-
-        setSectionState((current) => ({
-            ...current,
-            [requestedSection]: true,
-        }));
 
         const timer = window.setTimeout(() => {
             document.getElementById(`learner-section-${requestedSection}`)?.scrollIntoView({
@@ -581,6 +543,7 @@ export default function LearnerDetailPage() {
 
     const historyColumns: Column<StudentCohortEnrollment>[] = [
         { key: 'cohort_name', header: 'Cohort', sortable: true },
+        { key: 'academic_year', header: 'Academic Year', render: row => row.academic_year ?? '-' },
         { key: 'enrollment_type_display', header: 'Type', sortable: true },
         {
             key: 'enrolled_date', header: 'Enrolled', sortable: true,
@@ -599,17 +562,8 @@ export default function LearnerDetailPage() {
                 </Badge>
             ) : <Badge variant="default">Inactive</Badge>,
         },
+        { key: 'is_active', header: 'Status', render: () => <Badge variant="default">Ended</Badge> },
     ];
-    const currentActionTitle = hasReportActions
-        ? 'Current action: open learner reporting'
-        : canEdit
-            ? 'Current action: update the learner profile'
-            : 'Current action: review learner status';
-    const currentActionDescription = hasReportActions
-        ? 'Open the learner report to review current subject performance and reporting access for this learner.'
-        : canEdit
-            ? 'Update learner details, enrollment status, or cohort placement from one place.'
-            : 'Review the learner summary, current cohort placement, and participation details.';
     const reportsSummary = reportScopesLoading
         ? 'Loading report scopes'
         : hasReportActions
@@ -620,9 +574,6 @@ export default function LearnerDetailPage() {
     const enrollmentsSummary = activeEnrollments.length > 0
         ? `${activeEnrollments.length} active cohort enrollment${activeEnrollments.length === 1 ? '' : 's'}`
         : 'No active cohort enrollments';
-    const contactSummary = managementStudent?.primary_cohort_name
-        ? `${managementStudent.primary_cohort_name} · ${managementStudent.primary_curriculum ?? 'Curriculum not set'}`
-        : 'No primary cohort assigned';
     const subjectParticipationSummary = currentCohortName
         ? `${currentSubjectIds.size} enrolled cohort subject${currentSubjectIds.size === 1 ? '' : 's'} in ${currentCohortName}`
         : 'Assign this learner to a cohort before managing subject participation.';
@@ -666,13 +617,14 @@ export default function LearnerDetailPage() {
             },
         ]
         : [];
-    const headerMenuItems = [
+    const lifecycleMenuItems = [
         ...cohortLifecycleItems,
-        ...(canEdit && !hasReportActions ? [] : canEdit ? [{
-            label: 'Edit',
-            href: `/learners/${studentId}/edit`,
-            icon: <Edit className="h-4 w-4" />,
-        }] : []),
+        ...(canUseDangerZone && student?.status === 'ACTIVE' ? [
+            { label: 'Withdraw Learner', onSelect: () => { void withdraw(); }, icon: <UserMinus className="h-4 w-4" />, destructive: true },
+            { label: 'Graduate Learner', onSelect: () => { void graduate(); }, icon: <GraduationCap className="h-4 w-4" /> },
+        ] : []),
+        ...(canUseDangerZone && student?.status !== 'ARCHIVED' ? [{ label: 'Archive Learner', onSelect: () => { void archiveStudent(); }, icon: <Archive className="h-4 w-4" />, destructive: true }] : []),
+        ...(canUseDangerZone ? [{ label: 'Review Permanent Delete', onSelect: () => setDeleteOpen(true), icon: <Trash2 className="h-4 w-4" />, destructive: true }] : []),
     ];
     const mobileMoreMenuItems = [
         ...(canViewPortfolio ? [{
@@ -695,7 +647,6 @@ export default function LearnerDetailPage() {
             href: `/learners/${studentId}/edit`,
             icon: <Edit className="h-4 w-4" />,
         }] : []),
-        ...cohortLifecycleItems,
     ];
 
     if (loading) return <LoadingSpinner message="Loading student..." />;
@@ -710,109 +661,66 @@ export default function LearnerDetailPage() {
 
     return (
         <div className={`space-y-6 ${showMobileReportBar ? 'pb-28 md:pb-0' : ''}`}>
-            <div className="flex items-start justify-between gap-3">
-                <Link href={backHref}>
-                    <Button variant="ghost" size="sm">
-                        <ArrowLeft className="mr-2 h-4 w-4" />{backTarget.label}
-                    </Button>
-                </Link>
-                <div className="flex shrink-0 items-center gap-2">
-                    {primaryHeaderAction ? (
-                        <Link href={primaryHeaderAction.href} className={primaryHeaderAction.mobileClassName}>
-                            <Button>
-                                {hasReportActions ? (
-                                    <FileBarChart className="mr-2 h-4 w-4" />
-                                ) : (
-                                    <Edit className="mr-2 h-4 w-4" />
-                                )}
-                                {primaryHeaderAction.label}
-                            </Button>
-                        </Link>
-                    ) : null}
-                    {canRecordAssessment ? (
-                        <Button
-                            variant="secondary"
-                            onClick={handleRecordAssessment}
-                            disabled={openAssessmentsLoading || !hasOpenAssessments || Boolean(openAssessmentsError)}
-                        >
-                            <ClipboardList className="h-4 w-4" />
-                            {openAssessmentsLoading ? 'Loading…' : 'Record Assessment'}
-                        </Button>
-                    ) : null}
-                    <ActionMenu hideLabelOnMobile items={headerMenuItems} />
+            <Link href={backHref} className="inline-flex"><Button variant="ghost" size="sm"><ArrowLeft className="mr-2 h-4 w-4" />{backTarget.label}</Button></Link>
+            {actionError && <ErrorBanner message={actionError} onDismiss={() => setActionError(null)} />}
+            <Card className="min-w-0">
+                <LearnerIdentityHeader
+                    name={student.full_name}
+                    admissionNumber={student.admission_number}
+                    cohortName={currentCohortName ?? managementStudent?.primary_cohort_name}
+                    workspaceName={activeOrg?.name ?? null}
+                    badge={<>
+                        <Badge variant={STATUS_VARIANTS[student.status] ?? 'default'}>{student.status_display || student.status}</Badge>
+                        {managementStudent?.gender ? <Badge variant="info">{managementStudent.gender}</Badge> : null}
+                        {managementStudent?.primary_curriculum ? <Badge variant="info">{managementStudent.primary_curriculum}</Badge> : null}
+                    </>}
+                    actions={<>
+                        {canEdit ? <Link href={`/learners/${studentId}/edit`}><Button><Edit className="h-4 w-4" />Edit Profile</Button></Link> : null}
+                        {canRecordAssessment ? <Button variant="secondary" onClick={handleRecordAssessment} disabled={assessmentRequested || (sectionState.assessment && (openAssessmentsLoading || !hasOpenAssessments || Boolean(openAssessmentsError)))} title={sectionState.assessment && !hasOpenAssessments ? recordAssessmentSummary ?? undefined : undefined}><ClipboardList className="h-4 w-4" />{assessmentRequested ? 'Loading' : 'Record Assessment'}</Button> : null}
+                        {lifecycleMenuItems.length ? <ActionMenu buttonLabel="Lifecycle & Actions" items={lifecycleMenuItems} /> : null}
+                    </>}
+                />
+                <div className="mt-5 grid grid-cols-2 gap-3 border-t pt-4 text-sm theme-border sm:grid-cols-4">
+                    {[
+                        { label: 'Admission Number', value: student.admission_number },
+                        { label: 'Primary Cohort', value: currentCohortName ?? managementStudent?.primary_cohort_name ?? 'Not assigned' },
+                        { label: 'Enrollment Date', value: managementStudent?.enrollment_date ? new Date(managementStudent.enrollment_date).toLocaleDateString() : 'Not available' },
+                        ...(managementStudent ? [{ label: 'Date of Birth / Age', value: managementStudent.date_of_birth ? `${new Date(managementStudent.date_of_birth).toLocaleDateString()} / ${calculateAge(managementStudent.date_of_birth)}` : 'Not recorded' }] : []),
+                    ].map(item => <div key={item.label} className="min-w-0"><p className="theme-muted">{item.label}</p><p className="font-semibold theme-text break-words">{item.value}</p></div>)}
                 </div>
+            </Card>
+            <div role="tablist" aria-label="Learner profile sections" className="flex max-w-full gap-1 overflow-x-auto border-b theme-border">
+                {([['overview', 'Overview'], ['subjects', 'Subjects & Curriculum'], ['assessments', 'Assessments & Reports'], ['history', 'Enrollment History']] as const).map(([key, label]) => (
+                    <button key={key} type="button" role="tab" aria-selected={activeTab === key} onClick={() => selectTab(key)} className={`theme-focus-ring shrink-0 border-b-2 px-3 py-3 text-sm font-medium ${activeTab === key ? 'border-[color:var(--color-primary)] theme-text' : 'border-transparent theme-muted'}`}>{label}</button>
+                ))}
             </div>
-
-            {actionError && (
-                <ErrorBanner message={actionError} onDismiss={() => setActionError(null)} />
-            )}
-
-            <Card>
-                <div className="space-y-4 p-1">
-                    <LearnerIdentityHeader
-                        name={student.full_name}
-                        admissionNumber={student.admission_number}
-                        cohortName={currentCohortName}
-                        workspaceName={activeOrg?.name ?? null}
-                        badge={(
-                            <>
-                                <Badge variant={STATUS_VARIANTS[student.status] ?? 'default'}>
-                                    {student.status}
-                                </Badge>
-                                {managementStudent?.gender ? (
-                                    <Badge variant={managementStudent.gender.toUpperCase().startsWith('F') ? 'warning' : 'info'}>
-                                        {managementStudent.gender}
-                                    </Badge>
-                                ) : null}
-                                {managementStudent && managementStudent.cohort_count > 1 ? (
-                                    <Badge variant="info">{managementStudent.cohort_count} Cohorts</Badge>
-                                ) : null}
-                            </>
-                        )}
-                    />
-                    <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-                        {[
-                            { label: 'Admission Number', value: student.admission_number },
-                            ...(managementStudent ? [
-                                { label: 'Date of Birth', value: managementStudent.date_of_birth ? new Date(managementStudent.date_of_birth).toLocaleDateString() : 'N/A' },
-                                { label: 'Enrollment Date', value: new Date(managementStudent.enrollment_date).toLocaleDateString() },
-                                { label: 'Age', value: calculateAge(managementStudent.date_of_birth) },
-                            ] : [
-                                { label: 'Authorized subjects', value: String(student.current_subjects.length) },
-                            ]),
-                        ].map(item => (
-                            <div key={item.label}>
-                                <p className="text-sm text-gray-600">{item.label}</p>
-                                <p className="font-semibold text-gray-900">{item.value}</p>
-                            </div>
-                        ))}
-                    </div>
+            {activeTab === 'overview' ? <div className="grid gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+                <div className="min-w-0 space-y-4">
+                    <Card><div className="flex items-center justify-between gap-3"><h2 className="font-semibold theme-text">Cohort Subject Participation</h2><Badge variant="info">{student.current_subjects.length}</Badge></div>
+                        <p className="mt-1 mb-4 text-sm theme-muted">{currentCohortName ?? 'Current subjects'}</p>
+                        {student.current_subjects.length ? <div className="space-y-2">{student.current_subjects.map(subject => <div key={subject.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm theme-border theme-surface-muted"><span className="font-medium theme-text">{subject.name}</span><span className="flex gap-1">{(subject.is_compulsory || subject.subject_category === 'CORE' || subject.locked) && <Badge variant="info" size="sm">Required</Badge>}<Badge variant="success" size="sm">Participating</Badge></span></div>)}</div> : <p className="text-sm theme-muted">No current subject participation.</p>}
+                        <button type="button" onClick={() => selectTab('subjects')} className="mt-4 block ml-auto text-sm font-medium theme-text">View all subjects</button>
+                    </Card>
+                    <Card><h2 className="font-semibold theme-text">Competency Progress & Assessment</h2>
+                        {hasCbcExtensions ? <button type="button" onClick={() => selectTab('subjects')} className="mt-3 text-sm theme-text">View curriculum insights</button> : null}
+                        <p className="mt-3 text-sm theme-muted">{assessmentSummary}</p>
+                        {canRecordAssessment ? <Button size="sm" variant="secondary" onClick={handleRecordAssessment} disabled={assessmentRequested || (sectionState.assessment && !hasOpenAssessments)}><ClipboardList className="h-4 w-4" />Record Assessment</Button> : null}
+                        {assessmentChecked && !hasOpenAssessments ? <p className="mt-2 text-sm theme-muted">{openAssessmentsError ?? 'No eligible open assessments are available.'}</p> : null}
+                        {student.attendance_summary ? <p className="mt-3 text-sm theme-muted">Attendance: {student.attendance_summary.percentage.toFixed(1)}% across {student.attendance_summary.total} sessions</p> : null}
+                    </Card>
                 </div>
-            </Card>
-
-            <Card>
-                <div className="space-y-2">
-                    <h2 className="text-lg font-semibold text-gray-900">{currentActionTitle}</h2>
-                    <p className="text-sm text-gray-600">{currentActionDescription}</p>
-                    {canRecordAssessment && recordAssessmentSummary ? (
-                        <div className="border-t border-gray-200 pt-4">
-                            <div className="flex items-start gap-3">
-                                <div className="rounded-lg border border-blue-100 bg-blue-50 p-2 text-blue-600">
-                                    <ClipboardList className="h-4 w-4" />
-                                </div>
-                                <div className="space-y-1">
-                                    <p className="text-sm font-medium text-gray-900">Assessment scoring</p>
-                                    <p className={`text-sm ${openAssessmentsError ? 'text-red-600' : 'text-gray-600'}`}>
-                                        {recordAssessmentSummary}
-                                    </p>
-                                </div>
-                            </div>
-                        </div>
-                    ) : null}
+                <div className="min-w-0 space-y-4">
+                    {managementStudent ? <Card id="learner-section-contact"><h2 className="mb-4 font-semibold theme-text">Contact & Primary Cohort</h2><dl className="space-y-3 text-sm">{[
+                        ['Primary Cohort', managementStudent.primary_cohort_name ?? 'Not assigned'],
+                        ['Curriculum', managementStudent.primary_curriculum ?? 'Not recorded'],
+                        ['Enrollment Date', managementStudent.enrollment_date ? new Date(managementStudent.enrollment_date).toLocaleDateString() : 'Not recorded'],
+                        ['Enrollment Status', `${activeEnrollments.length} active enrollment${activeEnrollments.length === 1 ? '' : 's'}`],
+                        ['Email', managementStudent.email ?? 'Not provided'], ['Phone', managementStudent.phone ?? 'Not provided'],
+                    ].map(([label, value]) => <div key={label} className="flex justify-between gap-3"><dt className="theme-muted">{label}</dt><dd className="text-right font-medium theme-text break-words">{value}</dd></div>)}</dl></Card> : null}
+                    {canGenerateSubjectReport ? <Card id="learner-section-overview-reports"><h2 className="mb-3 font-semibold theme-text">Reports & Documents</h2>{reportScopesLoading ? <p className="text-sm theme-muted">Loading report scopes...</p> : reportScopesError ? <p className="text-sm theme-muted">Reports are unavailable.</p> : <><p className="text-sm theme-muted">{reportsSummary}</p><div className="mt-3 flex flex-wrap gap-2">{canViewPortfolio ? <Link href={portfolioHref}><Button size="sm" variant="secondary">Open Portfolio</Button></Link> : null}{reportScopes?.can_view_overview ? <Link href={overviewReportHref}><Button size="sm" variant="secondary">Overall Report</Button></Link> : null}</div></>}</Card> : null}
                 </div>
-            </Card>
-
-            {!canManagePlacement && showInternalRequestActions ? (
+            </div> : null}
+            {activeTab === 'overview' && !canManagePlacement && showInternalRequestActions ? (
                 <Card>
                     <div className="space-y-3">
                         <h2 className="text-lg font-semibold text-gray-900">Requests</h2>
@@ -899,13 +807,12 @@ export default function LearnerDetailPage() {
                 </Card>
             ) : null}
 
-            {canGenerateSubjectReport ? (
+            {activeTab === 'assessments' && canGenerateSubjectReport ? (
                 <LearnerSectionCard
                     sectionId="learner-section-reports"
                     title="Reports"
                     summary={reportsSummary}
-                    open={sectionState.reports}
-                    onToggle={() => toggleSection('reports')}
+
                 >
                     <div className="space-y-4">
                         {reportScopesLoading ? (
@@ -953,13 +860,12 @@ export default function LearnerDetailPage() {
                 </LearnerSectionCard>
             ) : null}
 
-            {managementStudent ? (
+            {activeTab === 'history' && managementStudent ? (
             <LearnerSectionCard
                 sectionId="learner-section-enrollments"
                 title="Enrollments"
                 summary={enrollmentsSummary}
-                open={sectionState.enrollments}
-                onToggle={() => toggleSection('enrollments')}
+
             >
                 <div className="space-y-4">
                     {canManagePlacement ? (
@@ -1024,74 +930,11 @@ export default function LearnerDetailPage() {
             </LearnerSectionCard>
             ) : null}
 
-            {managementStudent ? (
-            <LearnerSectionCard
-                sectionId="learner-section-contact"
-                title="Contact & Primary Cohort"
-                summary={contactSummary}
-                open={sectionState.contact}
-                onToggle={() => toggleSection('contact')}
-            >
-                <div className="grid gap-4 lg:grid-cols-2">
-                    <div className="rounded-xl border border-gray-200 p-4">
-                        <h3 className="mb-4 text-base font-semibold text-gray-900">Contact Information</h3>
-                        <div className="space-y-3">
-                            {managementStudent.email ? (
-                                <div className="flex items-center gap-3">
-                                    <Mail className="h-5 w-5 text-gray-400" />
-                                    <div>
-                                        <p className="text-sm text-gray-600">Email</p>
-                                        <p className="font-medium text-gray-900">{managementStudent.email}</p>
-                                    </div>
-                                </div>
-                            ) : null}
-                            {managementStudent.phone ? (
-                                <div className="flex items-center gap-3">
-                                    <Phone className="h-5 w-5 text-gray-400" />
-                                    <div>
-                                        <p className="text-sm text-gray-600">Phone</p>
-                                        <p className="font-medium text-gray-900">{managementStudent.phone}</p>
-                                    </div>
-                                </div>
-                            ) : null}
-                            {!managementStudent.email && !managementStudent.phone ? (
-                                <p className="text-sm text-gray-500">No contact information available</p>
-                            ) : null}
-                        </div>
-                    </div>
-                    <div className="rounded-xl border border-gray-200 p-4">
-                        <h3 className="mb-4 text-base font-semibold text-gray-900">Primary Cohort</h3>
-                        {!managementStudent.primary_cohort ? (
-                            <p className="text-sm text-gray-500">No primary cohort assigned</p>
-                        ) : (
-                            <div className="space-y-3">
-                                <div className="flex items-center gap-3">
-                                    <GraduationCap className="h-5 w-5 text-gray-400" />
-                                    <div>
-                                        <p className="text-sm text-gray-600">Cohort</p>
-                                        <p className="font-medium text-gray-900">{managementStudent.primary_cohort_name}</p>
-                                    </div>
-                                </div>
-                                <div className="flex items-center gap-3">
-                                    <FileText className="h-5 w-5 text-gray-400" />
-                                    <div>
-                                        <p className="text-sm text-gray-600">Curriculum</p>
-                                        <p className="font-medium text-gray-900">{managementStudent.primary_curriculum}</p>
-                                    </div>
-                                </div>
-                            </div>
-                        )}
-                    </div>
-                </div>
-            </LearnerSectionCard>
-            ) : null}
-
-            <LearnerSectionCard
+            {activeTab === 'subjects' ? <LearnerSectionCard
                 sectionId="learner-section-subjectParticipation"
                 title="Cohort Subject Participation"
                 summary={subjectParticipationSummary}
-                open={sectionState.subjectParticipation}
-                onToggle={() => toggleSection('subjectParticipation')}
+
             >
                 <div className="space-y-4">
                     {canManageSubjectParticipation ? (
@@ -1202,15 +1045,14 @@ export default function LearnerDetailPage() {
                         </div>
                     ) : null}
                 </div>
-            </LearnerSectionCard>
+            </LearnerSectionCard> : null}
 
-            {hasAttendanceSummary ? (
+            {activeTab === 'assessments' && hasAttendanceSummary ? (
                 <LearnerSectionCard
                     sectionId="learner-section-attendance"
                     title="Attendance Summary"
                     summary={attendanceSummary}
-                    open={sectionState.attendance}
-                    onToggle={() => toggleSection('attendance')}
+
                 >
                     <div className="grid grid-cols-2 gap-4 text-center md:grid-cols-5">
                         {[
@@ -1229,13 +1071,12 @@ export default function LearnerDetailPage() {
                 </LearnerSectionCard>
             ) : null}
 
-            {hasAssessmentSummary ? (
+            {activeTab === 'assessments' && hasAssessmentSummary ? (
                 <LearnerSectionCard
                     sectionId="learner-section-assessment"
                     title="Assessment Summary"
                     summary={assessmentSummary}
-                    open={sectionState.assessment}
-                    onToggle={() => toggleSection('assessment')}
+
                 >
                     <div className="space-y-2">
                         <div className="flex justify-between">
@@ -1250,13 +1091,12 @@ export default function LearnerDetailPage() {
                 </LearnerSectionCard>
             ) : null}
 
-            {hasCbcExtensions ? (
+            {activeTab === 'subjects' && hasCbcExtensions ? (
                 <LearnerSectionCard
                     sectionId="learner-section-cbc"
                     title="CBC Competency Progress"
                     summary={cbcSummary}
-                    open={sectionState.cbc}
-                    onToggle={() => toggleSection('cbc')}
+
                 >
                     <div className="space-y-4">
                         {slotExtensions.map(ext => (
@@ -1266,13 +1106,12 @@ export default function LearnerDetailPage() {
                 </LearnerSectionCard>
             ) : null}
 
-            {hasHistory ? (
+            {activeTab === 'history' && hasHistory ? (
                 <LearnerSectionCard
                     sectionId="learner-section-history"
                     title="Enrollment History"
                     summary={historySummary}
-                    open={sectionState.history}
-                    onToggle={() => toggleSection('history')}
+
                 >
                     <div className="space-y-4">
                         <div className="space-y-3 md:hidden">
@@ -1310,65 +1149,12 @@ export default function LearnerDetailPage() {
                     </div>
                 </LearnerSectionCard>
             ) : null}
+            {activeTab === 'history' && !hasHistory ? <Card><p className="text-sm theme-muted">No historical enrollments are available.</p></Card> : null}
 
-            {canUseDangerZone ? (
-                <Card className="border border-red-200">
-                    <div className="space-y-4">
-                        <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                            <div>
-                                <h2 className="text-lg font-semibold text-red-700">Danger Zone</h2>
-                                <p className="mt-1 text-sm text-gray-600">
-                                    Use lifecycle actions to preserve academic history. Permanent delete is only for mistaken records with no evidence.
-                                </p>
-                            </div>
-                        </div>
-                        <div className="flex flex-wrap gap-2">
-                            {canManagePlacement && hasActivePrimaryCohort ? (
-                                <Button variant="secondary" onClick={() => transferHref ? router.push(transferHref) : undefined} disabled={actionLoading}>
-                                    <ArrowRightLeft className="h-4 w-4" />
-                                    Move to another cohort
-                                </Button>
-                            ) : null}
-                            <Button variant="secondary" onClick={() => withdraw()} disabled={actionLoading}>
-                                <UserMinus className="h-4 w-4" />
-                                Withdraw Learner
-                            </Button>
-                            <Button variant="secondary" onClick={() => graduate()} disabled={actionLoading}>
-                                <GraduationCap className="h-4 w-4" />
-                                Graduate Learner
-                            </Button>
-                            <Button variant="secondary" onClick={() => archiveStudent()} disabled={actionLoading}>
-                                <Archive className="h-4 w-4" />
-                                Archive Learner
-                            </Button>
-                            <Button variant="danger" onClick={() => setDeleteOpen(true)} disabled={actionLoading}>
-                                <Trash2 className="h-4 w-4" />
-                                Review Permanent Delete
-                            </Button>
-                            <ContextualApprovalRequestButton
-                                variant="danger"
-                                disabled={actionLoading}
-                                intent={{
-                                    actionKey: 'STUDENT_STATUS_UPDATE',
-                                    title: `Request permanent delete for ${student.full_name}`,
-                                    targetType: 'learner',
-                                    targetId: studentId,
-                                    returnTo: learnerReturnTo,
-                                    requestKey: buildContextualRequestKey(['learner', studentId, 'permanent-delete']),
-                                    referenceData: {
-                                        ...learnerApprovalReference,
-                                        contextual_action: 'permanent_delete',
-                                        confirmed_danger_zone: true,
-                                    },
-                                }}
-                            >
-                                <Trash2 className="h-4 w-4" />
-                                Request permanent delete
-                            </ContextualApprovalRequestButton>
-                        </div>
-                    </div>
-                </Card>
-            ) : null}
+            {canUseDangerZone && activeTab === 'overview' ? <ContextualApprovalRequestButton
+                variant="danger" disabled={actionLoading}
+                intent={{ actionKey: 'STUDENT_STATUS_UPDATE', title: `Request permanent delete for ${student.full_name}`, targetType: 'learner', targetId: studentId, returnTo: learnerReturnTo, requestKey: buildContextualRequestKey(['learner', studentId, 'permanent-delete']), referenceData: { ...learnerApprovalReference, contextual_action: 'permanent_delete', confirmed_danger_zone: true } }}
+            ><Trash2 className="h-4 w-4" />Request permanent delete</ContextualApprovalRequestButton> : null}
 
             {showMobileReportBar ? (
                 <div className="theme-surface-elevated fixed inset-x-0 bottom-0 z-30 border-t px-4 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-3 shadow-[0_-8px_24px_rgba(15,23,42,0.08)] md:hidden theme-border">
